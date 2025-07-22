@@ -22,3 +22,14 @@ spring:
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
+---
+#MybatisPlus配置
+mybatis-plus:
+  configuration:
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+  type-aliases-package: com.soulsprout.domain.entity
+logging:
+  level:
+    com.soulsprout: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n"

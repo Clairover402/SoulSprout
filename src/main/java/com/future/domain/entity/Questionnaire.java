@@ -1,0 +1,33 @@
+package com.future.domain.entity;
+
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import io.swagger.annotations.ApiModelProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@TableName("questionnaire")
+public class Questionnaire {
+    @TableId(type = IdType.AUTO)
+    private int id;
+    @ApiModelProperty("问卷标题")
+    private String title;
+    @ApiModelProperty("问卷描述")
+    private String description;
+    @ApiModelProperty("问卷创建者id")
+    private int creatorId;
+    @ApiModelProperty("问卷发布状态·0：未发布，1：已发布")
+    private Integer publishStatus;
+    @ApiModelProperty("问卷创建时间")
+    private LocalDateTime createdTime;
+    @ApiModelProperty("问卷更新时间")
+    private LocalDateTime updatedTime;
+}
