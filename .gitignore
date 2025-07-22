@@ -1,8 +1,11 @@
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# 修正之前不太合理的例外，明确忽略测试相关 target，保留主代码里可能的 target（实际主代码里 target 一般也建议忽略，这里按常见需求调整）
+# 忽略所有 target 文件夹，除了可能不想忽略的，若不需要例外可直接写 target/ 即可
+# 下面写法是忽略任意层级的 target 文件夹，如果你想保留 src/main 里的 target 就把 !**/src/main/**/target/ 加上，一般不建议保留
+# !**/src/main/**/target/
+**/src/test/**/target/
 
 ### STS ###
 .apt_generated
@@ -18,6 +21,8 @@ target/
 *.iws
 *.iml
 *.ipr
+# 明确忽略 IntelliJ IDEA 里测试相关的编译输出等，比如测试目录下的 target
+src/test/**/target/
 
 ### NetBeans ###
 /nbproject/private/
@@ -31,3 +36,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# 新增：忽略测试代码文件（src/test 下的 .java 等源码文件，根据实际编程语言调整后缀，这里以 Java 为例）
+src/test/**/*.java
+# 如果你用的是其他语言，比如 Kotlin 就写 src/test/**/*.kt  ，可以多写几个适配不同语言测试代码
+# src/test/**/*.kt
+
+# 新增：忽略测试相关的资源文件（如果有，比如 src/test/resources 下的一些临时测试数据文件等）
+src/test/resources/**/*
