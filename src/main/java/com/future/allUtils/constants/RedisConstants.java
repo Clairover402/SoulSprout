@@ -18,6 +18,11 @@ public class RedisConstants {
     public static final Long LOGIN_CODE_TTL = 2L;
     public static final String LOGIN_USER_KEY = "login:token:";
     public static final Long LOGIN_USER_TTL = 30L;
+    /**
+     * 问卷缓存键名前缀
+     */
+    public static final String QUESTIONNAIRE_KEY = "questionnaire:";
+
 
 //解决缓存雪崩:缓存空值
     public static final Long CACHE_NULL_TTL = 2L;

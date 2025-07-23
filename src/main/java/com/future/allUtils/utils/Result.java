@@ -15,6 +15,12 @@ public class Result {
     public static Result ok(Object data) {
         return new Result(200, "success", data);
     }
+    public static Result ok(String msg) {
+        return new Result(200, msg, null);
+    }
+    public static Result error(String msg) {
+        return new Result(500, msg, null);
+    }
 
 
 }
