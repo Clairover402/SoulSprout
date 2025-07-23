@@ -1,9 +1,11 @@
-package com.future.domain.entity;
+package com.future.domain;
 
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.future.allUtils.enums.QuestionType;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,14 +19,17 @@ import java.time.LocalDateTime;
 @TableName("questionnaire")
 public class Questionnaire {
     @TableId(type = IdType.AUTO)
-    private int id;
+    private Long id;
     @ApiModelProperty("问卷标题")
     private String title;
     @ApiModelProperty("问卷描述")
     private String description;
     @ApiModelProperty("问卷创建者id")
-    private int creatorId;
+    private Long creatorId;
+    @ApiModelProperty("创建者角色")
+    private String creatorRole;
     @ApiModelProperty("问卷发布状态·0：未发布，1：已发布")
+    @TableField("is_published")
     private Integer publishStatus;
     @ApiModelProperty("问卷创建时间")
     private LocalDateTime createdTime;

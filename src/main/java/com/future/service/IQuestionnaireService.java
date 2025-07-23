@@ -1,9 +1,9 @@
 package com.future.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.future.allUtils.utils.Result;
 import com.future.domain.DTO.QuestionnaireDTO;
-import com.future.domain.entity.Questionnaire;
+import com.future.domain.Result;
+import com.future.domain.Questionnaire;
 
 
 

@@ -1,7 +1,10 @@
 package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.future.domain.entity.Question;
+import com.future.domain.Question;
+import org.apache.ibatis.annotations.Mapper;
 
+
+@Mapper
 public interface QuestionMapper extends BaseMapper<Question> {
 }

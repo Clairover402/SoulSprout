@@ -18,18 +18,14 @@ spring:
     host: 47.110.147.12  # Redis服务器地址
     port: 6379           # Redis服务器端口
 
-# MyBatis配置
-mybatis:
-  configuration:
-    map-underscore-to-camel-case: true
 ---
 #MybatisPlus配置
 mybatis-plus:
   configuration:
+    map-underscore-to-camel-case: true
     default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
   type-aliases-package: com.soulsprout.domain.entity
 logging:
   level:
-    com.soulsprout: debug
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n"
+    # 将 Mapper 接口所在包的日志级别设置为 DEBUG
+    com.future.mapper: DEBUG

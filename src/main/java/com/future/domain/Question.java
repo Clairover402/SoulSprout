@@ -1,4 +1,4 @@
-package com.future.domain.entity;
+package com.future.domain;
 
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -16,9 +16,10 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class Question {
     @TableId(type = IdType.AUTO)
-    private Integer id;
+    @ApiModelProperty("问题id")
+    private Long id;
     @ApiModelProperty("问卷id")
-    private Integer questionnaireId;
+    private Long questionnaireId;
     @ApiModelProperty("问题内容")
     private String content;
     @ApiModelProperty("排序")
@@ -27,5 +28,6 @@ public class Question {
     private LocalDateTime createTime;
     @ApiModelProperty("问题类型")
     private QuestionType questionType;
+
 
 }
