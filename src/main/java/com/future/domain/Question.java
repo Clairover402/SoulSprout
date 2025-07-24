@@ -2,6 +2,7 @@ package com.future.domain;
 
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.future.allUtils.enums.QuestionType;
 import io.swagger.annotations.ApiModelProperty;
@@ -25,6 +26,7 @@ public class Question {
     @ApiModelProperty("排序")
     private Integer sortOrder;
     @ApiModelProperty("创建时间")
+    @TableField("created_at")
     private LocalDateTime createTime;
     @ApiModelProperty("问题类型")
     private QuestionType questionType;
