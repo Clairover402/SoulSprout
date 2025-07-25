@@ -11,6 +11,7 @@ public class RedisCacheConstants {
      */
     public static final Long CACHE_NULL_TTL = 5L;
 
+
     /**
      * 短期缓存过期时间（适用于高频变动数据）：如在线状态、未读消息数
      */
@@ -36,6 +37,12 @@ public class RedisCacheConstants {
      */
     public static final Long LOCK_EXPIRE_TTL = 30L; // 30秒
 
+    /**
+
+     缓存空值的随机过期时间（防缓存穿透，避免缓存同时失效引发缓存雪崩）
+     适用于查询无结果的场景（如不存在的用户、问卷），随机值分散过期时间
+     */
+    public static final Long CACHE_NULL_TTL_RANDOM = (long) (5 + Math.random () * 5); // 5-10 秒随机值
 
     // ================================== Key前缀定义（按业务模块划分） ==================================
     /**
@@ -74,6 +81,10 @@ public class RedisCacheConstants {
      */
     public static final String USER_ONLINE_PREFIX = "user:online" + KEY_SEPARATOR;
 
+    /**
+     * 用户注册发送验证码缓存Key前缀
+     */
+    public static final String REGISTER_CAPTCHA_PREFIX = "register:captcha" + KEY_SEPARATOR;
 
     // ------------------------------ 班级与问卷模块 ------------------------------
     /**
@@ -144,6 +155,17 @@ public class RedisCacheConstants {
      */
     public static final String NOTIFICATION_UNREAD_TOTAL_PREFIX = "notification:unread:total" + KEY_SEPARATOR;
 
+    /**
+     * 聊天记录缓存key前缀
+     * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID
+     * 示例: "chat:message:room123:msg456"
+     */
+    public static final String CHAT_MESSAGE_PREFIX = "chat:message" + KEY_SEPARATOR;
+    /**
+     * 聊天室消息列表缓存Key前缀
+     * 格式：chat:room:messages:{roomId} → 存储该聊天室的消息ID列表（ZSet结构，score为发送时间戳）
+     */
+    public static final String CHAT_ROOM_MESSAGE_LIST_PREFIX = "chat:room:messages" + KEY_SEPARATOR;
 
     // ------------------------------ 内容与资源模块 ------------------------------
     /**
@@ -209,4 +231,6 @@ public class RedisCacheConstants {
      * 格式：count:download:media:{resourceId} → 存储资源的实时下载数
      */
     public static final String COUNT_DOWNLOAD_MEDIA_PREFIX = "count:download:media" + KEY_SEPARATOR;
+
+
 }
