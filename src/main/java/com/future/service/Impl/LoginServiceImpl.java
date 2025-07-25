@@ -1,0 +1,86 @@
+package com.future.service.Impl;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.future.allUtils.utils.JwtUtil;
+import com.future.domain.LoginUserDetails;
+import com.future.domain.Result;
+import com.future.domain.User;
+import com.future.service.LoginService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+import static com.future.allUtils.constants.RedisCacheConstants.*;
+
+/**
+ * 登录服务实现类
+ * @author huayue
+ *
+ * 1.AuthenticationManager.authenticate(...)进行认证
+ * 参数类型是Authentication,因此创建了其实现类对象UsernamePasswordAuthenticationToken
+ * 返回值是authentication，封装了认证信息
+ * 2.authenticate为空则登录失败
+ *           不为空-->其内含有LoginUserDetails对象，封装了用户信息
+ * 3.获取用户信息存入redis
+ * 4.生成token返回给前端
+ * 登陆成功
+ */
+@Service
+public class LoginServiceImpl implements LoginService {
+    @Autowired
+    private ObjectMapper objectMapper;  // 使用Jackson的ObjectMapper统一序列化
+
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    private AuthenticationManager authenticationManager;
+
+    @Override
+    public Result accountLogin(User user) {
+        // 创建认证令牌（带空权限集合，触发UserDetailsService加载用户信息）
+        UsernamePasswordAuthenticationToken authenticationToken =
+                new UsernamePasswordAuthenticationToken(
+                        user.getAccount(),
+                        user.getPassword(),
+                        Collections.emptyList()
+                );
+
+        // 执行认证流程
+        Authentication authenticate = authenticationManager.authenticate(authenticationToken);
+
+        // 认证失败处理
+        if (Objects.isNull(authenticate)) {
+            return Result.fail("登录失败,用户名或密码错误");
+        }
+
+        // 认证成功，获取用户详情
+        LoginUserDetails principal = (LoginUserDetails) authenticate.getPrincipal();
+        Long userId = principal.getUser().getId();
+
+        // 生成JWT令牌（有效期30分钟）
+        String jwt = JwtUtil.createJWT(String.valueOf(userId), JwtUtil.JWT_TTL);
+
+        // 将令牌存入Redis(半个小时)
+            stringRedisTemplate.opsForValue().set(
+                    LOGIN_TOKEN_PREFIX + userId,
+                    jwt,
+                    CACHE_NORMAL_TTL, TimeUnit.SECONDS
+            );
+
+
+        // 构建返回结果，包含JWT令牌
+        HashMap<String, String> resultMap = new HashMap<>();
+        resultMap.put("token", jwt);
+        return Result.ok(resultMap);
+    }
+}
