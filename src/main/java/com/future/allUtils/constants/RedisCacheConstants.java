@@ -47,6 +47,12 @@ public class RedisCacheConstants {
     // ------------------------------ 用户与权限模块 ------------------------------
     /**
      * 用户基本信息缓存Key前缀
+     * 格式：login:token:{userId} → 存储用户登录的token
+     */
+    public static final String LOGIN_TOKEN_PREFIX = "login_token" + KEY_SEPARATOR;
+
+    /**
+     * 用户基本信息缓存Key前缀
      * 格式：user:info:{userId} → 存储用户表（user）的JSON数据
      */
     public static final String USER_INFO_PREFIX = "user:info" + KEY_SEPARATOR;
