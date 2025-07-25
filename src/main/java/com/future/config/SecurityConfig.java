@@ -56,6 +56,15 @@ JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
                 // 允许匿名访问
                 .antMatchers("/accountLogin").anonymous()
                 .antMatchers("/emailLogin").anonymous()
+                .antMatchers("/permission/**").anonymous()
+                .antMatchers("/role/**").anonymous()
+                .antMatchers(
+                        "/swagger-resources/**",
+                        "/swagger-ui.html",
+                        "/v2/api-docs",
+                        "/webjars/**",
+                        "/swagger-ui/**"
+                ).permitAll()
                 //.anonymous()未登录可以访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)
                 // 除上面外的所有请求全部需要鉴权认证
