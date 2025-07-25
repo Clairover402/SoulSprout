@@ -31,7 +31,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
      *
      */
     @Override
-    public UserDetails loadUserByUsername(String account) throws UsernameNotFoundException {
+    public UserDetails loadUserByUsername(String accountOrEmail) throws UsernameNotFoundException {
 
 
         /**
@@ -57,7 +57,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         //查询数据库
         LambdaQueryWrapper<User> qw = new LambdaQueryWrapper<>();
-        qw.eq(User::getAccount,account);
+        qw.eq(User::getAccount, accountOrEmail)
+                .or()
+                .eq(User::getEmail, accountOrEmail);
         User user = userMapper.selectOne(qw);
         //没有查到用户就抛出异常
         if(Objects.isNull(user)){

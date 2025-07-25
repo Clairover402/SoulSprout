@@ -45,13 +45,31 @@ public class LoginServiceImpl implements LoginService {
     @Autowired
     private AuthenticationManager authenticationManager;
 
+
     @Override
     public Result accountLogin(User user) {
-        // 创建认证令牌（带空权限集合，触发UserDetailsService加载用户信息）
+        // 使用账号进行认证
+        return authenticateAndGenerateToken(user.getAccount(), user.getPassword());
+    }
+
+    @Override
+    public Result emailLogin(User user) {
+        // 使用邮箱进行认证
+        return authenticateAndGenerateToken(user.getEmail(), user.getPassword());
+    }
+
+    /**
+     * 通用认证与令牌生成方法
+     * @param username 用户名（账号或邮箱）
+     * @param password 密码
+     * @return 登录结果
+     */
+    private Result authenticateAndGenerateToken(String username, String password) {
+        // 创建认证令牌
         UsernamePasswordAuthenticationToken authenticationToken =
                 new UsernamePasswordAuthenticationToken(
-                        user.getAccount(),
-                        user.getPassword(),
+                        username,
+                        password,
                         Collections.emptyList()
                 );
 
@@ -71,12 +89,11 @@ public class LoginServiceImpl implements LoginService {
         String jwt = JwtUtil.createJWT(String.valueOf(userId), JwtUtil.JWT_TTL);
 
         // 将令牌存入Redis(半个小时)
-            stringRedisTemplate.opsForValue().set(
-                    LOGIN_TOKEN_PREFIX + userId,
-                    jwt,
-                    CACHE_NORMAL_TTL, TimeUnit.SECONDS
-            );
-
+        stringRedisTemplate.opsForValue().set(
+                LOGIN_TOKEN_PREFIX + userId,
+                jwt,
+                CACHE_NORMAL_TTL, TimeUnit.SECONDS
+        );
 
         // 构建返回结果，包含JWT令牌
         HashMap<String, String> resultMap = new HashMap<>();

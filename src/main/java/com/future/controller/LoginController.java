@@ -12,11 +12,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class LoginController {
     @Autowired
-
     private LoginService loginService;
     @PostMapping("accountLogin")
     public Result accountLogin(@RequestBody User user) {
         return loginService.accountLogin(user);
+    }
+
+    @PostMapping("emailLogin")
+    public Result emailLogin(@RequestBody User user) {
+        return loginService.emailLogin(user);
     }
 
     @GetMapping("hello")
