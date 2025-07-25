@@ -11,6 +11,7 @@ public class RedisCacheConstants {
      */
     public static final Long CACHE_NULL_TTL = 5L;
 
+
     /**
      * 短期缓存过期时间（适用于高频变动数据）：如在线状态、未读消息数
      */
@@ -154,6 +155,17 @@ public class RedisCacheConstants {
      */
     public static final String NOTIFICATION_UNREAD_TOTAL_PREFIX = "notification:unread:total" + KEY_SEPARATOR;
 
+    /**
+     * 聊天记录缓存key前缀
+     * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID
+     * 示例: "chat:message:room123:msg456"
+     */
+    public static final String CHAT_MESSAGE_PREFIX = "chat:message" + KEY_SEPARATOR;
+    /**
+     * 聊天室消息列表缓存Key前缀
+     * 格式：chat:room:messages:{roomId} → 存储该聊天室的消息ID列表（ZSet结构，score为发送时间戳）
+     */
+    public static final String CHAT_ROOM_MESSAGE_LIST_PREFIX = "chat:room:messages" + KEY_SEPARATOR;
 
     // ------------------------------ 内容与资源模块 ------------------------------
     /**
