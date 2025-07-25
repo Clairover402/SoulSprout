@@ -32,7 +32,9 @@ public class Questionnaire {
     @TableField("is_published")
     private Integer publishStatus;
     @ApiModelProperty("问卷创建时间")
+    @TableField("created_at")
     private LocalDateTime createdTime;
     @ApiModelProperty("问卷更新时间")
+    @TableField("updated_at")
     private LocalDateTime updatedTime;
 }
