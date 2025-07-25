@@ -15,4 +15,6 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result judge(AnswerDTO answer, Long questionnaireId);
 
     Result getQuestionnaire(Long questionnaireId);
+
+    Result getAllQuestionnaire();
 }

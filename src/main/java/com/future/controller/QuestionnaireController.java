@@ -11,6 +11,7 @@ import io.swagger.annotations.ApiOperation;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import javax.annotation.security.PermitAll;
 
 
 @RestController
@@ -43,6 +44,17 @@ public class QuestionnaireController {
     @ResponseBody
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
+    }
+    /**
+     *  学生：
+     *   看自己做过的所有问卷
+     * @return Result
+     */
+    @GetMapping("/getAll/{userId}")
+    @ApiOperation("获取所有问卷信息")
+    @ResponseBody
+    public Result getAllQuestionnaire() {
+        return questionnaireService.getAllQuestionnaire();
     }
 
 

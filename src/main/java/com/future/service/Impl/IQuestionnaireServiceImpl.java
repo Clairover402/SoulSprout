@@ -6,15 +6,13 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.CacheClient;
+import com.future.domain.*;
 import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.OptionDTO;
 import com.future.domain.DTO.QuestionDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
-import com.future.domain.Option;
-import com.future.domain.Question;
-import com.future.domain.Result;
-import com.future.domain.Questionnaire;
 import com.future.mapper.QuestionnaireMapper;
+import com.future.service.IAnswerSheetService;
 import com.future.service.IOptionService;
 import com.future.service.IQuestionService;
 import com.future.service.IQuestionnaireService;
@@ -44,6 +42,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private IOptionService optionService;
     @Autowired
     private CacheClient cacheClient;
+
+    @Autowired
+    private IAnswerSheetService answerSheetService;
     /**
      * 发布问卷
      * @param questionnaire 问卷信息
@@ -145,6 +146,31 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         // 将问卷信息存入缓存
         cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaireId, questionnaireDTO, 30L, TimeUnit.MINUTES);
         return Result.ok(questionnaireDTO);
+    }
+
+    @Override
+    public Result getAllQuestionnaire() {
+        //TODO : 获取当前登录用户信息
+
+        //查询所有做过的问卷的id
+        LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(AnswerSheet::getUserId, 1l);
+        List<AnswerSheet> answerSheets = answerSheetService.list(queryWrapper);
+        List<Long> questionnaireIds = answerSheets.stream().map(AnswerSheet::getQuestionnaireId).collect(Collectors.toList());
+        List<Questionnaire> questionnaires = new ArrayList<>();
+        questionnaireIds.forEach(questionnaireId -> {
+            //从缓存中查询问卷信息
+            Questionnaire questionnaire = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, Questionnaire.class,
+                    id -> this.getById(id), 30L, TimeUnit.MINUTES);
+            if(questionnaire == null){
+                throw new RuntimeException("问卷不存在");
+            }
+            questionnaires.add(questionnaire);
+        });
+        Result result = Result.ok(questionnaires);
+        Integer totalCoun = questionnaires.size();
+        result.setTotal(Long.valueOf(totalCoun));
+       return result;
     }
 }
 
