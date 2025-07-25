@@ -40,9 +40,9 @@ public class JwtUtil {
     }
 
     public static SecretKey generalKey() {
-        byte[] decodedKey = Base64.getUrlDecoder().decode(JWT_KEY);
+        // 使用标准Base64解码（不是URL解码！）
+        byte[] decodedKey = Base64.getDecoder().decode(JWT_KEY);
 
-        // 验证密钥长度
         if (decodedKey.length < 32) {
             throw new IllegalArgumentException(
                     "密钥长度不足! 需要 256 位 (32 字节)，实际为 " +

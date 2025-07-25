@@ -2,7 +2,6 @@ package com.future.config;
 
 
 import com.future.filter.JwtAuthenticationTokenFilter;
-import com.future.filter.JwtAuthenticationTokenFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,7 +10,6 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -55,8 +53,9 @@ JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .and()
                 .authorizeRequests()
-                // 对于登录接口 允许匿名访问
+                // 允许匿名访问
                 .antMatchers("/accountLogin").anonymous()
+                .antMatchers("/emailLogin").anonymous()
                 //.anonymous()未登录可以访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)
                 // 除上面外的所有请求全部需要鉴权认证
