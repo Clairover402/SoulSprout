@@ -12,15 +12,15 @@ import java.util.Date;
 @NoArgsConstructor
 public class ChatMessage {
     @ApiModelProperty("消息id")
-    private long Id;
+    private Long Id;
     @ApiModelProperty("所属聊天室Id")
-    private long chatRoomId;
+    private Long chatRoomId;
     @ApiModelProperty("发送者id")
-    private long senderId;
+    private Long senderId;
     @ApiModelProperty("消息内容")
     private String content;
-    @ApiModelProperty("消息类型 文本/图片")
-    private String messageType;
+    @ApiModelProperty("消息类型 1文本/2图片")
+    private int messageType;
     @ApiModelProperty("0未读 1已读")
     private int isRead;
     @ApiModelProperty("发送时间")

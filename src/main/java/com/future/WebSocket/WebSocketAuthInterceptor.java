@@ -32,16 +32,9 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
         if (token == null) {
             return false; // 拒绝未携带 Token 的连接
         }
-
-        if (!token.startsWith("Bearer ")) {
-            System.out.println("WebSocket握手失败：Token 格式错误，需以 'Bearer ' 开头");
-            return false;
-        }
-        String jwtToken = token.substring(7).trim(); // 去掉 "Bearer " 前缀并去除空格
-
         // 3. 解析 JWT Token 获取用户 ID
         try {
-            Claims claims = JwtUtil.parseJWT(jwtToken);
+            Claims claims = JwtUtil.parseJWT(token);
             String id = claims.getSubject();
             if (id == null || id.isEmpty()) {
                 System.out.println("WebSocket握手失败：Token 中未包含有效的用户ID");
