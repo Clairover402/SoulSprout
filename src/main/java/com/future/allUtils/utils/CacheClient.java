@@ -17,7 +17,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
-import static com.future.allUtils.constants.RedisConstants.CACHE_NULL_TTL_RANDOM;
+import static com.future.allUtils.constants.RedisCacheConstants.CACHE_NULL_TTL_RANDOM;
 
 
 /**

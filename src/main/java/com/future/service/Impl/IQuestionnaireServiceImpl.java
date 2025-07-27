@@ -46,7 +46,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private CacheClient cacheClient;
     /**
      * 发布问卷
-     * @param questionnaire 问卷信息
+     * @param questionnaireDTO问卷信息
      * @return Result
      */
     @Override
