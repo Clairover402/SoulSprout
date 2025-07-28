@@ -1,5 +1,6 @@
 package com.future.controller;
 
+import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.service.RegisterService;
@@ -19,7 +20,7 @@ public class RegisterController {
         return registerService.sendCaptcha(email);
     }
     @PostMapping("register")
-    public Result register(@RequestBody User user,
+    public Result register(@RequestBody UserLoginDTO user,
                            @RequestParam String captcha){
         return registerService.register(user,captcha);
     }

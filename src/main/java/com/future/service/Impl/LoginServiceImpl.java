@@ -3,6 +3,7 @@ package com.future.service.Impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.JwtUtil;
+import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.Result;
 import com.future.domain.User;
@@ -12,6 +13,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -46,14 +48,15 @@ public class LoginServiceImpl implements LoginService {
     private AuthenticationManager authenticationManager;
 
 
+
     @Override
-    public Result accountLogin(User user) {
+    public Result accountLogin(UserLoginDTO user) {
         // 使用账号进行认证
         return authenticateAndGenerateToken(user.getAccount(), user.getPassword());
     }
 
     @Override
-    public Result emailLogin(User user) {
+    public Result emailLogin(UserLoginDTO user) {
         // 使用邮箱进行认证
         return authenticateAndGenerateToken(user.getEmail(), user.getPassword());
     }
@@ -65,6 +68,7 @@ public class LoginServiceImpl implements LoginService {
      * @return 登录结果
      */
     private Result authenticateAndGenerateToken(String username, String password) {
+
         // 创建认证令牌
         UsernamePasswordAuthenticationToken authenticationToken =
                 new UsernamePasswordAuthenticationToken(

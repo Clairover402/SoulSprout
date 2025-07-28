@@ -55,12 +55,16 @@ JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
                 .and()
                 .authorizeRequests()
                 // 允许匿名访问
-                .antMatchers("/accountLogin").anonymous()
-                .antMatchers("/emailLogin").anonymous()
-                .antMatchers("/sendCode").anonymous()
-                .antMatchers("/register").anonymous()
-                .antMatchers("/permission/**").anonymous()
-                .antMatchers("/role/**").anonymous()
+                .antMatchers(
+                        "/accountLogin",
+                        "/emailLogin",
+                        "/register",
+                        "/sendCode",
+                        "/permission/**",
+                        "/role/**"
+                ).anonymous()
+
+
                 .antMatchers(
                  "/swagger-resources/**",
                  "/swagger-ui.html",

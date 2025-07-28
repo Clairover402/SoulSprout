@@ -1,6 +1,7 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.mapper.UserMapper;
@@ -48,7 +49,7 @@ public class RegisterServiceImpl implements RegisterService {
     private StringRedisTemplate StringRedisTemplate;
 
     @Override
-    public Result register(User user, String captchaCode) {
+    public Result register(UserLoginDTO user, String captchaCode) {
         if(!user.getEmail().matches(EMAIL_REGEX)){
             return Result.fail("邮箱格式有误");
         }

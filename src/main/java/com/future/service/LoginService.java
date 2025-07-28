@@ -1,10 +1,11 @@
 package com.future.service;
 
+import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 
 public interface LoginService {
-    Result accountLogin(User user);
+    Result accountLogin(UserLoginDTO user);
 
-    Result emailLogin(User user);
+    Result emailLogin(UserLoginDTO user);
 }
