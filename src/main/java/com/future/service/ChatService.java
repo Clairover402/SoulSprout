@@ -2,6 +2,7 @@ package com.future.service;
 
 import com.future.domain.ChatMessage;
 import com.future.domain.ChatRoom;
+import com.future.domain.Result;
 
 import java.util.List;
 
@@ -29,5 +30,7 @@ public interface ChatService {
      * 从缓存中获取聊天室信息
      */
     void getChatRoom(long roomId);
-    //未读消息相关操作
+
+    Result getOrCreatePrivateChatRoom( Long userIdB);
+    Result creatChatRoom(Long userId,Long classId);
 }
