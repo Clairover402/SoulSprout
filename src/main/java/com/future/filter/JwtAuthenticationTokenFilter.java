@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static com.future.allUtils.constants.RedisCacheConstants.LOGIN_TOKEN_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;
 
 @Component
@@ -66,8 +67,22 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter{
             return;
         }
 
+
+        // 3. 验证Redis中是否存在该token
+        int userId = Integer.parseInt(userIdStr);
+        String redisTokenKey = LOGIN_TOKEN_PREFIX + userId;
+        String redisToken = stringRedisTemplate.opsForValue().get(redisTokenKey);
+
+        // 检查Redis中的token是否存在且与请求中的token一致
+        if (!StringUtils.hasText(redisToken) || !redisToken.equals(token)) {
+            // Token不存在或不匹配（已失效或被篡改），拒绝认证
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+
+
         //从redis中获取权限信息封装到Authentication中
-        int userId=Integer.parseInt(userIdStr);
         // 根据userId从redis中查询用户信息
         String redisKey = USER_INFO_PREFIX + userId;
         String loginUserJson = stringRedisTemplate.opsForValue().get(redisKey);

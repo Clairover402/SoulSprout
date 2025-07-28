@@ -99,6 +99,8 @@ public class LoginServiceImpl implements LoginService {
                 jwt,
                 CACHE_NORMAL_TTL, TimeUnit.SECONDS
         );
+        System.out.println("存储JWT到Redis，键: " + LOGIN_TOKEN_PREFIX + userId); // 调试日志
+
         //将LoginUserDetail存入redis
         //存的是对象需要序列化
         try {
