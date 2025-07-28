@@ -1,19 +1,20 @@
 package com.future.service.Impl;
 
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.JwtUtil;
 import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.Result;
-import com.future.domain.User;
+
 import com.future.service.LoginService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -98,6 +99,19 @@ public class LoginServiceImpl implements LoginService {
                 jwt,
                 CACHE_NORMAL_TTL, TimeUnit.SECONDS
         );
+        //将LoginUserDetail存入redis
+        //存的是对象需要序列化
+        try {
+            String loginUserJson = objectMapper.writeValueAsString(principal);
+            stringRedisTemplate.opsForValue().set(
+                    USER_INFO_PREFIX + userId,
+                    loginUserJson,
+                    CACHE_NORMAL_TTL, TimeUnit.SECONDS
+            );
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
+
 
         // 构建返回结果，包含JWT令牌
         HashMap<String, String> resultMap = new HashMap<>();

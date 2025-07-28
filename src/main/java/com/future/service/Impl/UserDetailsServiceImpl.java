@@ -39,7 +39,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
          *
          * 查什么？mysql?redis?
          * redis? no no no!
-         * for what？
          * loadUserByUsername 是 Spring Security 认证流程的关键步骤，
          * 其核心作用是获取 “最新、最权威的用户信息”
          * （包括账号状态、密码、权限等），用于验证用户身份。

@@ -5,6 +5,7 @@ import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.service.LoginService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +26,8 @@ public class LoginController {
         return loginService.emailLogin(user);
     }
 
+
+    @PreAuthorize("hasAuthority('test')")
     @GetMapping("hello")
     public Result hello() {
         return Result.ok("hello");
