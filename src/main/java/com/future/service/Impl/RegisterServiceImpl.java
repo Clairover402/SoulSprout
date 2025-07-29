@@ -91,6 +91,7 @@ public class RegisterServiceImpl implements RegisterService {
 
     @Override
     public Result sendCaptcha(String email) {
+        //校验上一次发送的验证码是否未过期
         String captchaKey = REGISTER_CAPTCHA_PREFIX + email;
         String hasCaptcha = stringRedisTemplate.opsForValue().get(captchaKey);
         Long expireSeconds = stringRedisTemplate.getExpire(captchaKey, TimeUnit.SECONDS);
