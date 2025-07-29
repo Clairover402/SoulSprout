@@ -3,6 +3,7 @@ package com.future.service.Impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.User;
+import com.future.mapper.PermissionMapper;
 import com.future.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,6 +20,8 @@ import java.util.Objects;
 public class UserDetailsServiceImpl implements UserDetailsService {
     @Autowired
     UserMapper userMapper;
+    @Autowired
+    private PermissionMapper permissionMapper;
 
     /**
      *
@@ -39,7 +42,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
          *
          * 查什么？mysql?redis?
          * redis? no no no!
-         * for what？
          * loadUserByUsername 是 Spring Security 认证流程的关键步骤，
          * 其核心作用是获取 “最新、最权威的用户信息”
          * （包括账号状态、密码、权限等），用于验证用户身份。
@@ -65,9 +67,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         if(Objects.isNull(user)){
             throw new RuntimeException();
         }
-        // TODO 查询用户的权限信息
-        //这里模拟权限信息
-        List<String> list = new ArrayList<>(Arrays.asList("test"));
+
+        // 查询用户的权限信息
+        List<String> list = permissionMapper.selectPermsByUserId(user.getId());
 
         //把数据封装成UserDetails类型返回
         return new LoginUserDetails(user,list);

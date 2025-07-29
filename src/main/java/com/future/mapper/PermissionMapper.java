@@ -10,5 +10,5 @@ import java.util.List;
 
 @Mapper
 public interface PermissionMapper extends BaseMapper<Permission> {
-
+        List<String> selectPermsByUserId(Long userId);
 }

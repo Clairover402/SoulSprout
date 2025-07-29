@@ -1,16 +1,23 @@
 package com.future.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.Data;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
+import java.beans.Transient;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 
+/**
+ * 登录用户详情
+ *
+ *
+ */
+
+@Data
 public class LoginUserDetails implements UserDetails {
     private User user;
     private List<String> permissions;
@@ -28,19 +35,24 @@ public class LoginUserDetails implements UserDetails {
         this.permissions = permissions;
     }
 
+    /**
+     * SimpleGrantedAuthority 不可以被序列化的原因
+     *  1.类被final修饰，无法通过setter方法反序列化
+     *  2.没有无参构造器。
+     *      很多序列化框架（如 登录所用Jackson、Java 原生序列化）
+     *      在反序列化时需要无参构造器来重建对象，
+     *      而 SimpleGrantedAuthority 没有提供，可能导致反序列化失败。
 
+     *     如何阻止字段序列化?
+     *     @JSONField(serialize = false)    //仅对 FastJSON 序列化框架 有效
+     *     @Transient //仅Java 原生序列化机制有效 hutool默认支持 JDK 标准注解 @Transient
+     *     @JsonIgnore  //仅对 Jackson 序列化框架 有效
 
-    public User getUser() {
-        return user;
-    }
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-
-    //    @JSONField(serialize = false)//保证不被序列化
-    private List<SimpleGrantedAuthority> authorities;
+     *     本项目登录用的jackson
+     *     redis缓存用的hutool的JSONUtil
+     */
+    @JsonIgnore
+    private transient List<SimpleGrantedAuthority> authorities;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -48,11 +60,9 @@ public class LoginUserDetails implements UserDetails {
             return authorities;
         }
         //把permissions中的String类型的权限信息封装成SimpleGrantedAuthority对象
-        authorities=new ArrayList<>();
-        for(String permission:permissions){
-            SimpleGrantedAuthority authority = new SimpleGrantedAuthority(permission);
-            authorities.add(authority);
-        }
+        authorities=permissions.stream()
+                           .map(SimpleGrantedAuthority::new)
+                           .collect(Collectors.toList());
         return authorities;
     }
 
