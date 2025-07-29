@@ -58,7 +58,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     /**
      * 发布问卷
-     * @param questionnaire 问卷信息
+     * @param questionnaireDTO问卷信息
      * @return Result
      */
     @Override

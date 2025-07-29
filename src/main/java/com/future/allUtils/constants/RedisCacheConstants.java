@@ -37,6 +37,12 @@ public class RedisCacheConstants {
      */
     public static final Long LOCK_EXPIRE_TTL = 30L; // 30秒
 
+    /**
+
+     缓存空值的随机过期时间（防缓存穿透，避免缓存同时失效引发缓存雪崩）
+     适用于查询无结果的场景（如不存在的用户、问卷），随机值分散过期时间
+     */
+    public static final Long CACHE_NULL_TTL_RANDOM = (long) (5 + Math.random () * 5); // 5-10 秒随机值
 
     // ================================== Key前缀定义（按业务模块划分） ==================================
     /**
@@ -46,7 +52,7 @@ public class RedisCacheConstants {
 
     // ------------------------------ 用户与权限模块 ------------------------------
     /**
-     * 用户基本信息缓存Key前缀
+     * 用户登录token缓存Key前缀
      * 格式：login:token:{userId} → 存储用户登录的token
      */
     public static final String LOGIN_TOKEN_PREFIX = "login_token" + KEY_SEPARATOR;
@@ -75,6 +81,10 @@ public class RedisCacheConstants {
      */
     public static final String USER_ONLINE_PREFIX = "user:online" + KEY_SEPARATOR;
 
+    /**
+     * 用户注册发送验证码缓存Key前缀
+     */
+    public static final String REGISTER_CAPTCHA_PREFIX = "register:captcha" + KEY_SEPARATOR;
 
     // ------------------------------ 班级与问卷模块 ------------------------------
     /**
@@ -221,4 +231,6 @@ public class RedisCacheConstants {
      * 格式：count:download:media:{resourceId} → 存储资源的实时下载数
      */
     public static final String COUNT_DOWNLOAD_MEDIA_PREFIX = "count:download:media" + KEY_SEPARATOR;
+
+
 }
