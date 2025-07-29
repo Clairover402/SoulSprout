@@ -6,15 +6,17 @@ import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.Questionnaire;
 
+import java.util.List;
 
 
 public interface IQuestionnaireService extends IService<Questionnaire> {
     Result publish(QuestionnaireDTO questionnaire);
 
 
-    Result judge(AnswerDTO answer, Long questionnaireId);
+    Result judge(List<AnswerDTO> answerList, Long questionnaireId);
 
     Result getQuestionnaire(Long questionnaireId);
 
     Result getAllQuestionnaire();
+
 }

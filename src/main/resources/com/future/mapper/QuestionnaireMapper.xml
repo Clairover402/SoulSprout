@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.QuestionnaireMapper">
+        <resultMap id="QuestionnaireDetailResultMap" type="com.future.domain.DTO.QuestionnaireDTO">
+            <result property="title" column="title"/>
+            <result property="description" column="description"/>
+            <result property="publishStatus" column="is_published"/>
+            <collection property="questions" ofType="com.future.domain.DTO.QuestionDTO">
+                <result property="content" column="question_content"/>
+                <result property="sortOrder" column="question_sort_order"/>
+                <result property="questionType" column="question_type"/>
+                <!-- 选项列表 -->
+                <collection property="options" ofType="com.future.domain.DTO.OptionDTO">
+                    <result property="content" column="option_content"/>
+                    <result property="score" column="score"/>
+                    <result property="sortOrder" column="option_sort_order"/>
+                </collection>
+            </collection>
+        </resultMap>
+
+    <select id="selectQuestionnaireById" resultMap="QuestionnaireDetailResultMap">
+        SELECT
+            qn.title,
+            qn.description,
+            qn.is_published,
+            q.content as question_content,
+            q.sort_order as question_sort_order,
+            q.question_type,
+            qo.content as option_content,
+            qo.score,
+            qo.sort_order as option_sort_order
+        FROM
+            questionnaire qn
+                LEFT JOIN
+            question q ON qn.id = q.questionnaire_id
+                LEFT JOIN
+            `option` qo ON q.id = qo.question_id
+        WHERE
+            qn.id = #{questionnaire_id}
+        ORDER BY
+            q.sort_order , qo.sort_order
+    </select>
+
+
+</mapper>

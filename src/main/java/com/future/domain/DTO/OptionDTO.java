@@ -11,10 +11,17 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class OptionDTO {
-    @ApiModelProperty("选项内容")
-    private String content;
-    @ApiModelProperty("选项分数")
-    private Integer score;
-    @ApiModelProperty("排序")
+
+    /**
+     * 选项排序
+     */
     private OptionOrder sortOrder;
+    /**
+     * 选项内容
+     */
+    private String content;
+    /**
+     *  选项分数
+     */
+    private Integer score;
 }

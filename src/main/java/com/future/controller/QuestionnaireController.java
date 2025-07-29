@@ -8,10 +8,12 @@ import com.future.domain.Result;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
+import java.util.List;
 
 
 @RestController
@@ -21,22 +23,20 @@ public class QuestionnaireController {
     @Resource
     private IQuestionnaireService questionnaireService;
 
-    @PostMapping("/submit")
+    @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
     @ResponseBody
-    public Result submit(@RequestBody QuestionnaireDTO questionnaire) {
+  //  @PreAuthorize("hasRole('教师') or hasRole('医生') ")
+    public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
-    /**
-     *  提交问卷，进行评分
-     * @param answerDTO , questionnaireId
-     * @return
-     */
+
+
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
     @ResponseBody
-    public Result judge(@RequestBody AnswerDTO answerDTO, @PathVariable Long questionnaireId) {
-        return questionnaireService.judge(answerDTO,questionnaireId);
+    public Result judge(@RequestBody List<AnswerDTO> answerList, @PathVariable Long questionnaireId) {
+        return questionnaireService.judge(answerList,questionnaireId);
     }
 
     @GetMapping("/get/{questionnaireId}")
@@ -47,11 +47,11 @@ public class QuestionnaireController {
     }
     /**
      *  学生：
-     *   看自己做过的所有问卷
-     * @return Result
+     *  看自己做过的所有问卷
+     *  @return Result
      */
     @GetMapping("/getAll/{userId}")
-    @ApiOperation("获取所有问卷信息")
+    @ApiOperation("获取做过的所有问卷信息")
     @ResponseBody
     public Result getAllQuestionnaire() {
         return questionnaireService.getAllQuestionnaire();

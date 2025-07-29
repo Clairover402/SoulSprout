@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 
 
-@TableName("question_option")
+@TableName("`option`")
 public class Option {
     @ApiModelProperty("选项ID")
     @TableId(type = IdType.AUTO)
