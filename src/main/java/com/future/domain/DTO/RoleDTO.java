@@ -9,6 +9,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class RoleDTO {
     private Long id;
-    private String name;
+    private String roleName;
     private String description;
 }

@@ -1,5 +1,6 @@
 package com.future.controller;
 
+import com.future.domain.DTO.PermissionDTO;
 import com.future.domain.Permission;
 import com.future.domain.Result;
 import com.future.service.IPermissionService;
@@ -38,8 +39,8 @@ public class PermissionController {
      * @return 统一响应结果，包含操作结果
      */
     @PostMapping
-    public Result save(@RequestBody Permission permission) {
-        return permissionService.savePermission(permission);
+    public Result save(@RequestBody PermissionDTO permissionDTO) {
+        return permissionService.savePermission(permissionDTO);
     }
 
     /**
@@ -48,8 +49,8 @@ public class PermissionController {
      * @return 统一响应结果，包含操作结果
      */
     @PutMapping
-    public Result update(@RequestBody Permission permission) {
-        return permissionService.updatePermission(permission);
+    public Result update(@RequestBody PermissionDTO permissionDTO) {
+        return permissionService.updatePermission(permissionDTO);
     }
 
     /**
