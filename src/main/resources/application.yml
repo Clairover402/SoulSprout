@@ -42,3 +42,4 @@ logging:
   level:
     # 将 Mapper 接口所在包的日志级别设置为 DEBUG
     com.future.mapper: DEBUG
+  mapper-locations: classpath*:mapper/*.xml  #默认就是这个路径，不配也行
