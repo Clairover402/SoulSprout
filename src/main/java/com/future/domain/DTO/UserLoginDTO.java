@@ -8,4 +8,5 @@ public class UserLoginDTO {
     private String password; //密码
     private String email;  //邮箱
     private String code;   //验证码
+    private String role;    //身份
 }

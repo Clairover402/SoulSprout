@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class LoginController {
     @Autowired
     private LoginService loginService;
+
+
     @PostMapping("accountLogin")
     public Result accountLogin(@RequestBody UserLoginDTO user) {
         return loginService.accountLogin(user);
@@ -27,9 +29,14 @@ public class LoginController {
     }
 
 
-    @PreAuthorize("hasAuthority('student:health:view66')")
+    @PreAuthorize("hasAuthority('student:health:view')")
     @GetMapping("hello")
     public Result hello() {
         return Result.ok("hello");
+    }
+
+    @GetMapping("logout")
+    public Result logout() {
+        return loginService.logout();
     }
 }
