@@ -2,6 +2,8 @@ package com.future.config;
 
 
 import com.future.filter.JwtAuthenticationTokenFilter;
+import com.future.handler.AccessDeniedHandlerImpl;
+import com.future.handler.AuthenticationEntryPointImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,8 +26,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
-@Autowired
-    JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
+    @Autowired
+     JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
+    @Autowired
+     AuthenticationEntryPointImpl authenticationEntryPoint;
+    @Autowired
+     AccessDeniedHandlerImpl accessDeniedHandler;
 
     //创建BCryptPasswordEncoder注入容器
     @Bean
@@ -34,15 +40,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         return new BCryptPasswordEncoder();
     }
 
-// 替换为不加密的密码编码器（仅测试用）
-//    @Bean
-//    public PasswordEncoder passwordEncoder() {
-//      // BCryptPasswordEncoder 替换为 NoOpPasswordEncoder
-//      return NoOpPasswordEncoder.getInstance();
-//    }
 
-    //给AuthenticationManager注册成Bean
-    //方便LoginService调用authenticate方法完成认证
     @Bean
     @Override
     public AuthenticationManager authenticationManagerBean() throws Exception {
@@ -69,7 +67,6 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/role/**"
                 ).anonymous()
 
-
                 .antMatchers(
                  "/swagger-resources/**",
                  "/swagger-ui.html",
@@ -84,5 +81,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
         //JWT过滤器要放在UsernamePasswordAuthenticationFilter之前
         http.addFilterBefore(jwtAuthenticationTokenFilter, UsernamePasswordAuthenticationFilter.class);
+        //配置认证授权的异常处理器
+        http.exceptionHandling()
+            .authenticationEntryPoint(authenticationEntryPoint)
+            .accessDeniedHandler(accessDeniedHandler);
     }
 }
