@@ -68,7 +68,7 @@ public class UploadUtils {
                 return "文件类型错误";
             }
 
-            String objectName = getUrl();
+            String objectName = getUrl()+"."+fileExtension;
             // 上传文件
             try {
                   minioClient.putObject(
@@ -83,7 +83,7 @@ public class UploadUtils {
             }catch (Exception e){
                 throw new RuntimeException("上传文件失败");
             }
-            return "http://47.110.147.12:19000/"+bucketName+"/"+objectName+"."+fileExtension;
+            return "http://47.110.147.12:19000/"+bucketName+"/"+objectName;
     }
     /**
      *  生成文件的url
