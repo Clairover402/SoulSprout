@@ -47,6 +47,8 @@ public class RegisterServiceImpl implements RegisterService {
     private CacheClient CacheClient;
     @Autowired
     private StringRedisTemplate StringRedisTemplate;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
     @Override
     public Result register(UserLoginDTO user, String captchaCode) {
@@ -89,6 +91,17 @@ public class RegisterServiceImpl implements RegisterService {
 
     @Override
     public Result sendCaptcha(String email) {
+        String captchaKey = REGISTER_CAPTCHA_PREFIX + email;
+        String hasCaptcha = stringRedisTemplate.opsForValue().get(captchaKey);
+        Long expireSeconds = stringRedisTemplate.getExpire(captchaKey, TimeUnit.SECONDS);
+        // 检查 Redis 中是否存在未过期的验证码
+        if (StringUtils.hasText(hasCaptcha)) {
+            // 存在则说明上一次发送的验证码未过期
+            return Result
+            .fail("上一次发送的验证码未过期，请"+expireSeconds+"秒后再尝试");
+        }
+
+
         // 生成验证码
         Random random = new Random();
         int codeNum = random.nextInt(9000) + 1000;
