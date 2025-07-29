@@ -29,13 +29,14 @@ public class LoginController {
     }
 
 
-    @PreAuthorize("hasAuthority('student:health:view66')")
+    @PreAuthorize("hasAuthority('student:health:view')")
     @GetMapping("hello")
     public Result hello() {
         return Result.ok("hello");
     }
+
     @GetMapping("logout")
-    public Result logout(){
+    public Result logout() {
         return loginService.logout();
     }
 }

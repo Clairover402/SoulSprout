@@ -124,11 +124,11 @@ public class LoginServiceImpl implements LoginService {
 
     @Override
     public Result logout() {
-//        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-//        LoginUserDetails principal = (LoginUserDetails) authentication.getPrincipal();
-//        Long id = principal.getUser().getId();
-//        stringRedisTemplate.delete(LOGIN_TOKEN_PREFIX + id);
-//        stringRedisTemplate.delete(USER_INFO_PREFIX + id);
-        return Result.ok("注销成功");
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        LoginUserDetails principal = (LoginUserDetails) authentication.getPrincipal();
+        Long id = principal.getUser().getId();
+        stringRedisTemplate.delete(LOGIN_TOKEN_PREFIX + id);
+        stringRedisTemplate.delete(USER_INFO_PREFIX + id);
+        return Result.ok("退出成功");
     }
 }
