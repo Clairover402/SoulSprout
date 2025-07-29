@@ -25,7 +25,7 @@ public interface ChatService {
     /**
      * 处理离线消息(用户上线时调用)
      */
-    Result syncOffLineMessages(Long userId);
+    Result syncOffLineMessages();
     //聊天室成员相关操作
     /**
      *保存聊天室成员到缓存
@@ -47,15 +47,15 @@ public interface ChatService {
     /**
      * 获取用户在指定聊天室的未读消息
      */
-    Result getUnrendCountByRoom(Long userId,Long roomId);
+    Result getUnrendCountByRoom(Long roomId);
     /**
      * 获取用户所有聊天室的未读消息数(用户首页红点提示)
      */
-    Result getAllUnreadCounts(Long userId);
+    Result getAllUnreadCounts();
     /**
      * 清零用户在指定聊天室的未读消息数(进入聊天室时调用)
      */
-    Result clearUnReadCount(Long userId,Long roomId);
+    Result clearUnReadCount(Long roomId);
     //聊天室相关操作
     /**
      * 保存聊天室信息到缓存和数据库
@@ -68,10 +68,9 @@ public interface ChatService {
 
     /**
      * 获取用户加入的所有聊天室
-     * @param userId
      * @return
      */
-    Result getUserChatRoom(Long userId);
+    Result getUserChatRoom();
 
     /**
      * 创建或获取私聊房间(1对1聊天)
@@ -82,18 +81,17 @@ public interface ChatService {
 
     /**
      * 创建群聊房间(基于班级)
-     * @param userId
      * @param classId
      * @return
      */
-    Result creatChatRoom(Long userId,Long classId);
+    Result creatChatRoom(Long classId);
     //在线状态操作
     /**
      * 更新用户的在线状态
      */
-    Result updateUserOnlineStatus(Long userId, Integer inOnline);
+    Result updateUserOnlineStatus(Long userId,Integer inOnline);
     /**
      * 获取指定用户的在线状态
      */
-    Result getUserOnlineStatus(Long userId);
+    Result getUserOnlineStatus();
 }

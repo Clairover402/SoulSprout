@@ -51,7 +51,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         sessionManager.addSession(userId, session);
         log.info("连接成功，userId:{}", userId);
         // 用户上线，更新在线状态
-        chatService.updateUserOnlineStatus(userId, 1);
+        chatService.updateUserOnlineStatus(userId,1);
     }
 
     /**
@@ -120,7 +120,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         // 1. 移除会话
         sessionManager.removeSession(userId);
         // 2. 同步更新在线状态为离线（0）
-        chatService.updateUserOnlineStatus(userId, 0);
+        chatService.updateUserOnlineStatus(userId,0);
         log.info("连接关闭，用户离线，userId:{}，status:{}", userId, status);
     }
     }
