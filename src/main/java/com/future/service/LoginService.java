@@ -8,4 +8,6 @@ public interface LoginService {
     Result accountLogin(UserLoginDTO user);
 
     Result emailLogin(UserLoginDTO user);
+
+    Result logout();
 }

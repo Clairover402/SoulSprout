@@ -15,6 +15,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -118,5 +120,15 @@ public class LoginServiceImpl implements LoginService {
         HashMap<String, String> resultMap = new HashMap<>();
         resultMap.put("token", jwt);
         return Result.ok(resultMap);
+    }
+
+    @Override
+    public Result logout() {
+//        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+//        LoginUserDetails principal = (LoginUserDetails) authentication.getPrincipal();
+//        Long id = principal.getUser().getId();
+//        stringRedisTemplate.delete(LOGIN_TOKEN_PREFIX + id);
+//        stringRedisTemplate.delete(USER_INFO_PREFIX + id);
+        return Result.ok("注销成功");
     }
 }

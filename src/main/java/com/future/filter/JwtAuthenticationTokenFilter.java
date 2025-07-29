@@ -69,7 +69,8 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter{
 
 
         // 3. 验证Redis中是否存在该token
-        int userId = Integer.parseInt(userIdStr);
+        // 使用Long解析用户ID，避免大整数溢出问题
+        Long userId = Long.parseLong(userIdStr);
         String redisTokenKey = LOGIN_TOKEN_PREFIX + userId;
         String redisToken = stringRedisTemplate.opsForValue().get(redisTokenKey);
 
