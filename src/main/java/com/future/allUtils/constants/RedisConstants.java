@@ -22,6 +22,8 @@ public class RedisConstants {
      * 问卷缓存键名前缀
      */
     public static final String QUESTIONNAIRE_KEY = "questionnaire:";
+    public static  final String OPTION_SCORE_KEY = "option:score:";
+    public static final String PSYCHOLOGICAL_KNOWLEDGE_KEY = "knowledge:";
 
 
 //解决缓存雪崩:缓存空值

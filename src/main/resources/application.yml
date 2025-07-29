@@ -29,3 +29,11 @@ logging:
   level:
     # 将 Mapper 接口所在包的日志级别设置为 DEBUG
     com.future.mapper: DEBUG
+---
+minio:
+  endpoint: http://47.110.147.12:19000
+  accessKey: admin
+  secretKey: 5YsGWxHDstXsbJEt
+  bucketName: picture
+  bucketName2: video
+
