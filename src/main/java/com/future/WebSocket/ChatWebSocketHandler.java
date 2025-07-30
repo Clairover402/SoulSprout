@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
 import com.future.domain.ChatRoomMember;
 import com.future.mapper.ChatRoomMemberMapper;
+import com.future.service.ChatService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     /**
      * 成功建立连接后触发
      * 初始化用户会话、记录日志、加入在线列表
+     *
      * @param session
      * @throws Exception
      */
@@ -33,19 +35,23 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Autowired
     private GroupChatstrategy groupChatstrategy;
     @Autowired
-    private WebSocketSessionManager SessionManager;
+    private WebSocketSessionManager sessionManager;
+    @Autowired
+    private ChatService chatService;
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-        //获取用户id
+        // 获取用户id
         Long userId = (Long) session.getAttributes().get("userId");
-        if(userId==null)
-        {
+        if (userId == null) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("未认证用户"));
             log.info("连接失败，连接用户未认证");
             return;
         }
-        SessionManager.addSession(userId,session);
-        log.info("连接成功");
+        sessionManager.addSession(userId, session);
+        log.info("连接成功，userId:{}", userId);
+        // 用户上线，更新在线状态
+        chatService.updateUserOnlineStatus(userId,1);
     }
 
     /**
@@ -106,17 +112,15 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
      */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
-        // 1. 获取用户ID
         Long userId = (Long) session.getAttributes().get("userId");
-
         if (userId == null) {
-            log.warn("WebSocket连接关闭：无法获取用户ID，Session: {}, 状态码: {}", session.getId(), status);
+            log.warn("连接关闭，无法获取用户ID，Session:{}", session.getId());
             return;
         }
-
-        // 2. 记录连接关闭日志（包含用户ID和状态码）
-        log.info("WebSocket连接关闭 - 用户ID: {}, Session: {}, 状态码: {}", userId, session.getId(), status);
-        ChatRoomMember chatRoomMember = chatRoomMemberMapper.selectById(userId);
-        chatRoomMember.setIsOnline(1);
+        // 1. 移除会话
+        sessionManager.removeSession(userId);
+        // 2. 同步更新在线状态为离线（0）
+        chatService.updateUserOnlineStatus(userId,0);
+        log.info("连接关闭，用户离线，userId:{}，status:{}", userId, status);
     }
-}
+    }
