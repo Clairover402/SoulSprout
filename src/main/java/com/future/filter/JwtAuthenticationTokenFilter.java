@@ -1,14 +1,10 @@
 package com.future.filter;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.JwtUtil;
 import com.future.domain.LoginUserDetails;
-import com.future.domain.User;
 import com.future.mapper.UserMapper;
 import io.jsonwebtoken.Claims;
-import io.netty.util.internal.StringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,11 +18,7 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.lang.invoke.LambdaConversionException;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 
 import static com.future.allUtils.constants.RedisCacheConstants.LOGIN_TOKEN_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;

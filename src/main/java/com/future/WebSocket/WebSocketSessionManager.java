@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
 import com.future.domain.User;
 import com.future.mapper.ChatRoomMemberMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.AdminMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
@@ -19,7 +19,7 @@ public class WebSocketSessionManager {
     @Autowired
     private ChatRoomMemberMapper chatRoomMemberMapper;
     @Autowired
-    private UserMapper userMapper;
+    private AdminMapper userMapper;
     @Autowired
     private ObjectMapper objectMapper;
     private final Map<Long, WebSocketSession> userSessionMap=new ConcurrentHashMap<>();
