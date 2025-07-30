@@ -2,11 +2,9 @@ package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.ChatRoomMember;
+import com.future.domain.DTO.MembersDTO;
 import com.future.domain.User;
-import org.apache.ibatis.annotations.Insert;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.*;
 import org.springframework.security.core.parameters.P;
 
 import java.util.List;
@@ -40,4 +38,28 @@ public interface ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     void batchInsert(@Param("roomId") Long roomId, @Param("list") List<Long> userIdList);
     @Select("select * from chat_room_member where chat_room_id=#{chatRoomId}")
     List<ChatRoomMember> selectMembersByRoomId(Long chatRoomId);
+    @Select("SELECT " +
+            "u.avatar AS avatar, " +
+            "u.username AS username, " +
+            "crm.user_id AS userId, " +
+            "crm.is_online AS isOnline, " +  // 补充逗号
+            "crm.chat_room_id AS chatRoomId, " +  // 补充逗号
+            "crm.joined_at AS joinedAt " +  // 补充逗号和空格
+            "FROM chat_room_member crm " +
+            "INNER JOIN user u ON u.id = crm.user_id " +  // 建议添加空格增强可读性
+            "WHERE crm.chat_room_id = #{roomId}")
+    List<MembersDTO> selectRoomMemberDTOs(Long roomId);
+    @Update({"<script>",
+            "UPDATE chat_room_member",
+            "SET is_online = CASE",
+            "<foreach collection='list' item='item' index='index'>",
+            "WHEN id = #{item.id} THEN #{item.isOnline}",
+            "</foreach>",
+            "END",
+            "WHERE id IN",
+            "<foreach collection='list' item='item' index='index' open='(' separator=',' close=')'>",
+            "#{item.id}",
+            "</foreach>",
+            "</script>"})
+    int batchUpdateIsOnline(@Param("list") List<ChatRoomMember> members);
 }

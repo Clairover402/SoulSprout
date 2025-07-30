@@ -51,6 +51,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
     @Override
     protected void configure(HttpSecurity http) throws Exception {
         http
+                .logout().disable()
                 //关闭csrf
                 .csrf().disable()
                 //不通过Session获取SecurityContext
