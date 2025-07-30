@@ -16,6 +16,7 @@ import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.OptionDTO;
 import com.future.domain.DTO.QuestionDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
+import com.future.domain.vo.QuestionnaireVO;
 import com.future.mapper.QuestionnaireMapper;
 import com.future.service.IAnswerSheetService;
 import com.future.service.IOptionService;
@@ -121,7 +122,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result judge(List<AnswerDTO> answerList, Long questionnaireId) {
         //TODO : 获取当前登录用户的信息
 
-        QuestionnaireDTO questionnaire = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireDTO.class,
+        QuestionnaireVO questionnaire = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireVO.class,
                 id -> questionnaireMapper.selectQuestionnaireById(id), 30L, TimeUnit.MINUTES);
         if(questionnaire == null){
             return Result.fail("问卷不存在");
@@ -147,12 +148,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
      * @return Result
      */
     public Result getQuestionnaire(Long questionnaireId) {
-        QuestionnaireDTO questionnaireDTO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireDTO.class, id ->
+        QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireVO.class, id ->
                 questionnaireMapper.selectQuestionnaireById(id), 30L, TimeUnit.MINUTES);
-        if(questionnaireDTO == null){
+        if(questionnaireVO == null){
             return Result.fail("问卷不存在");
         }
-        return Result.ok(questionnaireDTO);
+        return Result.ok(questionnaireVO);
     }
 
     @Override
