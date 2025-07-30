@@ -35,7 +35,7 @@ public class PermissionController {
 
     /**
      * 新增权限
-     * @param permission 权限信息
+     * @param permissionDTO 权限信息
      * @return 统一响应结果，包含操作结果
      */
     @PostMapping
@@ -45,7 +45,7 @@ public class PermissionController {
 
     /**
      * 更新权限
-     * @param permission 权限信息
+     * @param permissionDTO 权限信息
      * @return 统一响应结果，包含操作结果
      */
     @PutMapping

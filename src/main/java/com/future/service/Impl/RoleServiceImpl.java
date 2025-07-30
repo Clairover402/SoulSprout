@@ -9,8 +9,10 @@ import com.future.domain.DTO.RoleDTO;
 import com.future.domain.Permission;
 import com.future.domain.Role;
 import com.future.domain.Result;
+import com.future.domain.User;
 import com.future.mapper.RoleMapper;
 import com.future.service.IRoleService;
+import com.future.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IRoleService {
+    @Autowired
+    private UserService userService;
     @Override
     public Result listRoles() {
         List<Role> roleList = this.list();
@@ -115,5 +119,18 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
             throw new IllegalArgumentException("未找到ID为" + roleId + "的角色");
         }
         return getBaseMapper().selectPermissionsByRoleId(roleId);
+    }
+
+    @Override
+    public List<Role> selectUserRolesByUserId(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("用户ID不能为空");
+        }
+        // 5. 校验用户是否存在
+        User existingUser = userService.getById(userId);
+        if (existingUser == null) {
+            throw new IllegalArgumentException("未找到ID为" + userId + "的用户");
+        }
+        return getBaseMapper().selectUserRolesByUserId(userId);
     }
 }

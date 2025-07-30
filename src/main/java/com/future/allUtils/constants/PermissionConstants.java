@@ -7,10 +7,10 @@ package com.future.allUtils.constants;
 public class PermissionConstants {
 
     // 角色标识
-    public static final int ROLE_STUDENT = 0;          // 学生
-    public static final int ROLE_TEACHER = 1;          // 教师
-    public static final int ROLE_PSYCHOLOGIST = 2;     // 心理医生
-    public static final int ROLE_ADMIN = 3;            // 超级管理员
+    public static final int ROLE_STUDENT = 1;          // 学生
+    public static final int ROLE_TEACHER = 2;          // 教师
+    public static final int ROLE_PSYCHOLOGIST = 3;     // 心理医生
+    public static final int ROLE_ADMIN = 4;            // 超级管理员
 
     // 学生权限
     public static final String STUDENT_LOGIN = "student:login";                      // 登录

@@ -20,6 +20,12 @@ public interface IRoleService extends IService<Role> {
      * @return 权限列表
      */
     List<Permission> selectPermissionsByRoleId(Long roleId);
+    /**
+     * 根据用户 ID 查询该用户的角色列表
+     * @param userId 用户 ID
+     * @return 角色列表
+     */
+    List<Role> selectUserRolesByUserId(Long userId);
 
 
 }

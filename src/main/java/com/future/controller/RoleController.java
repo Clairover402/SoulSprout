@@ -50,15 +50,15 @@ public class RoleController {
     public Result getPermissionsByRoleId(@PathVariable Long roleId) {
         List<Permission> permissions = roleService.selectPermissionsByRoleId(roleId);
         return Result.ok(permissions);
-    } /**
-     * 为角色分配权限
-     * @param roleId 角色ID
-     * @param permissionIds 权限ID列表
+    }
+    /**
+     * 根据用户 ID 查询该用户的角色列表
+     * @param userId 用户 ID
+     * @return 角色列表
      */
-//    @PostMapping("/{roleId}/permissions")
-//    @PreAuthorize("hasAuthority('admin:role:manage')") // 仅超级管理员可操作
-//    public Result assignPermissions(@PathVariable Long roleId, @RequestBody List<Long> permissionIds) {
-//        roleService.assignPermissions(roleId, permissionIds);
-//        return Result.ok("权限分配成功");
-//    }
+    @GetMapping("/user/{userId}/roles")
+    public Result getUserRolesByUserId(@PathVariable Long userId) {
+        List<Role> roles = roleService.selectUserRolesByUserId(userId);
+        return Result.ok(roles);
+    }
 }

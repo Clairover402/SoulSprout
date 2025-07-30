@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 public class Permission {
     private Long id;
     private String permissionName;
-    private String permissionCode;//普通学生为0，教师为1，心理医生为2，超级管理员为3
+    private String permissionCode;//普通学生为1，教师为2，心理医生为3，超级管理员为4
     private String description;
     private LocalDateTime createdAt;
 }

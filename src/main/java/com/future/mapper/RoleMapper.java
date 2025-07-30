@@ -21,4 +21,13 @@ public interface RoleMapper extends BaseMapper<Role> {
             "JOIN role r ON rp.role_id = r.id " +
             "WHERE r.id = #{roleId}")
     List<Permission> selectPermissionsByRoleId(@Param("roleId") Long roleId);
+    /**
+     * 根据用户 ID 查询该用户的角色列表
+     * @param userId 用户 ID
+     * @return 角色列表
+     */
+    @Select("SELECT r.* FROM role r " +
+            "JOIN user_role ur ON r.id = ur.role_id " +
+            "WHERE ur.user_id = #{userId}")
+    List<Role> selectUserRolesByUserId(@Param("userId") Long userId);
 }
