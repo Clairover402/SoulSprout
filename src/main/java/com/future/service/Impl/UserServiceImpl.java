@@ -1,0 +1,72 @@
+package com.future.service.Impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.future.allUtils.enums.RoleEnum;
+import com.future.allUtils.utils.RegexPatterns;
+import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.Certification;
+import com.future.domain.DTO.RoleCertificationDTO;
+import com.future.domain.Result;
+import com.future.domain.User;
+import com.future.mapper.CertificationMapper;
+import com.future.mapper.UserMapper;
+import com.future.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserServiceImpl implements UserService {
+
+    @Autowired
+    private CertificationMapper certificationMapper;
+    @Autowired
+    private UserMapper userMapper;
+
+    //用户申请成为老师、心理医生
+    public Result roleCertification(RoleCertificationDTO dto) {
+
+        //1.表单详细身份填写
+        User user = SecurityUtils.getCurrentUser().getUser();
+        if(user==null){
+            return Result.fail("请重新登录");
+        }
+
+        //2.校验
+        if(!dto.getIdCard().matches(RegexPatterns.ID_CARD_REGEX)){
+            return Result.fail("身份证号格式有误");
+        }
+        if(!dto.getPhone().matches(RegexPatterns.PHONE_REGEX)){
+            return Result.fail("手机号格式有误");
+        }
+
+        RoleEnum role = RoleEnum.getByRoleName(dto.getRole());
+        if (role==null){
+            return Result.fail("请选择正确的身份");
+        }
+
+        Certification certification = new Certification();
+        certification.setUserId(user.getId());
+        certification.setRole(dto.getRole());
+        certification.setRealName(dto.getRealName());
+        certification.setIdCard(dto.getIdCard());
+        certification.setPhone(dto.getPhone());
+        certification.setAddress(dto.getAddress());
+
+        LambdaQueryWrapper<Certification> lqw=new LambdaQueryWrapper<>();
+        lqw.eq(Certification::getUserId,user.getId());
+        lqw.eq(Certification::getRole,dto.getRole());
+        if(certificationMapper.selectOne(lqw)!=null){
+            return Result.fail("请勿重复申请");
+        }
+        try {
+            //2.数据库插入申请信息
+            certificationMapper.insert(certification);
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw new RuntimeException(e);
+        }
+
+
+        return Result.ok();
+    }
+}
