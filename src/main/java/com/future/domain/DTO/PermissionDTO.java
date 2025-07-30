@@ -10,8 +10,8 @@ import lombok.NoArgsConstructor;
 
 public class PermissionDTO {
     private Long id;
-    private String permission_name;
-    private String permission_code;
+    private String permissionName;
+    private String permissionCode;
     private String description;
 
 }

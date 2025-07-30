@@ -4,9 +4,21 @@ package com.future.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.User;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
+import java.util.List;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User>{
+
+    /**
+     * 获取班级学生列表
+     * @param classId 班级ID
+     * @return 学生列表
+     */
+    @Select("SELECT u.* FROM user u JOIN user_class uc ON u.id = uc.user_id WHERE uc.class_id = #{classId}")
+    List<User> getClassStudents(Long classId);
+    @Select("SELECT class_id FROM user_class WHERE user_id = #{userId}")
+    Long getClassIdByUserId(Long userId);
 }
 
 

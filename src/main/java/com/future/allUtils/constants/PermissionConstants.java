@@ -7,10 +7,10 @@ package com.future.allUtils.constants;
 public class PermissionConstants {
 
     // 角色标识
-    public static final int ROLE_STUDENT = 0;          // 学生
-    public static final int ROLE_TEACHER = 1;          // 教师
-    public static final int ROLE_PSYCHOLOGIST = 2;     // 心理医生
-    public static final int ROLE_ADMIN = 3;            // 超级管理员
+    public static final int ROLE_STUDENT = 1;          // 学生
+    public static final int ROLE_TEACHER = 2;          // 教师
+    public static final int ROLE_PSYCHOLOGIST = 3;     // 心理医生
+    public static final int ROLE_ADMIN = 4;            // 超级管理员
 
     // 学生权限
     public static final String STUDENT_LOGIN = "student:login";                      // 登录
@@ -29,7 +29,7 @@ public class PermissionConstants {
     public static final String TEACHER_HEALTH_VIEW = "teacher:health:view";          // 查看班级健康数据
     public static final String TEACHER_CHAT_CLASS = "teacher:chat:class";            // 使用班级聊天室
     public static final String TEACHER_ARTICLE_PUBLISH = "teacher:article:publish";  // 发布文章
-
+    public static final String TEACHER_ARTICLE_REVIEW = "teacher:article:review";    // 审核文章
     // 心理医生权限
     public static final String PSYCHOLOGIST_HEALTH_VIEW = "psychologist:health:view";// 查看全校心理健康数据
     public static final String PSYCHOLOGIST_QUESTIONNAIRE_PUBLISH = "psychologist:questionnaire:publish"; // 发布问卷
@@ -40,4 +40,5 @@ public class PermissionConstants {
     public static final String ADMIN_USER_MANAGE = "admin:user:manage";              // 用户账号管理
     public static final String ADMIN_NOTICE_PUBLISH = "admin:notice:publish";        // 发布通知公告
     public static final String ADMIN_CONTENT_AUDIT = "admin:content:audit";          // 审核用户发布的内容
+    public static final String ADMIN_ARTICLE_REVIEW = "admin:article:review";        // 审核文章
 }

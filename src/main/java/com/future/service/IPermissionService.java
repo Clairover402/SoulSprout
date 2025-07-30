@@ -1,6 +1,7 @@
 package com.future.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.future.domain.DTO.PermissionDTO;
 import com.future.domain.Permission;
 import com.future.domain.Result;
 
@@ -22,17 +23,17 @@ public interface IPermissionService extends IService<Permission> {
 
     /**
      * 新增权限
-     * @param permission 权限信息
+     * @param permissionDTO 权限信息
      * @return 统一响应结果，包含操作结果
      */
-    Result savePermission(Permission permission);
+    Result savePermission(PermissionDTO permissionDTO);
 
     /**
      * 更新权限
-     * @param permission 权限信息
+     * @param permissionDTO 权限信息
      * @return 统一响应结果，包含操作结果
      */
-    Result updatePermission(Permission permission);
+    Result updatePermission(PermissionDTO permissionDTO);
 
     /**
      * 根据 ID 删除权限
