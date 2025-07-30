@@ -1,5 +1,6 @@
 package com.future.controller;
 
+import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.service.UserService;
@@ -15,6 +16,11 @@ public class UserController {
     @Autowired
     private UserService userService;
 
+    //用户申请高级身份
+    @PostMapping("/roleCertification")
+    public Result roleCertification(RoleCertificationDTO dto) {
+        return userService.roleCertification(dto);
+    }
     /**
      * 教师查询班级学生信息
      * 只能查询/管理自己班级的学生
@@ -53,3 +59,4 @@ public class UserController {
         return userService.updateUserStatus(userId, status);
     }
 }
+

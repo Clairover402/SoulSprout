@@ -125,7 +125,7 @@ public class RegisterServiceImpl implements RegisterService {
         }
 
 
-        // 生成验证码
+        // 生成验证码   String code = RandomUtil.randomNumbers(6);这个挺好
         Random random = new Random();
         int codeNum = random.nextInt(9000) + 1000;
 
