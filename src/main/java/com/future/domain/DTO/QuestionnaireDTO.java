@@ -2,11 +2,12 @@ package com.future.domain.DTO;
 
 
 
+import com.future.allUtils.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-
+import java.time.LocalDateTime;
 import java.util.List;
 
 
@@ -27,7 +28,12 @@ public class QuestionnaireDTO  {
      */
     private Integer publishStatus;
     /**
+     *  问卷截止日期
+     */
+    private LocalDateTime expiredTime;
+    /**
      *  问题列表
      */
     private List<QuestionDTO> questions;
+
 }

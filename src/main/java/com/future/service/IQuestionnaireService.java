@@ -5,6 +5,7 @@ import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.Questionnaire;
+import com.future.domain.query.AnswerSheetQuery;
 
 import java.util.List;
 
@@ -18,5 +19,6 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result getQuestionnaire(Long questionnaireId);
 
     Result getAllQuestionnaire();
+
 
 }

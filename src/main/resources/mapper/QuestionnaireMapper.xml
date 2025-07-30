@@ -21,6 +21,7 @@
         </resultMap>
     <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
         <result property="title" column="title"/>
+        <result property="expiredTime" column="expired_time"/>
         <result property="description" column="description"/>
         <result property="publishStatus" column="is_published"/>
         <result property="createdAt" column="created_at"/>
@@ -43,6 +44,7 @@
             qn.title,
             qn.description,
             qn.is_published,
+            qn.expired_time,
             qn.created_at,
             qn.updated_at,
             q.content as question_content,

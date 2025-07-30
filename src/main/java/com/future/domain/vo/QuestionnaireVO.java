@@ -1,12 +1,13 @@
 package com.future.domain.vo;
 
+import com.future.allUtils.utils.DateUtil;
 import com.future.domain.DTO.QuestionDTO;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 @Data
 @AllArgsConstructor
@@ -36,10 +37,18 @@ public class QuestionnaireVO {
      * 更新时间
      */
     private LocalDateTime updatedAt;
+    /**
+     * 问卷截止日期
+     */
+    private LocalDateTime expiredTime;
+
     public String getCreatedAt() {
-        return createdAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd "));
+        return DateUtil.dateFormat(createdAt);
     }
     public String getUpdatedAt() {
-        return updatedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd "));
+        return DateUtil.dateFormat(updatedAt);
+    }
+    public String getExpiredTime() {
+        return DateUtil.dateFormat(expiredTime);
     }
 }

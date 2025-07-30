@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-@ApiModel("答案详情")
+@ApiModel("答题详情")
 public class AnswerDetail {
     @TableId(type = IdType.AUTO)
     private Long id;

@@ -5,6 +5,8 @@ package com.future.controller;
 import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
+import com.future.domain.query.AnswerSheetQuery;
+import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -22,6 +24,8 @@ import java.util.List;
 public class QuestionnaireController {
     @Resource
     private IQuestionnaireService questionnaireService;
+    @Resource
+    private IAnswerSheetService answerSheetService;
 
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
@@ -55,6 +59,15 @@ public class QuestionnaireController {
     @ResponseBody
     public Result getAllQuestionnaire() {
         return questionnaireService.getAllQuestionnaire();
+    }
+
+
+
+    @GetMapping("/getByConditionAndPage")
+    @ApiOperation("根据条件分页查询，获取班级健康信息")
+    @ResponseBody
+    public Result getByConditionAndPage(@RequestBody AnswerSheetQuery query) {
+        return answerSheetService.getByConditionAndPage(query);
     }
 
 

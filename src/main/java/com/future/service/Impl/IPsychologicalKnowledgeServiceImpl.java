@@ -5,12 +5,10 @@ import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.ObjectUtil;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.future.allUtils.utils.CacheClient;
-import com.future.allUtils.utils.SecurityUtils;
 
+import com.future.allUtils.utils.CacheClient;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.PsychologicalKnowledge;
@@ -22,12 +20,13 @@ import com.future.service.IPsychologicalKnowledgeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import springfox.documentation.swagger.readers.operation.VendorExtensionsReader;
 
 import javax.annotation.Resource;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Collections;
+import java.time.format.DateTimeFormatter;
+
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -39,8 +38,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
      private CacheClient cacheClient;
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
-    @Autowired
-    private VendorExtensionsReader vendorExtensionsReader;
+
 
     @Override
     public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
@@ -58,10 +56,13 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
                 .setTitle(knowledgeDTO.getTitle())
                 .setKnowledgeType(knowledgeDTO.getKnowledgeType())
                 .setContent(encodeUrlSafe)
+                .setViews(0)
         );
         //4.缓存入数据库
         if(save){
-            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),knowledge,30L, TimeUnit.DAYS);
+            PsyKnowledgeVO psyKnowledgeVO = BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
+            LocalDateTime now = LocalDateTime.now();
+            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
         }else {
             return Result.fail("发布失败");
         }
@@ -96,9 +97,8 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String title = query.getTitle();
         String content = query.getContent();
         Long authorId = query.getAuthorId();
-        Integer status = query.getStatus();
-        LocalDateTime startTime = query.getStartTime();
-        LocalDateTime endTime = query.getEndTime();
+        LocalDate startTime = query.getStartTime();
+        LocalDate endTime = query.getEndTime();
 
 
         Page<PsychologicalKnowledge> page = query.toMpPage();

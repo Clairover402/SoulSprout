@@ -7,6 +7,7 @@ import cn.hutool.json.JSONUtil;
 
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 import com.future.allUtils.utils.CacheClient;
@@ -16,7 +17,10 @@ import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.OptionDTO;
 import com.future.domain.DTO.QuestionDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
+import com.future.domain.query.AnswerSheetQuery;
+import com.future.domain.vo.AnswerSheetVO;
 import com.future.domain.vo.QuestionnaireVO;
+import com.future.mapper.AnswerSheetMapper;
 import com.future.mapper.QuestionnaireMapper;
 import com.future.service.IAnswerSheetService;
 import com.future.service.IOptionService;
@@ -56,6 +60,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private IAnswerSheetService answerSheetService;
     @Autowired
     private QuestionnaireMapper questionnaireMapper;
+    @Autowired
+    private AnswerSheetMapper answerSheetMapper;
 
     /**
      * 发布问卷
@@ -184,6 +190,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         result.setTotal(Long.valueOf(totalCoun));
        return result;
     }
+
+
 
 
 }
