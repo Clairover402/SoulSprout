@@ -5,12 +5,16 @@ package com.future.controller;
 import com.future.domain.DTO.AnswerDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
+import com.future.domain.query.AnswerSheetQuery;
+import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import java.util.List;
 
 
 @RestController
@@ -19,30 +23,54 @@ import javax.annotation.Resource;
 public class QuestionnaireController {
     @Resource
     private IQuestionnaireService questionnaireService;
+    @Resource
+    private IAnswerSheetService answerSheetService;
 
-    @PostMapping("/submit")
+    @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
     @ResponseBody
-    public Result submit(@RequestBody QuestionnaireDTO questionnaire) {
+   // @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
+    public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
-    /**
-     *  提交问卷，进行评分
-     * @param answerDTO , questionnaireId
-     * @return
-     */
+
+
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
     @ResponseBody
-    public Result judge(@RequestBody AnswerDTO answerDTO, @PathVariable Long questionnaireId) {
-        return questionnaireService.judge(answerDTO,questionnaireId);
+   // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
+    public Result judge(@RequestBody List<AnswerDTO> answerList, @PathVariable Long questionnaireId) {
+        return questionnaireService.judge(answerList,questionnaireId);
     }
 
     @GetMapping("/get/{questionnaireId}")
     @ApiOperation("获取问卷信息")
     @ResponseBody
+   // @PreAuthorize("hasAuthority('student:health:fill')")
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
+    }
+    /**
+     *  学生：
+     *  看自己做过的所有问卷
+     *  @return Result
+     */
+    @GetMapping("/getAll/{userId}")
+    @ApiOperation("获取做过的所有问卷信息")
+    @ResponseBody
+    //@PreAuthorize("hasAuthority('student:health:view')")
+    public Result getAllQuestionnaire() {
+        return questionnaireService.getAllQuestionnaire();
+    }
+
+
+
+    @GetMapping("/getByConditionAndPage")
+    @ApiOperation("根据条件分页查询，获取班级健康信息")
+    @ResponseBody
+    //@PreAuthorize("hasAuthority('student:health:view')")
+    public Result getByConditionAndPage(@RequestBody AnswerSheetQuery query) {
+        return answerSheetService.getByConditionAndPage(query);
     }
 
 

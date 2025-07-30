@@ -37,4 +37,5 @@ public class Questionnaire {
     @ApiModelProperty("问卷更新时间")
     @TableField("updated_at")
     private LocalDateTime updatedTime;
+    private LocalDateTime expiredTime;
 }

@@ -6,6 +6,14 @@ package com.future.allUtils.constants;
 public class RedisCacheConstants {
 
     // ================================== 缓存时效常量（单位：秒） ==================================
+
+    /**
+     * token刷新阈值
+     */
+    public static final long REFRESH_THRESHOLD = 600L;// 10分钟
+
+
+    // ================================== 缓存时效常量（单位：秒） ==================================
     /**
      * 缓存空值的过期时间（防缓存穿透），适用于查询无结果的场景（如不存在的用户、问卷）
      */
@@ -162,10 +170,20 @@ public class RedisCacheConstants {
      */
     public static final String CHAT_MESSAGE_PREFIX = "chat:message" + KEY_SEPARATOR;
     /**
-     * 聊天室消息列表缓存Key前缀
-     * 格式：chat:room:messages:{roomId} → 存储该聊天室的消息ID列表（ZSet结构，score为发送时间戳）
+     * 用户未读消息ID列表缓存（ZSet结构，score为消息时间戳）
+     * 格式：chat:unread:ids:{userId}:{roomId} → 存储该用户在房间内的未读消息ID
      */
-    public static final String CHAT_ROOM_MESSAGE_LIST_PREFIX = "chat:room:messages" + KEY_SEPARATOR;
+    public static final String CHAT_UNREAD_MESSAGE_IDS_PREFIX = "chat:unread:ids" + KEY_SEPARATOR;
+    /**
+     * 离线消息列表缓存Key前缀
+     * 格式：chat:offline:{receiverId}:{roomId} → 存储指定用户在指定聊天室的离线消息列表（List结构）
+     */
+    public static final String CHAT_OFFLINE_MESSAGE_LIST_PREFIX = "chat:offline" + KEY_SEPARATOR;
+    /**
+     * 在线未读消息缓存Key前缀
+     * 格式：chat:unread:online:{userId}:{roomId} → 存储用户在线但未读取的消息ID列表（Set结构）
+     */
+    public static final String CHAT_ONLINE_UNREAD_MESSAGE_PREFIX = "chat:unread:online" + KEY_SEPARATOR;
 
     // ------------------------------ 内容与资源模块 ------------------------------
     /**

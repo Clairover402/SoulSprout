@@ -2,6 +2,7 @@ package com.future.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.JwtUtil;
+import com.future.allUtils.utils.TokenRefreshUtil;
 import com.future.domain.LoginUserDetails;
 import com.future.mapper.UserMapper;
 import io.jsonwebtoken.Claims;
@@ -20,28 +21,36 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
 
-import static com.future.allUtils.constants.RedisCacheConstants.LOGIN_TOKEN_PREFIX;
-import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;
+import static com.future.allUtils.constants.RedisCacheConstants.*;
+
+/**
+ * 登录认证过滤器
+ */
 
 @Component
 public class JwtAuthenticationTokenFilter extends OncePerRequestFilter{
 
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
-    @Autowired
-    private StringRedisTemplate redisCache;
+
     @Autowired
     private UserMapper userMapper;
+
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private TokenRefreshUtil tokenRefreshUtil;
+
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
         //获取token
-        String token =request.getHeader("Authorization");
+        String token = request.getHeader("Authorization");
+
         //token判空
         if(!StringUtils.hasText(token)){
-            filterChain.doFilter(request,response);
+            filterChain.doFilter(request, response);
             return;
         }
 
@@ -54,7 +63,7 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter{
                 throw new IllegalArgumentException("Token中用户ID为空");
             }
         } catch (Exception e) {
-            // Token解析失败（过期、篡改、格式错误等），直接放行由后续组件处理未认证情况
+            // Token解析失败，直接放行
             filterChain.doFilter(request, response);
             return;
         }
@@ -67,40 +76,42 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter{
 
         // 检查Redis中的token是否存在且与请求中的token一致
         if (!StringUtils.hasText(redisToken) || !redisToken.equals(token)) {
-            // Token不存在或不匹配（已失效或被篡改），拒绝认证
             filterChain.doFilter(request, response);
             return;
         }
 
+        // 4. 检查并刷新token
+        String newToken = tokenRefreshUtil.checkAndRefreshToken(userId, token);
+        if (newToken != null) {
+            // 将新token放入响应头
+            response.setHeader("Authorization", newToken);
+            // 添加一个自定义头标识token已刷新
+            response.setHeader("Token-Refreshed", "true");
+        }
 
-
-        //从redis中获取权限信息封装到Authentication中
-        // 根据userId从redis中查询用户信息
+        // 5. 从redis中获取权限信息封装到Authentication中
         String redisKey = USER_INFO_PREFIX + userId;
         String loginUserJson = stringRedisTemplate.opsForValue().get(redisKey);
         if (!StringUtils.hasText(loginUserJson)) {
-            // Redis中无用户信息，放行让后续流程处理（如重新登录）
             filterChain.doFilter(request, response);
             return;
         }
 
-        //反序列化
-        LoginUserDetails loginUser = objectMapper
-                                .readValue(loginUserJson, LoginUserDetails.class);
-
+        // 反序列化
+        LoginUserDetails loginUser = objectMapper.readValue(loginUserJson, LoginUserDetails.class);
 
         // 处理权限信息（避免空指针）
         if (loginUser.getPermissions() == null) {
             loginUser.setPermissions(Collections.emptyList());
         }
 
-
         // 存入SecurityContextHolder
         UsernamePasswordAuthenticationToken authentication =
-            new UsernamePasswordAuthenticationToken(loginUser,null,loginUser.getAuthorities());
+                new UsernamePasswordAuthenticationToken(loginUser, null, loginUser.getAuthorities());
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        //放行
-        filterChain.doFilter(request,response);
+
+        // 放行
+        filterChain.doFilter(request, response);
     }
 }

@@ -49,6 +49,11 @@ public class User {
     private String realName;
 
     /**
+     * 地址
+     */
+    private String address;
+
+    /**
      * 身份证号（18位）
      */
     private String idCard;

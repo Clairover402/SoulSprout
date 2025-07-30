@@ -1,11 +1,13 @@
 package com.future.domain.DTO;
 
-import io.swagger.annotations.ApiModelProperty;
 
+
+import com.future.allUtils.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 
@@ -13,12 +15,25 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class QuestionnaireDTO  {
-    @ApiModelProperty("问卷标题")
+    /**
+     *  问卷标题
+     */
     private String title;
-    @ApiModelProperty("问卷描述")
+    /**
+     *  问卷描述
+     */
     private String description;
-    @ApiModelProperty("问卷发布状态·0：未发布，1：已发布")
+    /**
+     * 问卷发布状态·0：未发布，1：已发布
+     */
     private Integer publishStatus;
-    @ApiModelProperty("问卷中的问题")
+    /**
+     *  问卷截止日期
+     */
+    private LocalDateTime expiredTime;
+    /**
+     *  问题列表
+     */
     private List<QuestionDTO> questions;
+
 }

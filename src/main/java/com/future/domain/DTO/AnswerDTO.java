@@ -9,6 +9,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class AnswerDTO {
+    /**
+     *  问题id
+     */
     private Long questionId;
-    private String answer;
+    /**
+     *  选项 （A,B,C,D）
+     */
+    private String sortOrder;
 }

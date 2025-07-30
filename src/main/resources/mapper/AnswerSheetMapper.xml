@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.future.mapper.AnswerSheetMapper">
+    <update id="countByCondition">
+        select count(*) from answer_sheet as
+            INNER JOIN
+        user u ON as.user_id = u.id
+            left join
+        class c on u.class_id = c.class_id
+        <where>
+            <if test="query.username != null">
+                and u.real_name like concat('%', #{query.username}, '%')
+            </if>
+            <if test="query.gender != null">
+                and u.gender = #{query.gender}
+            </if>
+            <if test="query.className != null">
+                and c.class_name = #{query.className}
+            </if>
+           <if test ="query.grade != null">
+                and c.grade = #{query.grade}
+           </if>
+        </where>
+    </update>
+
+    <select id="getByCondition" resultType="com.future.domain.vo.AnswerSheetVO">
+        select
+            as.total_score,
+            as.suggestion,
+            as.complete_at,
+            u.real_name as username
+        from
+            answer_sheet as
+                INNER JOIN
+            user u ON as.user_id = u.id
+                left join
+            class c on u.class_id = c.class_id
+        <where>
+            <if test="query.username != null">
+                and u.real_name like concat('%', #{query.username}, '%')
+            </if>
+            <if test="query.gender != null">
+                and u.gender = #{query.gender}
+            </if>
+            <if test="query.className != null">
+                and c.class_name = #{query.className}
+            </if>
+           <if test ="query.grade != null">
+                and c.grade = #{query.grade}
+           </if>
+        </where>
+
+        <if test="query.pageSize != null and query.pageNum != null">
+            limit #{query.pageSize} , #{query.pageNo}
+        </if>
+        <if test="query.pageSize == null">
+            limit 10 ,#{query.pageNo}
+        </if>
+        <if test="query.orderBy != null and query.isAsc != null">
+            order by #{query.orderBy}  asc
+        </if>
+        <if test="query.orderBy == null">
+            order by as.complete_at desc
+        </if>
+    </select>
+</mapper>

@@ -1,0 +1,128 @@
+package com.future.service.Impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.codec.Base64;
+import cn.hutool.core.util.ObjectUtil;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+
+import com.future.allUtils.utils.CacheClient;
+import com.future.domain.DTO.PageDTO;
+import com.future.domain.DTO.PsychologicalKnowledgeDTO;
+import com.future.domain.PsychologicalKnowledge;
+import com.future.domain.Result;
+import com.future.domain.query.PsyKnowledgeQuery;
+import com.future.domain.vo.PsyKnowledgeVO;
+import com.future.mapper.PsychologicalKnowledgeMapper;
+import com.future.service.IPsychologicalKnowledgeService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+
+import javax.annotation.Resource;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static com.future.allUtils.constants.RedisConstants.PSYCHOLOGICAL_KNOWLEDGE_KEY;
+
+@Service
+public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<PsychologicalKnowledgeMapper, PsychologicalKnowledge> implements IPsychologicalKnowledgeService {
+     @Resource
+     private CacheClient cacheClient;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+
+
+    @Override
+    public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
+        //1.获取当前用户id
+      //  Long currentUserId = SecurityUtils.getCurrentUserId();
+        Long currentUserId = 1L;
+
+        //1.对文章内容进行base64编码
+        String encodeUrlSafe = Base64.encodeUrlSafe(knowledgeDTO.getContent());
+
+        PsychologicalKnowledge knowledge = new PsychologicalKnowledge();
+        //3.文章入数据库
+        boolean save = save(knowledge
+                .setAuthorId(currentUserId)
+                .setTitle(knowledgeDTO.getTitle())
+                .setKnowledgeType(knowledgeDTO.getKnowledgeType())
+                .setContent(encodeUrlSafe)
+                .setViews(0)
+        );
+        //4.缓存入数据库
+        if(save){
+            PsyKnowledgeVO psyKnowledgeVO = BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
+            LocalDateTime now = LocalDateTime.now();
+            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
+        }else {
+            return Result.fail("发布失败");
+        }
+        return Result.ok("发布成功");
+    }
+
+    @Override
+    public Result getKnowledge(Long id) {
+        PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
+        //获取作者的信息
+        Long authorId = knowledge.getAuthorId();
+
+        if(ObjectUtil.isNull(knowledge)){
+            return Result.fail("获取失败");
+        }
+        return Result.ok( knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
+    }
+
+    @Override
+    public Result removeKnowledge(Long id) {
+        boolean remove = removeById(id);
+        if(remove){
+            stringRedisTemplate.delete(PSYCHOLOGICAL_KNOWLEDGE_KEY+id);
+            return Result.ok("删除成功");
+        }
+        return Result.fail("删除失败");
+    }
+
+    @Override
+    public Result listByPage(PsyKnowledgeQuery query) {
+        String type  = query.getKnowledgeType();
+        String title = query.getTitle();
+        String content = query.getContent();
+        Long authorId = query.getAuthorId();
+        LocalDate startTime = query.getStartTime();
+        LocalDate endTime = query.getEndTime();
+
+
+        Page<PsychologicalKnowledge> page = query.toMpPage();
+        LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(type!= null,PsychologicalKnowledge::getKnowledgeType,type)
+                .in(title!= null,PsychologicalKnowledge::getTitle,title)
+                .in(content!= null,PsychologicalKnowledge::getContent,content)
+                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId)
+                .between((startTime!= null && endTime != null) && startTime.isBefore(endTime),PsychologicalKnowledge::getCreateAt,startTime,endTime);
+
+        // 2.查询
+        page(page,wrapper);
+        // 3.数据非空校验
+        List<PsychologicalKnowledge> records = page.getRecords();
+        if (records == null || records.size() <= 0) {
+            // 无数据，返回空结果
+            return  Result.ok("没有更多的数据");
+        }
+        // 4.有数据，转换
+        return Result.ok(PageDTO.of(page, knowledge -> {
+            // 拷贝属性到VO
+            return BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
+        }));
+    }
+
+    //TODO : 常驻心里知识
+}
