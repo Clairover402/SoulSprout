@@ -8,6 +8,7 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
@@ -15,6 +16,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @ApiModel("答题详情")
+@Accessors(chain = true)
 public class AnswerDetail {
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -22,8 +24,12 @@ public class AnswerDetail {
     private Long answerSheetId;
     @ApiModelProperty("问题id")
     private Long questionId;
-    @TableField("selected_option_ids")
-    @ApiModelProperty("所选选项id，多个用逗号分隔")
-    private String optionIds;
-    private LocalDateTime createTime;
+    /**
+     * 所选选项id，多个用逗号分隔
+     */
+    private String sortOrder;
+    /**
+     * 创建时间
+     */
+    private LocalDateTime createdAt;
 }

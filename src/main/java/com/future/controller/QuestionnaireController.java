@@ -14,7 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
-import javax.annotation.security.PermitAll;
 import java.util.List;
 
 
@@ -30,7 +29,7 @@ public class QuestionnaireController {
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
     @ResponseBody
-  //  @PreAuthorize("hasRole('教师') or hasRole('医生') ")
+   // @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
@@ -39,6 +38,7 @@ public class QuestionnaireController {
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
     @ResponseBody
+   // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
     public Result judge(@RequestBody List<AnswerDTO> answerList, @PathVariable Long questionnaireId) {
         return questionnaireService.judge(answerList,questionnaireId);
     }
@@ -46,6 +46,7 @@ public class QuestionnaireController {
     @GetMapping("/get/{questionnaireId}")
     @ApiOperation("获取问卷信息")
     @ResponseBody
+   // @PreAuthorize("hasAuthority('student:health:fill')")
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
     }
@@ -57,6 +58,7 @@ public class QuestionnaireController {
     @GetMapping("/getAll/{userId}")
     @ApiOperation("获取做过的所有问卷信息")
     @ResponseBody
+    //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getAllQuestionnaire() {
         return questionnaireService.getAllQuestionnaire();
     }
@@ -66,6 +68,7 @@ public class QuestionnaireController {
     @GetMapping("/getByConditionAndPage")
     @ApiOperation("根据条件分页查询，获取班级健康信息")
     @ResponseBody
+    //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getByConditionAndPage(@RequestBody AnswerSheetQuery query) {
         return answerSheetService.getByConditionAndPage(query);
     }
