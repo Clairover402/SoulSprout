@@ -1,9 +1,6 @@
 package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.domain.DTO.RoleDTO;
 import com.future.domain.Permission;
@@ -12,7 +9,7 @@ import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.mapper.RoleMapper;
 import com.future.service.IRoleService;
-import com.future.service.UserService;
+import com.future.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +20,7 @@ import java.util.stream.Collectors;
 @Service
 public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IRoleService {
     @Autowired
-    private UserService userService;
+    private AdminService userService;
     @Override
     public Result listRoles() {
         List<Role> roleList = this.list();
