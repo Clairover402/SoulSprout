@@ -3,8 +3,9 @@ package com.future.handler;
 import cn.hutool.json.JSONUtil;
 import com.future.allUtils.utils.WebUtils;
 import com.future.domain.Result;
-import org.springframework.http.HttpStatus;
+import com.future.exception.EmailNotRegisteredException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
@@ -17,8 +18,18 @@ import java.io.IOException;
 public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) throws IOException, ServletException {
-        String Json = JSONUtil.toJsonStr(Result.fail("用户认证失败请重新登录"));
+        String message;
+        if (authException instanceof UsernameNotFoundException) {
+            message = "账号不存在";
+        } else if (authException instanceof EmailNotRegisteredException) {
+            message = "邮箱未注册";
+        } else if (authException.getMessage().contains("Bad credentials")) {
+            message = "密码错误";
+        } else {
+            message = "用户认证失败请重新登录";
+        }
+        String json = JSONUtil.toJsonStr(Result.fail(message));
         //处理异常
-        WebUtils.renderString(response,Json);
+        WebUtils.renderString(response, json);
     }
 }
