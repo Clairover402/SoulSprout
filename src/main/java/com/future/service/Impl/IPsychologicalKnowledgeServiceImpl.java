@@ -46,7 +46,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
       //  Long currentUserId = SecurityUtils.getCurrentUserId();
         Long currentUserId = 1L;
 
-        //1.对文章内容进行base64编码
+        //2.对文章内容进行base64编码
         String encodeUrlSafe = Base64.encodeUrlSafe(knowledgeDTO.getContent());
 
         PsychologicalKnowledge knowledge = new PsychologicalKnowledge();

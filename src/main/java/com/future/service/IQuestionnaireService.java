@@ -7,6 +7,7 @@ import com.future.domain.Result;
 import com.future.domain.Questionnaire;
 import com.future.domain.query.AnswerSheetQuery;
 
+import javax.management.Query;
 import java.util.List;
 
 
@@ -21,4 +22,8 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result getAllQuestionnaire();
 
 
+    Result getAllQuestionnaireByPage(Integer pageNum ,Integer pageSize);
+
+
+    Result getHealthDetail(Integer pageNum ,Integer pageSize);
 }

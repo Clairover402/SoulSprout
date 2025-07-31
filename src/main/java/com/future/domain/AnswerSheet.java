@@ -31,8 +31,8 @@ public class AnswerSheet {
     private String suggestion;
     @ApiModelProperty("完成时间")
     @TableField("completed_at")
-    private LocalDateTime completedTime;
+    private LocalDateTime completedAt;
     @ApiModelProperty("创建时间")
     @TableField("created_at")
-    private LocalDateTime createdTime;
+    private LocalDateTime createdAt;
 }

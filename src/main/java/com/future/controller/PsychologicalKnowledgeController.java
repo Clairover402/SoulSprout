@@ -37,7 +37,6 @@ public class PsychologicalKnowledgeController {
     }
     /**
      *  分页查询心理知识
-     *
      */
     @GetMapping("/list")
     @ApiOperation("获取心理知识列表")
