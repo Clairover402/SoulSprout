@@ -60,7 +60,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         User user = userMapper.selectOne(qw);
         //没有查到用户就抛出异常
         if(Objects.isNull(user)){
-            throw new UsernameNotFoundException("用户不存在：" + accountOrEmail);
+            throw new RuntimeException();
         }
 
         // 查询用户的权限信息
