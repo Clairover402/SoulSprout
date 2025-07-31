@@ -6,7 +6,9 @@ import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.Certification;
 import com.future.domain.DTO.RoleCertificationDTO;
+import com.future.domain.DTO.UserDTO;
 import com.future.domain.Result;
+import com.future.domain.Role;
 import com.future.domain.User;
 import com.future.mapper.CertificationMapper;
 import com.future.mapper.UserMapper;
@@ -68,5 +70,29 @@ public class UserServiceImpl implements UserService {
 
 
         return Result.ok();
+    }
+
+    @Override
+    public Result getUserInfo() {
+        User user = SecurityUtils.getCurrentUser().getUser();
+        UserDTO userDTO = new UserDTO();
+        userDTO.setAccount(user.getAccount());
+        userDTO.setEmail(user.getEmail());
+
+        RoleEnum roleEnum= RoleEnum.getByRoleId(user.getRole());
+        if (roleEnum != null) {
+            userDTO.setRole(roleEnum.getRoleName());
+        }
+        userDTO.setAvatar(user.getAvatar());
+        userDTO.setUsername(user.getUsername());
+        userDTO.setGender(user.getGender());
+        userDTO.setBio(user.getBio());
+        userDTO.setStatus(user.getStatus());
+        userDTO.setIsCertified(user.getIsCertified());
+        userDTO.setLastLoginAt(String.valueOf(user.getLastLoginAt()));
+        userDTO.setCreatedAt(String.valueOf(user.getCreatedAt()));
+        userDTO.setUpdatedAt(String.valueOf(user.getUpdatedAt()));
+        userDTO.setAddress(user.getAddress());
+        return Result.ok(userDTO);
     }
 }
