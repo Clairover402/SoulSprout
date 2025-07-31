@@ -1,0 +1,73 @@
+package com.future.controller;
+
+import com.future.domain.Article;
+import com.future.domain.DTO.ArticleDTO;
+import com.future.domain.Result;
+import com.future.service.ArticleService;
+
+import com.future.allUtils.constants.PermissionConstants;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/article")
+public class ArticleController {
+
+    @Autowired
+    private ArticleService articleService;
+
+    /**
+     * 发布文章接口 - 新增参数校验和角色动态赋值
+     */
+    @PreAuthorize("hasAnyAuthority('" +PermissionConstants.STUDENT_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_PUBLISH + "', '" + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "')")
+    @PostMapping("/publish")
+    public Result publishArticle(@RequestBody ArticleDTO articleDTO) {
+        return articleService.publishArticle(articleDTO);
+    }
+    /**
+     * 文章审核是否通过
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_ARTICLE_REVIEW + "', '" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
+    @PostMapping("/audit/{articleId}")
+    public Result auditArticle(@PathVariable Long articleId, @RequestParam Integer isApproved) {
+        return articleService.auditArticle(articleId, isApproved);
+    }
+
+    /**
+     * 获取已审核文章列表（分页）
+     */
+    @GetMapping("/approved")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.STUDENT_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_PUBLISH + "', '" + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_REVIEW + "', '" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
+    public Result getApprovedArticles(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getApprovedArticles(page);
+    } /**
+     * 根据分类ID获取已审核文章列表（分页）
+     */
+    @GetMapping("/category/{categoryId}")
+    public Result getArticlesByCategoryId(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @PathVariable Long categoryId) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByCategory(page, categoryId);
+    }
+    /**
+     * 根据标题获取已审核文章列表（分页）
+     */
+    @GetMapping("/title")
+    public Result getArticlesByTitle(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam String title) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByTitle(page, title);
+    }
+}

@@ -1,0 +1,41 @@
+package com.future.domain;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import io.swagger.annotations.ApiModelProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@TableName("article")
+public class Article {
+    @TableId(type = IdType.AUTO)
+    @ApiModelProperty("文章ID")
+    private Long id;
+    @ApiModelProperty("文章标题")
+    private String title;
+    @ApiModelProperty("文章内容")
+    private String content;
+    @ApiModelProperty("作者ID")
+    private Long authorId;
+    @ApiModelProperty("作者角色")
+    private String authorRole;
+    @ApiModelProperty("文章分类")
+    private Integer categoryId;
+    @ApiModelProperty("是否审核通过")
+    private Integer isApproved;
+    @ApiModelProperty("创建时间")
+    private LocalDateTime createdAt;
+    @ApiModelProperty("更新时间")
+    private LocalDateTime updatedAt;
+    @ApiModelProperty("浏览量")
+    private Integer views;
+
+
+}
