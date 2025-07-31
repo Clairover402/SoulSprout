@@ -81,6 +81,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(currentUser == null) {
             return Result.fail("请先登录");
         }
+        log.info("currentUser:{}",currentUser);
         //获取用户角色
         String role=SecurityUtils.getCurrentUser().getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.joining(","));
         role = role.contains("teacher") ? "教师" : "心理医生";
@@ -127,8 +128,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //存入redis缓存
             CacheQuestionnaireDTO cacheQuestionnaireDTO = new CacheQuestionnaireDTO();
             BeanUtil.copyProperties(questionnaireDTO, cacheQuestionnaireDTO);
+
             cacheQuestionnaireDTO.setCreatorName(currentUser.getUser().getUsername());
-            cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaire.getId(), questionnaireDTO, 30L, TimeUnit.MINUTES);
+            log.info("cacheQuestionnaireDTO:{}",cacheQuestionnaireDTO.getCreatorName());
+            cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaire.getId(), cacheQuestionnaireDTO, 30L, TimeUnit.MINUTES);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw e;
@@ -147,6 +150,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //redis 缓存答卷的key
         String key = ANSWER_SHEET_KEY + questionnaireId + ":" + currentUserId;
+        //判断是否已经完成
+        if(stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString())){
+            return Result.fail("您已经完成了问卷");
+        }
+
         //  从缓存中查询问卷信息
         String jsonStr = stringRedisTemplate.opsForValue().get(QUESTIONNAIRE_KEY + questionnaireId);
         CacheQuestionnaireDTO cacheQuestionnaireDTO = JSONUtil.toBean(jsonStr, CacheQuestionnaireDTO.class);
@@ -186,9 +194,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //保存答卷到redis中
             //cacheClient.setWithLogicalExpire(key, answerSheet, 30L, TimeUnit.DAYS);
             CacheAnswerSheetDTO cacheAnswerSheetDTO = new CacheAnswerSheetDTO()
+                    .setTotalScore(total.longValue())
                     .setCompleteAt(LocalDateTime.now())
                     .setQuestionnaireId(questionnaireId)
                     .setCreatorName(cacheQuestionnaireDTO.getCreatorName());
+            log.info("cacheAnswerSheetDTO:{}",cacheAnswerSheetDTO.getCreatorName());
             cacheClient.setWithLogicalExpire(key, cacheAnswerSheetDTO, 30L, TimeUnit.DAYS);
             //保存答案详情数据库中
             List<AnswerDetail> answerDetails = answerList.stream().map(answerDTO -> {

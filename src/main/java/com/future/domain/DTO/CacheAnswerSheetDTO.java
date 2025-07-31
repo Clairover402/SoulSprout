@@ -32,8 +32,4 @@ public class CacheAnswerSheetDTO {
     private LocalDateTime completeAt;
 
 
-    public String getCompleteAt() {
-        return DateUtil.dateFormat(completeAt);
-    }
-
 }
