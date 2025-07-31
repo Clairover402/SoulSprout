@@ -87,4 +87,19 @@ public class User {
      * 更新时间
      */
     private LocalDateTime updatedAt;
+
+    /**
+     * 角色
+     * 1.学生
+     * 2.教师
+     * 3.心理医生
+     * 4.超级管理员
+     */
+    private Integer role;
+
+    private String gender;
+
+    private String bio;
+
+    private Integer isCertified;
 }

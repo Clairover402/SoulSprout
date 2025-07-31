@@ -35,6 +35,16 @@ public enum RoleEnum {
         return null; // 未匹配到返回null（无效角色）
     }
 
+    public static RoleEnum getByRoleId(Integer roleId) {
+        // 遍历所有枚举项，匹配角色ID
+        for (RoleEnum role : values()) {
+            if (role.roleId.equals(roleId)) {
+                return role;
+            }
+        }
+        return null; // 未匹配到返回null（无效角色）
+    }
+
     // getter方法：对外提供角色名称和ID
     public String getRoleName() {
         return roleName;

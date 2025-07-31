@@ -2,8 +2,9 @@ package com.future.controller;
 
 import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.Result;
-import com.future.exception.EmailNotRegisteredException;
+
 import com.future.service.LoginService;
+import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,11 +18,13 @@ public class LoginController {
     private LoginService loginService;
 
 
+    @ApiOperation("账号登陆")
     @PostMapping("accountLogin")
     public Result accountLogin(@RequestBody UserLoginDTO user) {
         return loginService.accountLogin(user);
     }
 
+    @ApiOperation("邮箱登陆")
     @PostMapping("emailLogin")
     public Result emailLogin(@RequestBody UserLoginDTO user) {
         return loginService.emailLogin(user);
@@ -34,6 +37,7 @@ public class LoginController {
         return Result.ok("hello");
     }
 
+    @ApiOperation("登出")
     @GetMapping("logout")
     public Result logout() {
         return loginService.logout();

@@ -5,4 +5,6 @@ import com.future.domain.Result;
 
 public interface UserService {
     Result roleCertification(RoleCertificationDTO dto);
+
+    Result getUserInfo();
 }
