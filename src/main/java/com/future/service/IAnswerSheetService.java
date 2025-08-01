@@ -7,4 +7,6 @@ import com.future.domain.query.AnswerSheetQuery;
 
 public interface IAnswerSheetService extends IService<AnswerSheet> {
     Result getByConditionAndPage(AnswerSheetQuery query);
+
+    Result getEveryQuestionnaireAverageScore(Integer pageNum ,Integer pageSize);
 }

@@ -3,6 +3,7 @@ package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.db.PageResult;
 import cn.hutool.json.JSONUtil;
 
@@ -29,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -163,8 +165,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         for(AnswerDTO answerDTO : answerList){
             String answer = answerDTO.getSortOrder();
             String[] split = answer.trim().split(",");
-            log.info("answer:{}",answer);
-            log.info("split:{}",split);
             for(String option : split){
                 try{
                     log.info("option:{}",option);
@@ -188,17 +188,21 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                         .setUserId(currentUserId)
         );
         if(save){
-            //保存做过的问卷的id
-            stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, String.valueOf(questionnaireId));
-            //保存答卷到redis中
-            //cacheClient.setWithLogicalExpire(key, answerSheet, 30L, TimeUnit.DAYS);
             CacheAnswerSheetDTO cacheAnswerSheetDTO = new CacheAnswerSheetDTO()
                     .setTotalScore(total.longValue())
                     .setCompleteAt(LocalDateTime.now())
                     .setQuestionnaireId(questionnaireId)
                     .setCreatorName(cacheQuestionnaireDTO.getCreatorName());
             log.info("cacheAnswerSheetDTO:{}",cacheAnswerSheetDTO.getCreatorName());
-            cacheClient.setWithLogicalExpire(key, cacheAnswerSheetDTO, 30L, TimeUnit.DAYS);
+            try {
+                //缓存做过的问卷
+                stringRedisTemplate.opsForHash().putIfAbsent(ANSWER_SHEET_KEY+questionnaireId, currentUserId, cacheAnswerSheetDTO);
+                //缓存用户的问卷的总得分
+                stringRedisTemplate.opsForZSet().incrementScore(ANSWER_SHEET_KEY, ":" + questionnaireId, total);
+            } catch (Exception e) {
+                log.info("缓存失败", e);
+                throw new RuntimeException(e);
+            }
             //保存答案详情数据库中
             List<AnswerDetail> answerDetails = answerList.stream().map(answerDTO -> {
                 AnswerDetail answerDetail = new AnswerDetail();
@@ -302,26 +306,61 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAverageScore() {
-        //  计算平均分数
-        LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
-        // 指定查询 score 字段
-        queryWrapper.select(AnswerSheet::getTotalScore);
-        // 获取 score 字段的集合
-        List<Object> scoreList = answerSheetMapper.selectObjs(queryWrapper);
-        // 将 Object 类型的集合转换为 Integer 类型的集合
-        List<Integer> scores = scoreList.stream()
-                .map(obj -> (Integer) obj)
-                .collect(Collectors.toList());
-
-        if (!scores.isEmpty()) {
-            double averageScore = scores.stream()
-                    .mapToInt(Integer::intValue)
-                    .average()
-                    .orElse(0.0);
-            return Result.ok(averageScore);
-        } else {
-            return Result.ok(0.0);
+        double averageScore =0d;
+        try {
+            averageScore = getAverageScoreFromRedis();
+        } catch (Exception e) {
+            log.info("获取平均分数失败",e);
+            try{
+                averageScore = getAverageScoreByDB();
+            }catch (Exception ex) {
+                log.info("获取平均分数失败", ex);
+                return Result.fail("获取平均分数失败");
+            }
         }
+        return Result.ok(averageScore);
+    }
+    private double getAverageScoreFromRedis() {
+        Set<ZSetOperations.TypedTuple<String>> tuples = stringRedisTemplate.opsForZSet().rangeWithScores(ANSWER_SHEET_KEY, 0, -1);
+        if (tuples == null || tuples.isEmpty()) {
+            return 0d;
+        }
+        // 使用 Java 8 Stream API 计算总分和成员数量
+        double totalScore = 0;
+        int count = 0;
+        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
+            Double score = tuple.getScore();
+            if (score != null) {
+                totalScore += score;
+                count++;
+            }
+        }
+        return count > 0 ? totalScore / count : 0d;
+    }
+    private double getAverageScoreByDB() {
+        double averageScore = 0;
+        try {
+            averageScore = 0d;
+            LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
+            // 指定查询 score 字段
+            queryWrapper.select(AnswerSheet::getTotalScore);
+            // 获取 score 字段的集合
+            List<Object> scoreList = answerSheetMapper.selectObjs(queryWrapper);
+            // 将 Object 类型的集合转换为 Integer 类型的集合
+            List<Integer> scores = scoreList.stream()
+                    .map(obj -> (Integer) obj)
+                    .collect(Collectors.toList());
+            if (!scores.isEmpty()) {
+                averageScore = scores.stream()
+                        .mapToInt(Integer::intValue)
+                        .average()
+                        .orElse(0.0);
+            }
+        } catch (Exception e) {
+            log.info("获取平均分数失败",e);
+            throw new RuntimeException(e);
+        }
+        return averageScore;
     }
 
 

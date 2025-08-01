@@ -24,8 +24,12 @@ public class HealthController {
     }
 
     @GetMapping("/average")
-    @ApiOperation("获取平均分数")
+    @ApiOperation("获取所有学生的平均分数")
     public Result getAverageScore() {
         return questionnaireService.getAverageScore();
     }
+
+
+
+
 }
