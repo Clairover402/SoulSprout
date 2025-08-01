@@ -1,28 +1,38 @@
 package com.future.service.Impl;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.allUtils.enums.RoleEnum;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
-import com.future.domain.Certification;
+import com.future.domain.*;
 import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.DTO.UserDTO;
-import com.future.domain.Result;
-import com.future.domain.Role;
-import com.future.domain.User;
 import com.future.mapper.CertificationMapper;
 import com.future.mapper.UserMapper;
 import com.future.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.util.concurrent.TimeUnit;
+
+import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
+import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
 
 @Service
 public class UserServiceImpl implements UserService {
 
     @Autowired
+    private CacheClient cacheClient;
+    @Autowired
     private CertificationMapper certificationMapper;
     @Autowired
     private UserMapper userMapper;
+    @Autowired
+    private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -94,5 +104,22 @@ public class UserServiceImpl implements UserService {
         userDTO.setUpdatedAt(String.valueOf(user.getUpdatedAt()));
         userDTO.setAddress(user.getAddress());
         return Result.ok(userDTO);
+    }
+
+
+    @Override
+    public Result updatePassword(String newPassword) {
+        //校验新密码格式
+        if(!newPassword.matches(RegexPatterns.PASSWORD_REGEX)){
+            return Result.fail("密码格式有误,应为8-20位，包含大小写字母、数字和特殊符号（!@#$%^&*）" );
+        }
+        LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
+        User user = currentUser.getUser();
+        user.setPassword(bCryptPasswordEncoder.encode(newPassword));
+        userMapper.updateById(user);
+        currentUser.setUser(user);
+       cacheClient.set(LOGIN_USER_KEY+user.getId(),currentUser,cacheClient.randomObjectTimes(LOGIN_USER_TTL), TimeUnit.SECONDS);
+
+        return Result.ok("密码修改成功");
     }
 }

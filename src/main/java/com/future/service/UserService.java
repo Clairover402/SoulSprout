@@ -7,4 +7,6 @@ public interface UserService {
     Result roleCertification(RoleCertificationDTO dto);
 
     Result getUserInfo();
+
+    Result updatePassword(String newPassword);
 }
