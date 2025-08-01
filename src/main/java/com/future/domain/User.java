@@ -49,6 +49,11 @@ public class User {
     private String realName;
 
     /**
+     * 地址
+     */
+    private String address;
+
+    /**
      * 身份证号（18位）
      */
     private String idCard;
@@ -82,4 +87,19 @@ public class User {
      * 更新时间
      */
     private LocalDateTime updatedAt;
+
+    /**
+     * 角色
+     * 1.学生
+     * 2.教师
+     * 3.心理医生
+     * 4.超级管理员
+     */
+    private Integer role;
+
+    private String gender;
+
+    private String bio;
+
+    private Integer isCertified;
 }

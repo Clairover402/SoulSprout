@@ -50,7 +50,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
     @Override
     protected void configure(HttpSecurity http) throws Exception {
-        http
+        http    //关闭内置的/logout接口
                 .logout().disable()
                 //关闭csrf
                 .csrf().disable()

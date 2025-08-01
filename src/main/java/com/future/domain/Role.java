@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class Role {
 
     private Long id;
-    private String role_name;
+    private String roleName;
     private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

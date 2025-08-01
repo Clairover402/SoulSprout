@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.QuestionnaireMapper">
+        <resultMap id="QuestionnaireDetailResultMap" type="com.future.domain.DTO.QuestionnaireDTO">
+            <result property="title" column="title"/>
+            <result property="description" column="description"/>
+            <result property="publishStatus" column="is_published"/>
+            <collection property="questions" ofType="com.future.domain.DTO.QuestionDTO">
+                <result property="content" column="question_content"/>
+                <result property="sortOrder" column="question_sort_order"/>
+                <result property="questionType" column="question_type"/>
+                <!-- 选项列表 -->
+                <collection property="options" ofType="com.future.domain.DTO.OptionDTO">
+                    <result property="content" column="option_content"/>
+                    <result property="score" column="score"/>
+                    <result property="sortOrder" column="option_sort_order"/>
+                </collection>
+            </collection>
+        </resultMap>
+    <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
+        <result property="title" column="title"/>
+        <result property="expiredTime" column="expired_time"/>
+        <result property="description" column="description"/>
+        <result property="publishStatus" column="is_published"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <collection property="questions" ofType="com.future.domain.DTO.QuestionDTO">
+            <result property="content" column="question_content"/>
+            <result property="sortOrder" column="question_sort_order"/>
+            <result property="questionType" column="question_type"/>
+            <!-- 选项列表 -->
+            <collection property="options" ofType="com.future.domain.DTO.OptionDTO">
+                <result property="content" column="option_content"/>
+                <result property="score" column="score"/>
+                <result property="sortOrder" column="option_sort_order"/>
+            </collection>
+        </collection>
+    </resultMap>
+
+    <select id="selectQuestionnaireById" resultMap="QuestionnaireVoDetailResultMap">
+        SELECT
+            qn.title,
+            qn.description,
+            qn.is_published,
+            qn.expired_time,
+            qn.created_at,
+            qn.updated_at,
+            q.content as question_content,
+            q.sort_order as question_sort_order,
+            q.question_type,
+            qo.content as option_content,
+            qo.score,
+            qo.sort_order as option_sort_order
+        FROM
+            questionnaire qn
+                LEFT JOIN
+            question q ON qn.id = q.questionnaire_id
+                LEFT JOIN
+            `option` qo ON q.id = qo.question_id
+        WHERE
+            qn.id = #{questionnaire_id}
+        ORDER BY
+            q.sort_order , qo.sort_order
+    </select>
+    <select id="getByPage" resultType="com.future.domain.vo.PageQuestionnaireVO">
+        select
+            qn.id,
+            qn.title,
+            qn.description,
+            qn.creator_id,
+            u.username as creatorName,
+            u.avatar as creatorAvatar
+        from
+            questionnaire qn
+        left join
+            user u on qn.creator_id = u.id
+        limit #{pageNum}, #{pageSize}
+        order by qn.created_at desc
+    </select>
+    <select id="count" resultType="java.lang.Long">
+        select count(*) from questionnaire
+    </select>
+
+
+</mapper>

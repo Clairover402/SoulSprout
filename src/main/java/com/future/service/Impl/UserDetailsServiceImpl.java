@@ -4,22 +4,20 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.User;
 import com.future.mapper.PermissionMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.AdminMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
     @Autowired
-    UserMapper userMapper;
+    AdminMapper userMapper;
     @Autowired
     private PermissionMapper permissionMapper;
 
@@ -39,9 +37,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         /**
          * 根据账户查询 用户
-         *
-         * 查什么？mysql?redis?
-         * redis? no no no!
          * loadUserByUsername 是 Spring Security 认证流程的关键步骤，
          * 其核心作用是获取 “最新、最权威的用户信息”
          * （包括账号状态、密码、权限等），用于验证用户身份。
@@ -54,7 +49,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
          * 可在 loadUserByUsername 中先查 Redis 缓存，缓存未命中再查数据库
          *
          *
-         * 综上所述 查mysql！！！
+         * 综上所述 查mysql
          */
 
         //查询数据库

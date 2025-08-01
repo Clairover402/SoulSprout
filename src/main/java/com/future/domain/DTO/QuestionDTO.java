@@ -15,14 +15,24 @@ import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-@ApiModel("问题DTO")
 public class QuestionDTO {
-    @ApiModelProperty("问题内容")
-    private String content;
-    @ApiModelProperty("排序")
+
+
+    /**
+     *  问题排序
+     */
     private Integer sortOrder;
-    @ApiModelProperty("问题类型")
+    /**
+     * 问题内容
+     */
+    private String content;
+
+    /**
+     *  类型
+     */
     private QuestionType questionType;
-    @ApiModelProperty("选项列表")
+    /**
+     *  选项列表
+     */
     private List<OptionDTO> options;
 }
