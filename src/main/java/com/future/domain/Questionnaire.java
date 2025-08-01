@@ -33,6 +33,8 @@ public class Questionnaire {
     @ApiModelProperty("问卷发布状态·0：未发布，1：已发布")
     @TableField("is_published")
     private Integer publishStatus;
+    @ApiModelProperty("下发班级")
+    private String className;
     @ApiModelProperty("问卷创建时间")
     private LocalDateTime createdAt;
     @ApiModelProperty("问卷更新时间")

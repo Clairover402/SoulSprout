@@ -166,7 +166,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             log.info("answer:{}",answer);
             log.info("split:{}",split);
             for(String option : split){
-                //TODO :加上冒号
                 try{
                     log.info("option:{}",option);
                     Double score =   stringRedisTemplate.opsForZSet().score(OPTION_SCORE_KEY  + questionnaireId, answerDTO.getQuestionId() + ":" + option);
@@ -242,21 +241,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAllQuestionnaire() {
-        // 获取当前登录用户信息
-        Long currentUserId = SecurityUtils.getCurrentUserId();
-        //查询所有做过的问卷的id
-        Set<String> questionnaireIds = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(AnswerSheet::getUserId, currentUserId);
-
-        List<AnswerSheet> answerSheets = answerSheetService.list(queryWrapper);
-
-        List<Questionnaire> questionnaires = new ArrayList<>();
-
-        Result result = Result.ok(questionnaires);
-        Integer totalCoun = questionnaires.size();
-        result.setTotal(Long.valueOf(totalCoun));
-       return result;
+    return Result.ok(null);
     }
     /**
      *  查询没有填写过的问卷
@@ -265,9 +250,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result getAllQuestionnaireByPage(Integer pageNum,Integer pageSize) {
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
+
         //查询做过的问卷
         Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        //分页查询问卷
+        //分页查询符合要求的问卷
         List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize);
         //  过滤出做过的问卷
         list = list.stream().filter(questionnaireVO -> ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
@@ -312,6 +298,30 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         map.put("totalPages",totalPages);
 
         return Result.ok(map);
+    }
+
+    @Override
+    public Result getAverageScore() {
+        //  计算平均分数
+        LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
+        // 指定查询 score 字段
+        queryWrapper.select(AnswerSheet::getTotalScore);
+        // 获取 score 字段的集合
+        List<Object> scoreList = answerSheetMapper.selectObjs(queryWrapper);
+        // 将 Object 类型的集合转换为 Integer 类型的集合
+        List<Integer> scores = scoreList.stream()
+                .map(obj -> (Integer) obj)
+                .collect(Collectors.toList());
+
+        if (!scores.isEmpty()) {
+            double averageScore = scores.stream()
+                    .mapToInt(Integer::intValue)
+                    .average()
+                    .orElse(0.0);
+            return Result.ok(averageScore);
+        } else {
+            return Result.ok(0.0);
+        }
     }
 
 
