@@ -73,6 +73,20 @@ public class QuestionnaireController {
         return answerSheetService.getByConditionAndPage(query);
     }
 
+    /**
+     *  分页查询，获取问卷信息
+     * @param pageNum 页码
+     * @param pageSize 每页条数
+     * @return Result
+     */
+    @GetMapping("/getByPage")
+    @ApiOperation("分页查询，获取问卷信息")
+    @ResponseBody
+    //@PreAuthorize("hasAuthority('student:health:view')")
+    public Result getByPage(Integer pageNum, Integer pageSize) {
+        return questionnaireService.getAllQuestionnaireByPage(pageNum, pageSize);
+    }
+
 
 
 }

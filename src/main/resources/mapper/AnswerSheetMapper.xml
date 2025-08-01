@@ -2,27 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 
 <mapper namespace="com.future.mapper.AnswerSheetMapper">
-    <update id="countByCondition">
-        select count(*) from answer_sheet as
-            INNER JOIN
-        user u ON as.user_id = u.id
-            left join
-        class c on u.class_id = c.class_id
-        <where>
-            <if test="query.username != null">
-                and u.real_name like concat('%', #{query.username}, '%')
-            </if>
-            <if test="query.gender != null">
-                and u.gender = #{query.gender}
-            </if>
-            <if test="query.className != null">
-                and c.class_name = #{query.className}
-            </if>
-           <if test ="query.grade != null">
-                and c.grade = #{query.grade}
-           </if>
-        </where>
-    </update>
+
 
     <select id="getByCondition" resultType="com.future.domain.vo.AnswerSheetVO">
         select
@@ -63,5 +43,44 @@
         <if test="query.orderBy == null">
             order by as.complete_at desc
         </if>
+    </select>
+    <select id="countByCondition" resultType="java.lang.Long">
+        select count(*) from answer_sheet ans
+        INNER JOIN
+        questionnaire q on ans.questionnaire_id = q.id
+        user u ON ans.user_id = u.id
+        left join
+        class c on u.class_id = c.class_id
+        <where>
+            <if test="query.username != null">
+                and u.real_name like concat('%', #{query.username}, '%')
+            </if>
+            <if test="query.gender != null">
+                and u.gender = #{query.gender}
+            </if>
+            <if test="query.className != null">
+                and c.class_name = #{query.className}
+            </if>
+            <if test ="query.grade != null">
+                and c.grade = #{query.grade}
+            </if>
+        </where>
+    </select>
+
+    <select id="getHealthDetailByPage" resultType="com.future.domain.DTO.CacheAnswerSheetDTO">
+        select
+            ans.total_score,
+            ans.suggestion,
+            ans.complete_at,
+            u.name as creator_name
+        from answer_sheet ans
+        INNER JOIN
+        questionnaire q on ans.questionnaire_id = q.id
+        left join
+        user u on q.creator_id = u.id
+        where
+            u.id = #{user_id}
+        limit #{start_index},#{page_size}
+        order by ans.complete_at desc
     </select>
 </mapper>

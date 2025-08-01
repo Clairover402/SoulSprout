@@ -10,6 +10,7 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("questionnaire")
+@Accessors(chain = true)
 public class Questionnaire {
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -32,10 +34,11 @@ public class Questionnaire {
     @TableField("is_published")
     private Integer publishStatus;
     @ApiModelProperty("问卷创建时间")
-    @TableField("created_at")
-    private LocalDateTime createdTime;
+    private LocalDateTime createdAt;
     @ApiModelProperty("问卷更新时间")
-    @TableField("updated_at")
-    private LocalDateTime updatedTime;
-    private LocalDateTime expiredTime;
+    private LocalDateTime updatedAt;
+    @ApiModelProperty("问卷截止时间")
+    private LocalDateTime expiredAt;
+    @ApiModelProperty("问卷开始时间")
+    private LocalDateTime startAt;
 }

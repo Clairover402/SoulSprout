@@ -2,6 +2,7 @@ package com.future.domain.DTO;
 
 
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.future.allUtils.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,9 +29,15 @@ public class QuestionnaireDTO  {
      */
     private Integer publishStatus;
     /**
+     *  问卷开始时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime startAt;
+    /**
      *  问卷截止日期
      */
-    private LocalDateTime expiredTime;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime expiredAt;
     /**
      *  问题列表
      */

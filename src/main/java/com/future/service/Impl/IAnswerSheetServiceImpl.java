@@ -32,7 +32,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         return Result.ok(new PageDTO<AnswerSheetVO>()
                .setTotalPage(totalPage)
                .setRows(byCondition)
-               .setTotal(totalCount)) ;
+               .setTotal(totalCount) );
     }
 
 }
