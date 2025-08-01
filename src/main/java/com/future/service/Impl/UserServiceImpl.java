@@ -13,14 +13,18 @@ import com.future.mapper.CertificationMapper;
 import com.future.mapper.UserMapper;
 import com.future.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.concurrent.TimeUnit;
 
+import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
+import static net.sf.jsqlparser.util.validation.metadata.NamedObject.user;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -33,6 +37,8 @@ public class UserServiceImpl implements UserService {
     private UserMapper userMapper;
     @Autowired
     private BCryptPasswordEncoder bCryptPasswordEncoder;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -108,13 +114,33 @@ public class UserServiceImpl implements UserService {
 
 
     @Override
-    public Result updatePassword(String newPassword) {
+    public Result updatePassword(String email,String captcha,String newPassword) {
+        //1.校验邮箱格式
+        if(!email.matches(RegexPatterns.EMAIL_REGEX)){
+            return Result.fail("邮箱格式有误");
+        }
+        String cacheCode = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX+ email);
+
+        //校验邮箱
+        LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
+        User user = currentUser.getUser();
+        if(!email.equals(user.getEmail())){
+            return Result.fail("邮箱错误");
+        }
+        //校验验证码
+        if (StringUtils.hasText(cacheCode)) {
+            return Result.fail("验证码错误");
+        }
+        if (cacheCode != null && !cacheCode.equals(captcha)) {
+            return Result.fail("验证码错误");
+        }
+
+
         //校验新密码格式
         if(!newPassword.matches(RegexPatterns.PASSWORD_REGEX)){
             return Result.fail("密码格式有误,应为8-20位，包含大小写字母、数字和特殊符号（!@#$%^&*）" );
         }
-        LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
-        User user = currentUser.getUser();
+
         user.setPassword(bCryptPasswordEncoder.encode(newPassword));
         userMapper.updateById(user);
         currentUser.setUser(user);

@@ -31,10 +31,7 @@ public class UserController {
 
     @ApiOperation("用户修改密码")
     @PostMapping("/updatePassword")
-    public Result updatePassword(String newPassword) {
-        return userService.updatePassword(newPassword);
+    public Result updatePassword(String email,String captcha,String newPassword) {
+        return userService.updatePassword(email,captcha,newPassword);
     }
-
-
-
 }

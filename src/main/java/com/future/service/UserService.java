@@ -8,5 +8,5 @@ public interface UserService {
 
     Result getUserInfo();
 
-    Result updatePassword(String newPassword);
+    Result updatePassword(String email,String captcha,String newPassword);
 }
