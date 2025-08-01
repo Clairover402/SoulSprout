@@ -80,7 +80,7 @@ public class ChatServiceImpl implements ChatService {
                     RedisCacheConstants.CACHE_NORMAL_TTL,
                     TimeUnit.SECONDS
             );
-            if (chatMessage == null) { // 修复原代码的空指针隐患（messageId为null时的判断错误）
+            if (chatMessage == null) {
                 return Result.fail("消息不存在");
             }
             // 如果是未读消息，标记为已读并减少计数
@@ -141,17 +141,12 @@ public class ChatServiceImpl implements ChatService {
     public Result syncOffLineMessages() {
         Long userId = SecurityUtils.getCurrentUserId();
         try {
-            if (userId == null) {
-                return Result.fail("用户ID不能为空");
-            }
-
             Map<Long, List<ChatMessage>> offlineMessages = new HashMap<>();
             String offlineHashKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId;
             Set<Object> roomIdObjects = stringRedisTemplate.opsForHash().keys(offlineHashKey);
             if (roomIdObjects == null || roomIdObjects.isEmpty()) {
                 return Result.ok(offlineMessages);
             }
-
             Set<String> roomIdStrs = roomIdObjects.stream()
                     .map(obj -> (String) obj)
                     .collect(Collectors.toSet());
@@ -574,6 +569,16 @@ public class ChatServiceImpl implements ChatService {
         }
     }
 
+    @Override
+    public Result selectByusername(String username) {
+        List<MembersDTO> membersDTOS = roomMemberMapper.selectUserByuserName(username);
+        if(membersDTOS.isEmpty())
+        {
+            return Result.ok("未查询到相关用户");
+        }
+        return Result.ok(membersDTOS);
+    }
+
     /**
      * 校验用户是否为聊天室成员
      */
@@ -611,8 +616,14 @@ public class ChatServiceImpl implements ChatService {
         for (Long receiverId : receiverIds) {
             // 1. 存储离线消息（仅对离线用户，在线用户走实时推送）
             String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + receiverId;
-            Boolean isOnline = stringRedisTemplate.hasKey(onlineKey);
-            if (Boolean.FALSE.equals(isOnline) || isOnline == null) {
+            String onlineValue = stringRedisTemplate.opsForValue().get(onlineKey);
+            if(onlineValue==null)
+            {
+                Integer c=roomMemberMapper.selectisOnlinebyuserId(receiverId);
+                onlineValue=String.valueOf(c);
+            }
+            boolean isOnline = "1".equals(onlineValue); // 只有值为"1"时才视为在线
+            if (!isOnline) { // 离线（值为0）
                 // 离线用户：存储消息到离线列表
                 String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + receiverId + ":" + roomId;
                 stringRedisTemplate.opsForList().leftPush(offlineListKey, JSONUtil.toJsonStr(message));

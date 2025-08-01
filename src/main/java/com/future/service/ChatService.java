@@ -94,4 +94,8 @@ public interface ChatService {
      * 获取指定用户的在线状态
      */
     Result getUserOnlineStatus();
+    /**
+     * 根据用户名查找用户
+     */
+    Result selectByusername(String username);
 }

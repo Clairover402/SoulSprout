@@ -43,7 +43,7 @@ public class ChatController {
      * @param pageSize 每页大小
      * @return 历史消息列表
      */
-    @PostMapping("/history")
+    @GetMapping("/history")
     @ApiOperation("获取聊天室历史消息(分页)")
     public Result getHistoryMessages(
             @RequestParam("roomId") Long roomId,
@@ -68,7 +68,7 @@ public class ChatController {
      * @param roomId 聊天室ID
      * @return 成员列表(包含在线状态)
      */
-    @PostMapping("/room-members")
+    @GetMapping("/room-members")
     @ApiOperation("获取聊天室成员列表")
     public Result getRoomMembers(@RequestParam Long roomId) {
         return chatService.getRoomMembers(roomId);
@@ -90,7 +90,7 @@ public class ChatController {
      * @param messageId 消息ID
      * @return 消息内容
      */
-    @PostMapping("/messages")
+    @GetMapping("/messages")
     @ApiOperation("获取单条聊天消息并标记为已读")
     public Result getChatMessage(@RequestParam Long roomId, @RequestParam Long messageId) {
         return chatService.getChatMessage(roomId, messageId);
@@ -102,7 +102,7 @@ public class ChatController {
      * @param roomId 聊天室ID
      * @return 操作结果
      */
-    @PostMapping("/remove-member")
+    @DeleteMapping("/remove-member")
     @ApiOperation("从聊天室移除成员")
     public Result removeRoomMember(@RequestParam Long userId, @RequestParam Long roomId) {
         return chatService.removeRoomMember(userId, roomId);
@@ -112,7 +112,7 @@ public class ChatController {
      * @param roomId 聊天室ID
      * @return 未读消息数
      */
-    @PostMapping("/unread-count")
+    @GetMapping("/unread-count")
     @ApiOperation("获取用户在指定聊天室的未读消息数")
     public Result getUnreadCountByRoom( @RequestParam Long roomId) {
         return chatService.getUnrendCountByRoom(roomId);
@@ -121,7 +121,7 @@ public class ChatController {
      * 获取用户所有聊天室的未读消息数
      * @return 各聊天室未读消息数(按房间ID分组)
      */
-    @PostMapping("/all-unread-counts")
+    @GetMapping("/all-unread-counts")
     @ApiOperation("获取用户所有聊天室的未读消息数")
     public Result getAllUnreadCounts() {
         return chatService.getAllUnreadCounts();
@@ -131,7 +131,7 @@ public class ChatController {
      * @param roomId 聊天室ID
      * @return 操作结果
      */
-    @PostMapping("/clear-unread")
+    @DeleteMapping("/clear-unread")
     @ApiOperation("清零用户在指定聊天室的未读消息数")
     public Result clearUnReadCount( @RequestParam Long roomId) {
         return chatService.clearUnReadCount(roomId);
@@ -141,7 +141,7 @@ public class ChatController {
      * @param roomId 聊天室ID
      * @return 聊天室信息
      */
-    @PostMapping("/room")
+    @GetMapping("/room")
     @ApiOperation("获取聊天室信息")
     public Result getChatRoom(@RequestParam Long roomId) {
         return chatService.getChatRoom(roomId);
@@ -150,7 +150,7 @@ public class ChatController {
      * 获取用户加入的所有聊天室
      * @return 聊天室列表
      */
-    @PostMapping("/user-rooms")
+    @GetMapping("/user-rooms")
     @ApiOperation("获取用户加入的所有聊天室")
     public Result getUserChatRoom() {
         return chatService.getUserChatRoom();
@@ -159,10 +159,18 @@ public class ChatController {
      * 获取用户在线状态
      * @return 在线状态(0:离线,1:在线,-1:用户不存在)
      */
-    @PostMapping("/online-status")
+    @GetMapping("/online-status")
     @ApiOperation("获取用户在线状态")
     public Result getUserOnlineStatus() {
         return chatService.getUserOnlineStatus();
+    }
+    /**
+     * 根据用户名查询用户
+     */
+    @PostMapping("/selectUserbyname")
+    public Result selectUserbyname(String name)
+    {
+        return chatService.selectByusername(name);
     }
 }
 

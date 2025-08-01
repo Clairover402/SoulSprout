@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.NotificationMapper">
+    <select id="selectLikeNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.avatar as avatar,
+        u.username as userName,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId
+        from user as u
+        inner join notification as nfc
+        on nfc.operator=u.id
+        where nfc.notification_type='点赞'
+        and nfc.user_id=#{receiverId}
+    </select>
+    <select id="selectCommentNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.username as userName,
+        u.avatar as avatar,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId
+        from user as u
+        inner join notification as nfc
+        on nfc.operator=u.id
+        where nfc.notification_type='评论'
+        and nfc.user_id=#{receiverId}
+    </select>
+    <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.username as userName,
+        u.avatar as avatar,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId
+        from user as u
+        inner join notification as nfc
+        on nfc.operator=u.id
+        where nfc.notification_type='收藏'
+        and nfc.user_id=#{receiverId}
+    </select>
+</mapper>
