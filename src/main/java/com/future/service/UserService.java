@@ -1,5 +1,6 @@
 package com.future.service;
 
+import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.Result;
 
@@ -8,5 +9,5 @@ public interface UserService {
 
     Result getUserInfo();
 
-    Result updatePassword(String email,String captcha,String newPassword);
+    Result updatePassword(PasswordDTO dto);
 }

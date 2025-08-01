@@ -7,6 +7,7 @@ import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
+import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.DTO.UserDTO;
 import com.future.mapper.CertificationMapper;
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
+import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
 import static net.sf.jsqlparser.util.validation.metadata.NamedObject.user;
 
 @Service
@@ -114,34 +116,45 @@ public class UserServiceImpl implements UserService {
 
 
     @Override
-    public Result updatePassword(String email,String captcha,String newPassword) {
+        public Result updatePassword(PasswordDTO  dto) {
         //1.校验邮箱格式
-        if(!email.matches(RegexPatterns.EMAIL_REGEX)){
+        if(!StringUtils.hasText(dto.getEmail())){
+            return Result.fail("邮箱不能为空");
+        }
+        if(!StringUtils.hasText(dto.getCaptcha())){
+            return Result.fail("验证码错误");
+        }
+        if (!dto.getEmail().matches(EMAIL_REGEX)){
+            System.out.println(dto.getEmail()+"666");
             return Result.fail("邮箱格式有误");
         }
-        String cacheCode = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX+ email);
+
 
         //校验邮箱
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
         User user = currentUser.getUser();
-        if(!email.equals(user.getEmail())){
+        if(!dto.getEmail().equals(user.getEmail())){
+            System.out.println(dto.getEmail());
+            System.out.println(user.getEmail());
             return Result.fail("邮箱错误");
         }
+
+        String cacheCode = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX+ dto.getEmail());
         //校验验证码
-        if (StringUtils.hasText(cacheCode)) {
-            return Result.fail("验证码错误");
+        if (!StringUtils.hasText(cacheCode)) {
+            return Result.fail("验证码不存在或已过期");
         }
-        if (cacheCode != null && !cacheCode.equals(captcha)) {
+        if (!cacheCode.equals(dto.getCaptcha())) {
             return Result.fail("验证码错误");
         }
 
 
         //校验新密码格式
-        if(!newPassword.matches(RegexPatterns.PASSWORD_REGEX)){
+        if(!dto.getNewPassword().matches(RegexPatterns.PASSWORD_REGEX)){
             return Result.fail("密码格式有误,应为8-20位，包含大小写字母、数字和特殊符号（!@#$%^&*）" );
         }
 
-        user.setPassword(bCryptPasswordEncoder.encode(newPassword));
+        user.setPassword(bCryptPasswordEncoder.encode(dto.getNewPassword()));
         userMapper.updateById(user);
         currentUser.setUser(user);
        cacheClient.set(LOGIN_USER_KEY+user.getId(),currentUser,cacheClient.randomObjectTimes(LOGIN_USER_TTL), TimeUnit.SECONDS);
