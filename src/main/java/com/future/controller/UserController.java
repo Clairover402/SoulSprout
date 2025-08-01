@@ -21,10 +21,20 @@ public class UserController {
         return userService.getUserInfo();
     }
 
-    //用户申请高级身份
+
+
+    @ApiOperation("用户角色认证")
     @PostMapping("/roleCertification")
     public Result roleCertification(RoleCertificationDTO dto) {
         return userService.roleCertification(dto);
     }
+
+    @ApiOperation("用户修改密码")
+    @PostMapping("/updatePassword")
+    public Result updatePassword(String newPassword) {
+        return userService.updatePassword(newPassword);
+    }
+
+
 
 }
