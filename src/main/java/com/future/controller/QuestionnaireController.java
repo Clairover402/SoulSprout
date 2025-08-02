@@ -59,13 +59,7 @@ public class QuestionnaireController {
 
 
 
-    @GetMapping("/getByConditionAndPage")
-    @ApiOperation("根据条件分页查询，获取班级健康信息")
-    @ResponseBody
-    //@PreAuthorize("hasAuthority('student:health:view')")
-    public Result getByConditionAndPage(@RequestBody AnswerSheetQuery query) {
-        return answerSheetService.getByConditionAndPage(query);
-    }
+
 
     /**
      *  分页查询，获取问卷信息
@@ -74,7 +68,7 @@ public class QuestionnaireController {
      * @return Result
      */
     @GetMapping("/getByPage")
-    @ApiOperation("分页查询，获取问卷信息")
+    @ApiOperation("分页查询，获取没有填写过的符合要求的问卷信息")
     @ResponseBody
     //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getByPage(Integer pageNum, Integer pageSize) {
