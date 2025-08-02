@@ -70,6 +70,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     @Autowired
     private AnswerSheetMapper answerSheetMapper;
 
+
     /**
      * 发布问卷
      * @param questionnaireDTO问卷信息
@@ -197,8 +198,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             try {
                 //缓存做过的问卷
                 stringRedisTemplate.opsForHash().putIfAbsent(ANSWER_SHEET_KEY+questionnaireId, currentUserId, cacheAnswerSheetDTO);
-                //缓存用户的问卷的总得分
-                stringRedisTemplate.opsForZSet().incrementScore(ANSWER_SHEET_KEY, ":" + questionnaireId, total);
+
             } catch (Exception e) {
                 log.info("缓存失败", e);
                 throw new RuntimeException(e);
@@ -245,7 +245,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAllQuestionnaire() {
-    return Result.ok(null);
+        return Result.ok(null);
     }
     /**
      *  查询没有填写过的问卷
@@ -254,11 +254,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result getAllQuestionnaireByPage(Integer pageNum,Integer pageSize) {
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
+        //获取用户的班级名称
+
 
         //查询做过的问卷
         Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
         //分页查询符合要求的问卷
-        List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize);
+      /*  List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize);
         //  过滤出做过的问卷
         list = list.stream().filter(questionnaireVO -> ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
         //总条数
@@ -268,12 +270,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(count == 0){
             return Result.ok(new PageDTO<PageQuestionnaireVO>().setRows(Collections.emptyList()).setTotalPage(0l).setTotal(0l));
         }
-        //  封装分页结果
-        PageDTO<PageQuestionnaireVO> pageResult = new PageDTO<PageQuestionnaireVO>()
+        //  封装分页结果*/
+/*        PageDTO<PageQuestionnaireVO> pageResult = new PageDTO<PageQuestionnaireVO>()
             .setRows(list)
             .setTotal(count)
-            .setTotalPage((long) totalPages);
-        return Result.ok(pageResult);
+            .setTotalPage((long) totalPages);*/
+        return Result.ok(null);
     }
     /**
      *  获取用户健康详情
