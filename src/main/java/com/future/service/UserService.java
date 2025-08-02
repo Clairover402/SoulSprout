@@ -1,5 +1,6 @@
 package com.future.service;
 
+import com.future.domain.DTO.LikeDTO;
 import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.Result;
@@ -10,4 +11,10 @@ public interface UserService {
     Result getUserInfo();
 
     Result updatePassword(PasswordDTO dto);
+
+    public Result like(LikeDTO dto);
+
+    public Result cancelLike(LikeDTO dto);
+
+    Result getUserLikeList(LikeDTO dto, Integer pageNum, Integer pageSize);
 }
