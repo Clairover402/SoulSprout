@@ -448,6 +448,22 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         return averageScore;
     }
 
+    public Result saveLink(Long questionnaireId){
+        String uuid = UUID.randomUUID().toString().replaceAll("-", "");
+        stringRedisTemplate.opsForValue().set(uuid,questionnaireId.toString(),7l,TimeUnit.DAYS);
+        String url="http://ip:端口号/getQUestionnaireByLink?link="+uuid;
+        return Result.ok(url);
+    }
+
+    @Override
+    public Result getByLink(String link) {
+        String questionnaireId = stringRedisTemplate.opsForValue().get(link);
+        return  getQuestionnaire(Long.valueOf(questionnaireId));
+    }
+
+
+
+
 
 }
 
