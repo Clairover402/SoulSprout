@@ -66,21 +66,40 @@
             </if>
         </where>
     </select>
-
-    <select id="getHealthDetailByPage" resultType="com.future.domain.DTO.CacheAnswerSheetDTO">
+    <!--教授端-->
+    <select id="getHealthDetailByPage" resultType="com.future.domain.vo.AnswerSheetVO">
         select
             ans.total_score,
             ans.suggestion,
-            ans.complete_at,
-            u.name as creator_name
+            ans.completed_at,
+            user.real_name,
+            class.class_name
         from answer_sheet ans
-        INNER JOIN
-        questionnaire q on ans.questionnaire_id = q.id
-        left join
-        user u on q.creator_id = u.id
-        where
-            u.id = #{user_id}
+        left join user  on ans.user_id = user.id
+        left join user_class uc on user.id = uc.user_id
+        left join class on  uc.class_id = class.id
+        <where>
+            <if test="user_id != null and user_id !=''">
+              and  ans.user_id = #{user_id}
+            </if>
+            <if test="username != null and user_id !=''">
+             and  user.real_name = #{real_name}
+            </if>
+        </where>
+        order by ans.completed_at desc
         limit #{start_index},#{page_size}
-        order by ans.complete_at desc
+    </select>
+    <select id="getHistory" resultType="com.future.domain.vo.SAnswerSheetVo">
+        select
+            ans.completed_at,
+            ans.total_score as score,
+            user.real_name as creatorName,
+            ans.suggestion
+        from answer_sheet ans
+        left join questionnaire qn on  ans.questionnaire_id = qn.id
+        left join user on qn.creator_id = user.id
+        where ans.user_id = #{user_id}
+        order by ans.completed_at desc
+        limit #{start_index},#{page_size}
     </select>
 </mapper>

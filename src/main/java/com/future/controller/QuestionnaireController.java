@@ -1,8 +1,7 @@
 package com.future.controller;
 
 
-
-import com.future.domain.DTO.AnswerDTO;
+import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
@@ -28,50 +27,38 @@ public class QuestionnaireController {
 
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
-    @ResponseBody
+
    // @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
 
+    @PutMapping("/update/{questionnaireId}")
+    @ApiOperation("更新问卷")
+
+   // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
+    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO ,@PathVariable Long questionnaireId) {
+        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
+    }
 
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
-    @ResponseBody
+
    // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
-    public Result judge(@RequestBody List<AnswerDTO> answerList, @PathVariable Long questionnaireId) {
+    public Result judge(@RequestBody List<AnswerDetailDTO> answerList, @PathVariable Long questionnaireId) {
         return questionnaireService.judge(answerList,questionnaireId);
     }
 
     @GetMapping("/get/{questionnaireId}")
     @ApiOperation("获取问卷信息")
-    @ResponseBody
    // @PreAuthorize("hasAuthority('student:health:fill')")
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
     }
-    /**
-     *  学生：
-     *  看自己做过的所有问卷
-     *  @return Result
-     */
-    @GetMapping("/getAll/{userId}")
-    @ApiOperation("获取做过的所有问卷信息")
-    @ResponseBody
-    //@PreAuthorize("hasAuthority('student:health:view')")
-    public Result getAllQuestionnaire() {
-        return questionnaireService.getAllQuestionnaire();
-    }
 
 
 
-    @GetMapping("/getByConditionAndPage")
-    @ApiOperation("根据条件分页查询，获取班级健康信息")
-    @ResponseBody
-    //@PreAuthorize("hasAuthority('student:health:view')")
-    public Result getByConditionAndPage(@RequestBody AnswerSheetQuery query) {
-        return answerSheetService.getByConditionAndPage(query);
-    }
+
 
     /**
      *  分页查询，获取问卷信息
@@ -80,11 +67,23 @@ public class QuestionnaireController {
      * @return Result
      */
     @GetMapping("/getByPage")
-    @ApiOperation("分页查询，获取问卷信息")
-    @ResponseBody
+    @ApiOperation("分页查询，获取没有填写过的符合要求的问卷信息")
+
     //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getByPage(Integer pageNum, Integer pageSize) {
         return questionnaireService.getAllQuestionnaireByPage(pageNum, pageSize);
+    }
+
+    @GetMapping("/share")
+    @ApiOperation("/生成问卷访问链接")
+    public Result share(Long questionnaireId){
+        return questionnaireService.saveLink(questionnaireId);
+    }
+
+    @GetMapping("/getQuestionnaireByLink")
+    @ApiOperation("访问问卷")
+    public Result getQuestionnaireByLink(String link){
+        return questionnaireService.getByLink(link);
     }
 
 

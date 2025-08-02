@@ -2,13 +2,14 @@ package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.AnswerSheet;
-import com.future.domain.DTO.CacheAnswerSheetDTO;
 import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.AnswerSheetVO;
+import com.future.domain.vo.SAnswerSheetVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Map;
 
 
 @Mapper
@@ -18,8 +19,11 @@ public interface AnswerSheetMapper extends BaseMapper<AnswerSheet> {
     Long countByCondition(@Param("query")AnswerSheetQuery query);
 
 
-    //学生自己的健康详情
-    CacheAnswerSheetDTO getHealthDetailByPage(@Param("user_id")Long userId,@Param("start_index")Integer startIndex,@Param("page_size")Integer pageSize);
+
+    List<AnswerSheetVO> getHealthDetailByPage(Map<String,Object> mp);
+
+    //历史问卷得分
+    List<SAnswerSheetVo> getHistory(Map<String,Object> mp);
 
 
 

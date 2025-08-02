@@ -44,9 +44,11 @@
             qn.title,
             qn.description,
             qn.is_published,
-            qn.expired_time,
+            qn.class_name,
+            qn.expired_at,
             qn.created_at,
             qn.updated_at,
+            u.username as creator_name,
             q.content as question_content,
             q.sort_order as question_sort_order,
             q.question_type,
@@ -59,6 +61,8 @@
             question q ON qn.id = q.questionnaire_id
                 LEFT JOIN
             `option` qo ON q.id = qo.question_id
+                LEFT JOIN
+            user u on qn.creator_id = u.id
         WHERE
             qn.id = #{questionnaire_id}
         ORDER BY
@@ -71,6 +75,8 @@
             qn.title,
             qn.description,
             qn.creator_id,
+            qn.start_at,
+            qn.expired_at,
             u.username as creatorName,
             u.avatar as creatorAvatar
         from
@@ -78,15 +84,19 @@
         left join
             user u on qn.creator_id = u.id
         where
-            qn.class_name like  concat('%',#{class_name},'%')
-        and qn.is_published = 1
-        limit #{start_index}, #{page_size}
+         qn.class_name like  concat('%',#{class_name},'%')
+         and qn.is_published = 1
         order by qn.created_at desc
+        limit #{start_index}, #{page_size}
     </select>
     <select id="count" resultType="java.lang.Long">
         select count(*) from questionnaire
-        where class_name like  concat('%',#{class_name},'%')
-        and is_published = 1
+        <where>
+            <if test="class_name != null and class_name != ''">
+                class_name like  concat('%',#{class_name},'%')
+            </if>
+             is_published = 1
+        </where>
     </select>
 
 
