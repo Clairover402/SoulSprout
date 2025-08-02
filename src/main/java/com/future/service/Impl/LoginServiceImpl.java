@@ -7,17 +7,16 @@ import com.future.allUtils.utils.JwtUtil;
 import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.Result;
-import com.future.exception.EmailNotRegisteredException;
+
 import com.future.service.LoginService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
+
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -56,45 +55,37 @@ public class LoginServiceImpl implements LoginService {
     @Override
     public Result accountLogin(UserLoginDTO user) {
         // 使用账号进行认证
-        return authenticateAndGenerateToken(user.getAccount(), user.getPassword(), false);
+        return authenticateAndGenerateToken(user.getAccount(), user.getPassword(), "账号或密码错误");
     }
 
     @Override
     public Result emailLogin(UserLoginDTO user) {
         // 使用邮箱进行认证
-        return authenticateAndGenerateToken(user.getEmail(), user.getPassword(), true);
+        return authenticateAndGenerateToken(user.getEmail(), user.getPassword(), "邮箱或密码错误");
     }
 
     /**
      * 通用认证与令牌生成方法
      * @param username 用户名（账号或邮箱）
      * @param password 密码
-     * @param isEmailLogin 是否为邮箱登录
      * @return 登录结果
      */
-    private Result authenticateAndGenerateToken(String username, String password, boolean isEmailLogin) {
+    private Result authenticateAndGenerateToken(String username, String password,String errMsg) {
 
         // 创建认证令牌
-        UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                username,
-                password,
-                Collections.emptyList()
-        );
-        Authentication authenticate;
-        try {
-            // 执行认证流程
-            authenticate = authenticationManager.authenticate(authenticationToken);
+        UsernamePasswordAuthenticationToken authenticationToken =
+                new UsernamePasswordAuthenticationToken(
+                        username,
+                        password,
+                        Collections.emptyList()
+                );
 
-        } catch (UsernameNotFoundException e) {
-            return Result.fail("账号不存在");
-        } catch (BadCredentialsException e) {
-            return Result.fail("密码错误");
-        } catch (AuthenticationException e) {
-            if (isEmailLogin) {
-                return Result.fail("邮箱未注册");
-            } else {
-                return Result.fail("账号不存在");
-            }
+        // 执行认证流程
+        Authentication authenticate = authenticationManager.authenticate(authenticationToken);
+
+        // 认证失败处理
+        if (Objects.isNull(authenticate)) {
+            return Result.fail(errMsg);
         }
 
         // 认证成功，获取用户详情

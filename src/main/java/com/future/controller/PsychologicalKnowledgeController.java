@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 public class PsychologicalKnowledgeController {
     @Autowired
     private IPsychologicalKnowledgeService psychologicalKnowledgeService;
+
+
     @PostMapping("/publish")
     @ApiOperation("发布心理知识")
     public Result add(PsychologicalKnowledgeDTO knowledge){

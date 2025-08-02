@@ -29,6 +29,10 @@ public class QuestionnaireDTO  {
      */
     private Integer publishStatus;
     /**
+     *  下发班级
+     */
+    private String className;
+    /**
      *  问卷开始时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
