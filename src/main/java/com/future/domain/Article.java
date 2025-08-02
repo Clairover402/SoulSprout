@@ -31,7 +31,7 @@ public class Article {
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
-    private Long categoryId;
+    private Integer categoryId;
     @ApiModelProperty("是否审核通过")
     private Integer isApproved;
     @ApiModelProperty("创建时间")
@@ -39,7 +39,7 @@ public class Article {
     @ApiModelProperty("更新时间")
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
-    private Long views;
+    private Integer views;
     @TableField(exist = false)
     private List<Long> tagIds;
     @ApiModelProperty("点赞数")

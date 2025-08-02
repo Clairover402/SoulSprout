@@ -16,6 +16,5 @@ public interface ArticleService extends IService<Article> {
     Result getArticlesByTitle(IPage<Article> page, String title);
 
     Result getArticlesByCategoryId(IPage<Article> page, Long categoryId);
-    Result getArticleLikeCount(Long articleId);
 
 }
