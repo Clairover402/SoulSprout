@@ -29,7 +29,7 @@ public class TokenRefreshUtil {
         // 获取当前Token的剩余有效期
         Long expire = stringRedisTemplate.getExpire(LOGIN_TOKEN_PREFIX + userId, TimeUnit.SECONDS);
 
-        // 如果剩余时间小于刷新阈值（如10分钟），则刷新Token
+        // 如果剩余时间小于刷新阈值（20分钟），则刷新Token
         if (expire != null && expire < REFRESH_THRESHOLD) {
             return refreshToken(userId, currentToken);
         }
