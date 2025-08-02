@@ -5,11 +5,17 @@ import com.future.domain.Article;
 import com.future.domain.DTO.ArticleDTO;
 import com.future.domain.Result;
 
+import java.util.List;
+
 public interface ArticleService extends IService<Article> {
 
     Result auditArticle(Long articleId, Integer isApproved);
     Result publishArticle( ArticleDTO articleDTO);
     Result getApprovedArticles(IPage<Article> page);
-    Result getArticlesByCategory(IPage<Article> page, Long categoryId);
+    Result getArticlesByCategoryName(IPage<Article> page, String categoryName);
     Result getArticlesByTitle(IPage<Article> page, String title);
+
+    Result getArticlesByCategoryId(IPage<Article> page, Long categoryId);
+    Result getArticleLikeCount(Long articleId);
+
 }

@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -18,7 +19,12 @@ public class ArticleDTO {
     private String content;
 
     @ApiModelProperty("文章分类")
-    private Integer categoryId;
+    private Long categoryId;
 
 
+    @ApiModelProperty("文章标签名称列表")
+    private List<String> tagNames;
+
+    @ApiModelProperty("文章图片url")
+    private String imageUrl;
 }

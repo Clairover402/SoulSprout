@@ -49,6 +49,29 @@ public class ArticleController {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getApprovedArticles(page);
     } /**
+     * 根据分类名字获取已审核文章列表（分页）
+     */
+    @GetMapping("/category")
+    public Result getArticlesByCategoryName(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam String categoryName) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByCategoryName(page, categoryName);
+    }
+    /**
+     * 根据标题获取已审核文章列表（分页）
+     */
+
+    @GetMapping("/title")  // 修改：移除路径变量占位符
+    public Result getArticlesByTitle(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam String title) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByTitle(page, title);
+    }
+    /**
      * 根据分类ID获取已审核文章列表（分页）
      */
     @GetMapping("/category/{categoryId}")
@@ -57,17 +80,6 @@ public class ArticleController {
             @RequestParam(defaultValue = "10") Integer pageSize,
             @PathVariable Long categoryId) {
         IPage<Article> page = new Page<>(pageNum, pageSize);
-        return articleService.getArticlesByCategory(page, categoryId);
-    }
-    /**
-     * 根据标题获取已审核文章列表（分页）
-     */
-    @GetMapping("/title")
-    public Result getArticlesByTitle(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam String title) {
-        IPage<Article> page = new Page<>(pageNum, pageSize);
-        return articleService.getArticlesByTitle(page, title);
+        return articleService.getArticlesByCategoryId(page, categoryId);
     }
 }

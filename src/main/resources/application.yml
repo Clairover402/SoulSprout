@@ -37,7 +37,8 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
     default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
-  type-aliases-package: com.soulsprout.domain.entity
+  type-aliases-package: com.future.domain
+  mapper-locations: classpath:mapper/*.xml
 logging:
   level:
     # 将 Mapper 接口所在包的日志级别设置为 DEBUG

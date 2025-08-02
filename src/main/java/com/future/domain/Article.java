@@ -1,6 +1,7 @@
 package com.future.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.annotations.ApiModelProperty;
@@ -9,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -22,12 +24,14 @@ public class Article {
     private String title;
     @ApiModelProperty("文章内容")
     private String content;
+    @ApiModelProperty(value = "文章图片url")
+    private String imageUrl;
     @ApiModelProperty("作者ID")
     private Long authorId;
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
-    private Integer categoryId;
+    private Long categoryId;
     @ApiModelProperty("是否审核通过")
     private Integer isApproved;
     @ApiModelProperty("创建时间")
@@ -35,8 +39,11 @@ public class Article {
     @ApiModelProperty("更新时间")
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
-    private Integer views;
+    private Long views;
+    @TableField(exist = false)
+    private List<Long> tagIds;
     @ApiModelProperty("点赞数")
     private Long likeCount;
+
 
 }
