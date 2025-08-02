@@ -40,9 +40,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.future.allUtils.constants.RedisConstants.*;
-
-@Service
 @Slf4j
+@Service
 public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, Questionnaire> implements IQuestionnaireService {
 
     @Autowired
@@ -304,7 +303,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result getQuestionnaire(Long questionnaireId) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //  检查问卷是否填写过
-        Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId);
+        Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
         if(BooleanUtil.isTrue(member)){
             String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_KEY + questionnaireId, currentUserId.toString()).toString();
             GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
@@ -314,10 +313,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireVO.class, id ->
                 questionnaireMapper.selectQuestionnaireById(id), 7L,TimeUnit.DAYS);
         //判断问卷是否截止
-        boolean before = questionnaireVO.getExpiredTime().isBefore(LocalDateTime.now());
-        if(before){
+      //  boolean before = questionnaireVO.getExpiredTime().isBefore(LocalDateTime.now());
+       /* if(before){
             return Result.fail("问卷已经截止");
-        }
+        }*/
 
         if(questionnaireVO == null){
             return Result.fail("问卷不存在");
@@ -336,6 +335,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //获取用户的班级名称
         String className = userMapper.getClassName(currentUserId);
+        if(className==null){
+            className="";
+        }
         //获取符合条件的问卷
         List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize,className);
         //  过滤出做过的问卷
@@ -388,18 +390,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAverageScore() {
-        double averageScore =0d;
-        try {
-            averageScore = getAverageScoreFromRedis();
-        } catch (Exception e) {
-            log.info("获取平均分数失败",e);
-            try{
-                averageScore = getAverageScoreByDB();
-            }catch (Exception ex) {
-                log.info("获取平均分数失败", ex);
-                return Result.fail("获取平均分数失败");
-            }
-        }
+        double averageScore = getAverageScoreByDB();
         return Result.ok(averageScore);
     }
 

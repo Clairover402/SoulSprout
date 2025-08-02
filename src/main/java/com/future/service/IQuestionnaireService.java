@@ -5,6 +5,7 @@ import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.Questionnaire;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 

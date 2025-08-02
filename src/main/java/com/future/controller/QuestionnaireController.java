@@ -68,7 +68,6 @@ public class QuestionnaireController {
      */
     @GetMapping("/getByPage")
     @ApiOperation("分页查询，获取没有填写过的符合要求的问卷信息")
-
     //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getByPage(Integer pageNum, Integer pageSize) {
         return questionnaireService.getAllQuestionnaireByPage(pageNum, pageSize);

@@ -83,9 +83,14 @@
             questionnaire qn
         left join
             user u on qn.creator_id = u.id
-        where
-         qn.class_name like  concat('%',#{class_name},'%')
-         and qn.is_published = 1
+        <where>
+            <if test="class_name !=null and class_name !=''">
+               and qn.class_name like  concat('%',#{class_name},'%')
+            </if>
+            <if test="true">
+                and qn.is_published = 1
+            </if>
+        </where>
         order by qn.created_at desc
         limit #{start_index}, #{page_size}
     </select>
@@ -95,7 +100,9 @@
             <if test="class_name != null and class_name != ''">
                 class_name like  concat('%',#{class_name},'%')
             </if>
-             is_published = 1
+             <if test="true">
+               and  is_published = 1
+             </if>
         </where>
     </select>
 
