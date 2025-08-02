@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
@@ -113,7 +114,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         article.setAuthorRole(authorRole);
         article.setViews(0L);          // views 初始为0
         article.setIsApproved(0);     // 未审核状态（Integer类型）
-
+        article.setLikeCount(0L);
 // 6. 保存文章（异常捕获）
         try {
             articleMapper.insert(article);
@@ -366,6 +367,38 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
         // 返回结果
         return result;
+    }
+
+    @Override
+    public Result getArticleLikeCount(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+
+        // 2. 调用缓存穿透解决方案的通用方法（优化缓存键和时效）
+        Long likeCount = cacheClient.queryWithPassThrough(
+                RedisCacheConstants.COUNT_LIKE_ARTICLE_PREFIX,
+                articleId,
+                Long.class,
+                (id) -> {
+                    // 关键修复：移除此处的外部article变量依赖，直接在lambda内执行数据库查询
+                    Article article = articleMapper.selectById(id);  // 仅缓存未命中时执行
+                    if (article == null) {
+                        return null;  // 触发缓存穿透保护（缓存空值）
+                    }
+                    return article.getLikeCount();
+                },
+                RedisCacheConstants.CACHE_NORMAL_TTL,  // 工程标准缓存时效（30分钟）
+                TimeUnit.SECONDS
+        );
+
+        // 3. 处理查询结果
+        if (likeCount == null) {
+            // 缓存穿透保护：已缓存空值，说明文章不存在
+            return Result.fail("文章不存在");
+        }
+        return Result.ok(likeCount);
     }
 
     @Override
