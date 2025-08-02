@@ -44,9 +44,11 @@
             qn.title,
             qn.description,
             qn.is_published,
-            qn.expired_time,
+            qn.class_name,
+            qn.expired_at,
             qn.created_at,
             qn.updated_at,
+            u.username as creator_name,
             q.content as question_content,
             q.sort_order as question_sort_order,
             q.question_type,
@@ -59,6 +61,8 @@
             question q ON qn.id = q.questionnaire_id
                 LEFT JOIN
             `option` qo ON q.id = qo.question_id
+                LEFT JOIN
+            user u on qn.creator_id = u.id
         WHERE
             qn.id = #{questionnaire_id}
         ORDER BY

@@ -17,9 +17,17 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class AnswerSheetVO {
     /**
-     * 用户名
+     * 学生姓名
      */
-    private String username;
+    private String realName;
+    /**
+     * 班级
+     */
+    private String className;
+    /*
+    *  答卷id
+    * */
+    private Long answerSheetId;
     /**
      * 总得分
      */
@@ -32,9 +40,4 @@ public class AnswerSheetVO {
      * 完成时间
      */
     private LocalDateTime completedAt;
-    public String getCompletedAt() {
-        return DateUtil.dateFormat(completedAt);
-    }
-
-
 }

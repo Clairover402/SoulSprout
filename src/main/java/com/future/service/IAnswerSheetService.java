@@ -9,4 +9,7 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
     Result getByConditionAndPage(AnswerSheetQuery query);
 
     Result getEveryAverage(Integer pageNum, Integer pageSize);
+
+
+    Result getHealthDetail(Integer pageNum ,Integer pageSize,String userName);
 }

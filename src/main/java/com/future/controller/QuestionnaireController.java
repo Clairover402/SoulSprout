@@ -1,8 +1,7 @@
 package com.future.controller;
 
 
-
-import com.future.domain.DTO.AnswerDTO;
+import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
@@ -34,12 +33,19 @@ public class QuestionnaireController {
         return questionnaireService.publish(questionnaire);
     }
 
+    @PutMapping("/update/{questionnaireId}")
+    @ApiOperation("更新问卷")
+    @ResponseBody
+   // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
+    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO ,@PathVariable Long questionnaireId) {
+        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
+    }
 
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
     @ResponseBody
    // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
-    public Result judge(@RequestBody List<AnswerDTO> answerList, @PathVariable Long questionnaireId) {
+    public Result judge(@RequestBody List<AnswerDetailDTO> answerList, @PathVariable Long questionnaireId) {
         return questionnaireService.judge(answerList,questionnaireId);
     }
 
@@ -49,18 +55,6 @@ public class QuestionnaireController {
    // @PreAuthorize("hasAuthority('student:health:fill')")
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
-    }
-    /**
-     *  学生：
-     *  看自己做过的所有问卷
-     *  @return Result
-     */
-    @GetMapping("/getAll/{userId}")
-    @ApiOperation("获取做过的所有问卷信息")
-    @ResponseBody
-    //@PreAuthorize("hasAuthority('student:health:view')")
-    public Result getAllQuestionnaire() {
-        return questionnaireService.getAllQuestionnaire();
     }
 
 
