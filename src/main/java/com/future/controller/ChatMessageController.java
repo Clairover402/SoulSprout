@@ -40,7 +40,7 @@ public class ChatMessageController {
         return messageService.syncOffLineMessages();
     }
     /**
-     * 获取单条聊天消息并标记为已读
+     * 获取单条聊天消息
      * @param roomId 聊天室ID
      * @param messageId 消息ID
      * @return 消息内容

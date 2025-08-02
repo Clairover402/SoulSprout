@@ -5,6 +5,8 @@ import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
+import com.future.domain.DTO.MembersDTO;
+import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.ChatMessageMapper;
 import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
@@ -21,6 +23,9 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
+import static java.util.Arrays.stream;
+
 @Slf4j
 @Service
 public class ChatRoomImpl implements ChatRoomService {
@@ -224,6 +229,23 @@ public class ChatRoomImpl implements ChatRoomService {
             log.error("心理咨询失败", e);
             return Result.fail("操作失败");
         }
+    }
+
+    @Override
+    public Result DoctorsList() {
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getRole, 3); // 等值查询，筛选心理医生
+
+        List<User> psychologistUsers = userMapper.selectList(queryWrapper);
+
+        List<PeopleDTO> peoples= psychologistUsers.stream()
+                .map(user -> new PeopleDTO(
+                        user.getAvatar(),   // 映射 avatar
+                        user.getId(),       // 映射 id -> userId
+                        user.getUsername()  // 映射 username
+                ))
+                .collect(Collectors.toList());
+        return Result.ok(peoples);
     }
 
 }

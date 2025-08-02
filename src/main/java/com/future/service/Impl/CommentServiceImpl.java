@@ -2,11 +2,16 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.Article;
 import com.future.domain.Comment;
 import com.future.domain.vo.CommentTreeVo;
 import com.future.domain.Result;
+import com.future.mapper.ArticleMapper;
 import com.future.mapper.CommentMapper;
+import com.future.mapper.NotificationMapper;
+import com.future.service.ArticleService;
 import com.future.service.CommentService;
+import com.future.service.NotificationService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +27,10 @@ public class CommentServiceImpl implements CommentService {
 
     @Autowired
     private CommentMapper commentMapper;
-
+    @Autowired
+    private NotificationService notificationService;
+    @Autowired
+    private ArticleMapper articleMapper;
     @Override
     public Result addComment(Comment comment) {
         // 检查评论内容是否为空
@@ -44,6 +52,9 @@ public class CommentServiceImpl implements CommentService {
         comment.setUserId(SecurityUtils.getCurrentUserId());
         int result = commentMapper.insert(comment);
         if (result > 0) {
+            Article article = articleMapper.selectById(comment.getArticleId());
+            Long receiverId=article.getAuthorId();
+            notificationService.sendComment(receiverId,comment.getArticleId(),comment.getContent());
             return Result.ok("评论添加成功");
         } else {
             return Result.fail("评论添加失败");

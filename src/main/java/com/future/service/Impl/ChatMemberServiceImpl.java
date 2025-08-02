@@ -6,6 +6,7 @@ import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.MembersDTO;
+import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.ChatMessageMapper;
 import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
@@ -199,7 +200,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
 
     @Override
     public Result selectByusername(String username) {
-        List<MembersDTO> membersDTOS = roomMemberMapper.selectUserByuserName(username);
+        List<PeopleDTO> membersDTOS = roomMemberMapper.selectUserByuserName(username);
         if(membersDTOS.isEmpty())
         {
             return Result.ok("未查询到相关用户");

@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -44,12 +46,12 @@ public class NotificationServiceImpl implements NotificationService {
     private ChatRoomMapper chatRoomMapper;
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result sendLikeorMark(Long receiverId, Long relatedId, String type) {
+    public void sendLikeorMark(Long receiverId, Long relatedId, String type) {
         try {
             Long currentId=SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(currentId);
             //默认未读
-            Notification notification=new Notification(null,receiverId,type+"了你的文章",type,relatedId,0,new Date());
+            Notification notification=new Notification(null,receiverId,type+"了你的文章",type,relatedId,0,new Date(),currentId);
             WebSocketSession session=webSocketSessionManager.getSession(receiverId);
             //存入数据库
             notificationMapper.insert(notification);
@@ -59,24 +61,21 @@ public class NotificationServiceImpl implements NotificationService {
             if(session!=null&&session.isOpen())
              {
                  session.sendMessage(new TextMessage(s1));
-                 return Result.ok();
-            }
+             }
             //处理离线消息
             handleOfflineMessage(notificationDTO);
-            return Result.ok();
         } catch (Exception e) {
             log.error("发送消息失败", e);
-            return Result.fail("发送错误");
         }
     }
 
     @Override
-    public Result sendcommentLike(Long receiverId, Long relatedId, String type) {
+    public void sendcommentLike(Long receiverId, Long relatedId, String type) {
         try {
             Long currentId=SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(currentId);
             //默认未读
-            Notification notification=new Notification(null,receiverId,type+"了你的评论",type,relatedId,0,new Date());
+            Notification notification=new Notification(null,receiverId,type+"了你的评论",type,relatedId,0,new Date(),currentId);
             WebSocketSession session=webSocketSessionManager.getSession(receiverId);
             //存入数据库
             notificationMapper.insert(notification);
@@ -86,23 +85,20 @@ public class NotificationServiceImpl implements NotificationService {
             if(session!=null&&session.isOpen())
             {
                 session.sendMessage(new TextMessage(s1));
-                return Result.ok();
             }
             //处理离线消息
             handleOfflineMessage(notificationDTO);
-            return Result.ok();
         } catch (Exception e) {
             log.error("发送消息失败", e);
-            return Result.fail("发送错误");
         }
     }
     @Override
-    public Result sendComment(Long receiverId, Long relatedId, String content) {
+    public void sendComment(Long receiverId, Long relatedId, String content) {
             try{
                 Long currentId=SecurityUtils.getCurrentUserId();
                 User user = userMapper.selectById(currentId);
                 //默认未读
-                Notification notification=new Notification(null,receiverId,content,"评论",relatedId,0,new Date());
+                Notification notification=new Notification(null,receiverId,content,"评论",relatedId,0,new Date(),currentId);
                 WebSocketSession session=webSocketSessionManager.getSession(receiverId);
                 //存入数据库
                 notificationMapper.insert(notification);
@@ -112,15 +108,12 @@ public class NotificationServiceImpl implements NotificationService {
                 if(session!=null&&session.isOpen())
                 {
                     session.sendMessage(new TextMessage(s1));
-                    return Result.ok();
                 }
                 //处理离线消息
                 handleOfflineMessage(notificationDTO);
-                return Result.ok();
             }catch (Exception e)
             {
                 log.error("评论消息推送失败",e);
-                return Result.fail("系统通知失败");
             }
     }
 
@@ -147,7 +140,7 @@ public class NotificationServiceImpl implements NotificationService {
             // 4. 遍历成员，逐个发送公告
             for (Long receiverId : memberIds) {
                 // 4.1 创建数据库记录（每个成员一条独立记录，方便标记已读）
-                Notification notification = new Notification(null, receiverId, content, "群公告", roomId, 0, new Date());
+                Notification notification = new Notification(null, receiverId, content, "群公告", roomId, 0, new Date(),currentId);
                 notificationMapper.insert(notification);
                 // 4.2 构建DTO（前端展示用）
                 NotificationDTO dto = new NotificationDTO(currentId, user.getUsername(), user.getAvatar(), content, roomId, "评论",receiverId);
@@ -169,22 +162,88 @@ public class NotificationServiceImpl implements NotificationService {
     /**
      * 获取点赞通知
      */
-    public Result getLikeNotification()
+    public Result getLikeNotification(int offset, int limit)
     {
-        Long receiverId=SecurityUtils.getCurrentUserId();
-        List<NotificationDTO> notificationDTOs = notificationMapper.selectLikeNotificationDto(receiverId);
+        Long receiverId = SecurityUtils.getCurrentUserId();
+        String notificationType = "点赞"; // 消息类型，与存储时保持一致
+
+        // 1. 先从Redis查询离线点赞通知
+        String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
+        List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, offset, offset + limit - 1);
+
+        List<NotificationDTO> notificationDTOs = new ArrayList<>();
+
+        if (messageJsonList != null && !messageJsonList.isEmpty()) {
+            // 2. 若Redis中有数据，转换为DTO列表
+            for (String messageJson : messageJsonList) {
+                NotificationDTO dto = JSONUtil.toBean(messageJson, NotificationDTO.class);
+                notificationDTOs.add(dto);
+            }
+            // 3. 可选：读取后删除Redis中的离线消息（避免重复读取）
+            stringRedisTemplate.delete(offlineListKey);
+            // 4. 可选：同步清零Redis中的未读计数
+            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
+            stringRedisTemplate.delete(unreadKey);
+        } else {
+            // 5. 若Redis中没有数据，从数据库查询
+            notificationDTOs = notificationMapper.selectLikeNotificationDto(receiverId,offset,limit);
+        }
         return Result.ok(notificationDTOs);
     }
-    public Result getCommentNotification()
+    public Result getCommentNotification(int offset, int limit)
     {
-        Long receiverId=SecurityUtils.getCurrentUserId();
-        List<NotificationDTO> notificationDTOs = notificationMapper.selectCommentNotificationDto(receiverId);
+        Long receiverId = SecurityUtils.getCurrentUserId();
+        String notificationType = "评论"; // 消息类型，与存储时保持一致
+
+        // 1. 先从Redis查询离线点赞通知
+        String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
+        List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey,  offset, offset + limit - 1);
+
+        List<NotificationDTO> notificationDTOs = new ArrayList<>();
+
+        if (messageJsonList != null && !messageJsonList.isEmpty()) {
+            // 2. 若Redis中有数据，转换为DTO列表
+            for (String messageJson : messageJsonList) {
+                NotificationDTO dto = JSONUtil.toBean(messageJson, NotificationDTO.class);
+                notificationDTOs.add(dto);
+            }
+            // 3. 可选：读取后删除Redis中的离线消息（避免重复读取）
+            stringRedisTemplate.delete(offlineListKey);
+            // 4. 可选：同步清零Redis中的未读计数
+            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
+            stringRedisTemplate.delete(unreadKey);
+        } else {
+            // 5. 若Redis中没有数据，从数据库查询
+            notificationDTOs = notificationMapper.selectCommentNotificationDto(receiverId,offset,limit);
+        }
         return Result.ok(notificationDTOs);
     }
-    public Result getMarkNotification()
+    public Result getMarkNotification(int offset, int limit)
     {
-        Long receiverId=SecurityUtils.getCurrentUserId();
-        List<NotificationDTO> notificationDTOs = notificationMapper.selectMarkNotificationDto(receiverId);
+        Long receiverId = SecurityUtils.getCurrentUserId();
+        String notificationType = "收藏"; // 消息类型，与存储时保持一致
+
+        // 1. 先从Redis查询离线点赞通知
+        String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
+        List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, offset, offset + limit - 1);
+
+        List<NotificationDTO> notificationDTOs = new ArrayList<>();
+
+        if (messageJsonList != null && !messageJsonList.isEmpty()) {
+            // 2. 若Redis中有数据，转换为DTO列表
+            for (String messageJson : messageJsonList) {
+                NotificationDTO dto = JSONUtil.toBean(messageJson, NotificationDTO.class);
+                notificationDTOs.add(dto);
+            }
+            // 3. 可选：读取后删除Redis中的离线消息（避免重复读取）
+            stringRedisTemplate.delete(offlineListKey);
+            // 4. 可选：同步清零Redis中的未读计数
+            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
+            stringRedisTemplate.delete(unreadKey);
+        } else {
+            // 5. 若Redis中没有数据，从数据库查询
+            notificationDTOs = notificationMapper.selectMarkNotificationDto(receiverId,offset,limit);
+        }
         return Result.ok(notificationDTOs);
     }
     /**
@@ -203,7 +262,7 @@ public class NotificationServiceImpl implements NotificationService {
         boolean isOnline = "1".equals(onlineValue);
         // 2. 离线用户：存储DTO到Redis
         if (!isOnline) {
-            String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationDTO.getType() + receiverId;
+            String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationDTO.getType()+ receiverId;
             stringRedisTemplate.opsForList().leftPush(offlineListKey, JSONUtil.toJsonStr(notificationDTO));
             // 设置过期时间（7天）
             stringRedisTemplate.expire(offlineListKey, 7, TimeUnit.DAYS);

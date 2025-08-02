@@ -35,8 +35,6 @@ public class ChatMemberController {
     public Result addRoomMember(@PathVariable Long roomId, @RequestBody List<Long> userIds) {
         return memberService.addRoomMember(roomId, userIds);
     }
-
-
     /**
      * 从聊天室移除成员
      * @param userId 要移除的用户ID

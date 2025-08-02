@@ -40,5 +40,5 @@ public interface ChatRoomService {
     /**
      * 心理医生查看做心理咨询的用户的心理报告
      */
-
+    Result DoctorsList();
 }

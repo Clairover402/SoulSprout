@@ -25,7 +25,6 @@ public class ChatRoomController {
     }
     /**
      * 老师创建群聊
-     *
      * @return
      */
     @PostMapping("/creatChatRoom")
@@ -50,5 +49,21 @@ public class ChatRoomController {
     @ApiOperation("获取聊天室信息")
     public Result getChatRoom(@RequestParam Long roomId) {
         return roomService.getChatRoom(roomId);
+    }
+    /**
+     * 获取医生列表，用于选择医生进行心理咨询
+     */
+    @GetMapping("/DoctorList")
+    public Result getDoctorList()
+    {
+        return roomService.DoctorsList();
+    }
+    /**
+     * 创建或获取心理咨询室
+     */
+    @PostMapping("/creatCounselingroom")
+    public Result creatCounselingroom(@RequestParam Long userId)
+    {
+        return roomService.creatCounselingroom(userId);
     }
 }

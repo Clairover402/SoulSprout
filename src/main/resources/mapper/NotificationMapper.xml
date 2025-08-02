@@ -17,6 +17,8 @@
         on nfc.operator=u.id
         where nfc.notification_type='点赞'
         and nfc.user_id=#{receiverId}
+        ORDER BY nfc.created_at DESC
+        LIMIT #{offset}, #{limit}
     </select>
     <select id="selectCommentNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
@@ -32,6 +34,8 @@
         on nfc.operator=u.id
         where nfc.notification_type='评论'
         and nfc.user_id=#{receiverId}
+        ORDER BY nfc.created_at DESC
+        LIMIT #{offset}, #{limit}
     </select>
     <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
@@ -47,5 +51,7 @@
         on nfc.operator=u.id
         where nfc.notification_type='收藏'
         and nfc.user_id=#{receiverId}
+        ORDER BY nfc.created_at DESC
+        LIMIT #{offset}, #{limit}
     </select>
 </mapper>

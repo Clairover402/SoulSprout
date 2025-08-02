@@ -90,14 +90,10 @@
         WHERE user_id = #{userId}
         LIMIT 1  <!-- 只取第一条记录 -->
     </select>
-    <select id="selectUserByuserName" resultType="com.future.domain.DTO.MembersDTO">
+    <select id="selectUserByuserName" resultType="com.future.domain.DTO.PeopleDTO">
         select  u.avatar,
         u.user_name as username,
-        crm.is_online as isOnline,
-        crm.user_id as userId
-        from user as u
-        inner join chat_room_member as crm
-        on u.id=crm.user_id
+        u.id as userId;
         where user_name like concat('%'+#{userName}+'%'}
     </select>
 </mapper>

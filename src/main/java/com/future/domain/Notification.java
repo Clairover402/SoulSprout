@@ -17,4 +17,5 @@ public class Notification {
     private Long relatedId;
     private int isRead;
     private Date createdAt;
+    private Long operator;
 }

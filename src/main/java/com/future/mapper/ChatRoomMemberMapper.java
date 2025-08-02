@@ -3,6 +3,7 @@ package com.future.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.ChatRoomMember;
 import com.future.domain.DTO.MembersDTO;
+import com.future.domain.DTO.PeopleDTO;
 import com.future.domain.User;
 import org.apache.ibatis.annotations.*;
 import org.springframework.security.core.parameters.P;
@@ -25,5 +26,5 @@ public interface ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     List<MembersDTO> selectRoomMemberDTOs(Long roomId);
     int batchUpdateIsOnline(@Param("list") List<ChatRoomMember> members);
     Integer selectisOnlinebyuserId(Long userId);
-    List<MembersDTO> selectUserByuserName(String userName);
+    List<PeopleDTO> selectUserByuserName(String userName);
 }
