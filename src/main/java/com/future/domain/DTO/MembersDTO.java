@@ -11,10 +11,8 @@ import java.util.Date;
 @NoArgsConstructor
 public class MembersDTO {
     private String avatar;
-    private Long chatRoomId;
     private Long userId;
     private int isOnline;
-    private Date joinedAt;
     private String username;
 }
 

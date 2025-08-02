@@ -2,6 +2,7 @@ package com.future.WebSocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.NotificationDTO;
 import com.future.domain.User;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.UserMapper;

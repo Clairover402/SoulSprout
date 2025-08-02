@@ -1,13 +1,12 @@
 package com.future.WebSocket;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
 import com.future.domain.ChatRoomMember;
 import com.future.mapper.ChatMessageMapper;
-import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
-import com.future.service.ChatService;
+import com.future.service.ChatMemberService;
+import com.future.service.ChatMessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -29,9 +28,7 @@ public class GroupChatstrategy implements Chatstrategy{
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
-    private ChatMessageMapper chatMessageMapper;
-    @Autowired
-    private ChatService chatService;
+    private ChatMessageService messageService;
     @Override
     public void handleMessage(WebSocketSession session, ChatMessage message) {
         try {
@@ -44,7 +41,7 @@ public class GroupChatstrategy implements Chatstrategy{
                 return;
             }
             // 1. 先保存消息到数据库和缓存
-            chatService.saveChatMessage(message);
+            messageService.saveChatMessage(message);
             // 2. 序列化消息为JSON
             String messageJson = objectMapper.writeValueAsString(message);
             TextMessage textMessage = new TextMessage(messageJson);
