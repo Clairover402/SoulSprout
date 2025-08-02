@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
+import com.future.allUtils.enums.QuestionType;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.JudgeUtil;
 import com.future.allUtils.utils.SecurityUtils;
@@ -79,12 +80,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result publish(QuestionnaireDTO questionnaireDTO) {
+        log.info("questionnaireDTO:{}", questionnaireDTO);
         //获取当前登录用户的信息
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
+        log.info("currentUser:{}",currentUser);
         if(currentUser == null) {
             return Result.fail("请先登录");
         }
-        log.info("currentUser:{}",currentUser);
+        //检查参数
+        String msg = checkQuestionnaire(questionnaireDTO);
+        if(!msg.equals("ok")) {
+            return Result.fail(msg);
+        }
         //获取用户角色
         String role=SecurityUtils.getCurrentUser().getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.joining(","));
         role = role.contains("teacher") ? "教师" : "心理医生";
@@ -92,11 +99,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
         questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole(role);
-
         try {
             //存储问卷
             this.save(questionnaire);
-
             //赋值问题列表和选项列表
             List<QuestionDTO> questions = questionnaireDTO.getQuestions();
             List<Question> questionList = new ArrayList<>();
@@ -131,9 +136,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //存入redis缓存
             CacheQuestionnaireDTO cacheQuestionnaireDTO = new CacheQuestionnaireDTO();
             BeanUtil.copyProperties(questionnaireDTO, cacheQuestionnaireDTO);
-
             cacheQuestionnaireDTO.setCreatorName(currentUser.getUser().getUsername());
-            log.info("cacheQuestionnaireDTO:{}",cacheQuestionnaireDTO.getCreatorName());
+            log.info("cacheQuestionnaireDTO:{}",cacheQuestionnaireDTO);
             cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaire.getId(), cacheQuestionnaireDTO, 30L, TimeUnit.MINUTES);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -141,6 +145,38 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         return Result.ok("发布成功");
     }
+    /**
+     *  检查问卷参数
+     */
+     private  String checkQuestionnaire(QuestionnaireDTO questionnaireDTO) {
+         if(ObjectUtil.isNull(questionnaireDTO.getClassName())) {
+             return "请选择下发班级";
+         }
+         if (ObjectUtil.isNull(questionnaireDTO.getStartAt())) {
+             return "请选择问卷开始时间";
+         }
+         if (ObjectUtil.isNull(questionnaireDTO.getExpiredAt())) {
+             return"请选择问卷截止时间";
+         }
+         if (questionnaireDTO.getStartAt().isAfter(questionnaireDTO.getExpiredAt())) {
+             return "问卷开始时间不能晚于问卷截止时间";
+         }
+         if (questionnaireDTO.getExpiredAt().isBefore(LocalDateTime.now())) {
+             return "问卷截止时间不能早于当前时间";
+         }
+         if (questionnaireDTO.getQuestions().size() < 1) {
+             return "请添加问题";
+         }
+         //检查问题的类型
+         for (QuestionDTO questionDTO : questionnaireDTO.getQuestions()) {
+             if (questionDTO.getQuestionType().equals(QuestionType.SINGE)) {
+                 if (questionDTO.getOptions().size() < 2) {
+                     return "单选题必须有两个选项";
+                 }
+             }
+         }
+         return "ok";
+     }
 
     /**
      *   提交问卷，进行评分和建议
