@@ -1,24 +1,27 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
-import com.future.domain.Article;
+import com.future.domain.*;
 import com.future.domain.DTO.ArticleDTO;
-import com.future.domain.Result;
-import com.future.domain.Role;
-import com.future.mapper.ArticleMapper;
-import com.future.mapper.RoleMapper;
+import com.future.domain.vo.ArticleTagVO;
+import com.future.mapper.*;
 import com.future.service.ArticleService;
+import com.future.service.TagService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.PostMapping;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Service
 public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> implements ArticleService {
@@ -27,6 +30,15 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private ArticleMapper articleMapper;
     @Autowired
     private RoleMapper roleMapper;
+    @Autowired
+    private CategoryMapper categoryMapper;
+    @Autowired
+    private TagService tagService;
+    @Autowired
+    private ArticleTagMapper articleTagMapper;
+    @Autowired
+    private CacheClient cacheClient;
+
     @Override
     public Result publishArticle(ArticleDTO articleDTO) {
         // 1. 检查用户登录状态
@@ -45,6 +57,40 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
         if (articleDTO.getCategoryId() == null) {
             return Result.fail("文章分类ID不能为空");
+        }
+        if (StringUtils.isNotEmpty(articleDTO.getImageUrl())) {
+            if (articleDTO.getImageUrl().length() > 500) {
+                return Result.fail("图片URL长度不超过500字符");
+            }
+            // 简单校验URL格式
+            String urlRegex = "^(https?|ftp)://.*$";
+            if (!articleDTO.getImageUrl().matches(urlRegex)) {
+                return Result.fail("图片URL格式不合法");
+            }
+        }
+        // 3. 处理标签逻辑
+        List<String> tagNames = articleDTO.getTagNames();
+        List<Long> tagIds = new ArrayList<>();
+
+        if (tagNames != null) {
+            List<String> validTags = tagNames.stream()
+                    .filter(tag -> tag != null && !tag.trim().isEmpty()) // 过滤null和空白字符串
+                    .collect(Collectors.toList());
+
+            if (!validTags.isEmpty()) {
+                // 2. 校验有效标签数量不超过3个
+                if (validTags.size() > 3) {
+                    return Result.fail("最多只能添加3个标签");
+                }
+
+                // 3. 查询有效标签对应的ID
+                tagIds = tagService.selectTagIdsByName(validTags);
+
+                // 4. 校验所有有效标签必须存在（查询到的ID数量需与有效标签数量一致）
+                if (tagIds.size() != validTags.size()) {
+                    return Result.fail("存在不存在的标签，请检查标签名称");
+                }
+            }
         }
 
         // 3. 转换为实体类并补全字段
@@ -65,12 +111,16 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
         String authorRole = userRoles.get(0).getRoleName();
         article.setAuthorRole(authorRole);
-        article.setViews(0);          // views 初始为0
+        article.setViews(0L);          // views 初始为0
         article.setIsApproved(0);     // 未审核状态（Integer类型）
 
 // 6. 保存文章（异常捕获）
         try {
             articleMapper.insert(article);
+            for (Long tagId : tagIds) {
+                articleTagMapper.insertArticleTag(article.getId(), tagId);
+            }
+
             return Result.ok("提交成功待审核");
         } catch (Exception e) {
             log.error("文章保存失败", e);  // 打印详细错误日志
@@ -97,35 +147,181 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在或已被删除");
         }
 
-        // 3. 更新审核状态和时间（类型完全匹配）
+        // 3. 更新数据库
         article.setIsApproved(isApproved);
         article.setUpdatedAt(LocalDateTime.now());
-
-
-        // 4. 保存更新
         int updateRows = articleMapper.updateById(article);
 
-        return updateRows > 0 ? Result.ok("审核成功") : Result.fail("审核失败，请重试");
+        if (updateRows > 0) {
+            // ========== 关键：缓存失效逻辑 ==========
+            Long categoryId = article.getCategoryId();
+            if (categoryId != null) {
+                // ① 失效「分类ID」关联的所有分页缓存（通配符匹配）
+                String categoryIdPattern = "article:categoryId:" + categoryId + ":page:*:size:*";
+                cacheClient.deleteByPattern(categoryIdPattern);
+
+                // ② 失效「分类名称」关联的所有分页缓存（先查分类名称）
+                Category category = categoryMapper.selectById(categoryId);
+                if (category != null) {
+                    String categoryNamePattern = "article:categoryName:" + category.getName() + ":page:*:size:*";
+                    cacheClient.deleteByPattern(categoryNamePattern);
+                }
+            }
+
+            // ③ 失效「已审核文章」的所有分页缓存（通配符匹配）
+            String approvedPattern = "article:approved:page:*:size:*";
+            cacheClient.deleteByPattern(approvedPattern);
+
+            return Result.ok("审核成功");
+        } else {
+            return Result.fail("审核失败，请重试");
+        }
     }
-@Override
+    @Override
     public Result getApprovedArticles(IPage<Article> page) {
+        // 1. 构建缓存key（包含分页参数，确保唯一性）
+        long pageNum = page.getCurrent(); // 当前页码
+        long pageSize = page.getSize();   // 每页条数
+        String cacheKey = "article:approved:page:" + pageNum + ":size:" + pageSize;
+
+        // 2. 查询缓存：复用 queryWithLogicalExpire 方法（自动反序列化，无需手动转换）
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
+        }
+
+        // 3. 缓存未命中：执行数据库查询逻辑（原逻辑保留）
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
-        // 明确使用Integer类型的1表示审核通过（与数据库字段类型一致）
-        queryWrapper.eq(Article::getIsApproved, 1)
-                .orderByDesc(Article::getCreatedAt); // 按创建时间倒序
+        queryWrapper.eq(Article::getIsApproved, 1)  // 审核通过
+                .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
+        IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
+
+        List<Article> articles = resultPage.getRecords();
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
+
+            // 批量查询文章-标签关联
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+            // 构建标签ID映射
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            // 为文章设置标签ID列表
+            for (Article article : articles) {
+                List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                article.setTagIds(tagIds);
+            }
+        }
+
+        // 4. 结果存入Redis（设置30分钟过期，避免数据长期过时）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES); // 逻辑过期（参考工程现有用法）
+
+        // 5. 返回结果
+        return result;
+    }
+    @Override
+    public Result getArticlesByCategoryName(IPage<Article> page, String categoryName) {
+        // 校验分类名称是否有效
+        if (categoryName == null || categoryName.isEmpty()) {
+            return Result.fail("分类名称无效，请提供有效的分类名称");
+        }
+
+        // 构建缓存key（包含分类名称和分页参数，确保唯一性）
+        long pageNum = page.getCurrent();
+        long pageSize = page.getSize();
+        String cacheKey = "article:categoryName:" + categoryName + ":page:" + pageNum + ":size:" + pageSize;
+
+        // 查询缓存：复用 queryWithLogicalExpire 方法
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
+        }
+
+        // 查询分类ID（原有逻辑保留）
+        Category category = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, categoryName));
+        if (category == null) {
+            return Result.fail("分类不存在");
+        }
+        Integer categoryId = category.getId();
+
+        LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
+        // 查询指定分类下已审核通过的文章
+        queryWrapper.eq(Article::getCategoryId, categoryId)
+                .eq(Article::getIsApproved, 1)  // 只查询审核通过的
+                .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
 
         // 执行分页查询
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
-        // 返回分页数据（包含总条数、当前页数据等）
-        return Result.ok(resultPage);
-    }
+        // 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+        List<Article> articles = resultPage.getRecords();
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
 
+            // 批量查询文章-标签关联
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+            // 构建标签ID映射
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            // 为文章设置标签ID列表
+            for (Article article : articles) {
+                List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                article.setTagIds(tagIds);
+            }
+        }
+
+        // 结果存入Redis（设置30分钟逻辑过期）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        // 返回结果
+        return result;
+    }
     @Override
-    public Result getArticlesByCategory(IPage<Article> page, Long categoryId) {
+    public Result getArticlesByCategoryId(IPage<Article> page, Long categoryId) {
         // 校验分类ID是否有效
         if (categoryId == null || categoryId <= 0) {
             return Result.fail("分类ID无效，请提供有效的分类ID");
+        }
+
+        // 构建缓存key（包含分类ID和分页参数，确保唯一性）
+        long pageNum = page.getCurrent();
+        long pageSize = page.getSize();
+        String cacheKey = "article:categoryId:" + categoryId + ":page:" + pageNum + ":size:" + pageSize;
+
+        // 查询缓存：复用 queryWithLogicalExpire 方法
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
         }
 
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
@@ -137,8 +333,39 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 执行分页查询
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
-        // 返回分页数据
-        return Result.ok(resultPage);
+        // 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+        List<Article> articles = resultPage.getRecords();
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
+
+            // 批量查询文章-标签关联
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+            // 构建标签ID映射
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            // 为文章设置标签ID列表
+            for (Article article : articles) {
+                List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                article.setTagIds(tagIds);
+            }
+        }
+
+        // 结果存入Redis（设置30分钟逻辑过期）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        // 返回结果
+        return result;
     }
 
     @Override
@@ -146,6 +373,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 校验标题参数
         if (StringUtils.isEmpty(title)) {
             return Result.fail("标题不能为空，请输入查询关键词");
+        }
+
+        // 构建缓存key（包含标题关键词和分页参数，确保唯一性）
+        long pageNum = page.getCurrent();
+        long pageSize = page.getSize();
+        String cacheKey = "article:title:" + title + ":page:" + pageNum + ":size:" + pageSize;
+
+        // 查询缓存：复用 queryWithLogicalExpire 方法
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
         }
 
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
@@ -157,8 +398,40 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 执行分页查询
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
-        // 返回分页数据
-        return Result.ok(resultPage);
+        // 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+        List<Article> articles = resultPage.getRecords();
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
+
+            // 批量查询文章-标签关联
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+            // 构建标签ID映射
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            // 为文章设置标签ID列表
+            for (Article article : articles) {
+                List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                article.setTagIds(tagIds);
+            }
+        }
+
+        // 结果存入Redis（设置30分钟逻辑过期）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        // 返回结果
+        return result;
     }
+
 
 }

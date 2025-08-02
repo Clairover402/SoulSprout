@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.future.mapper.ArticleTagMapper">
+
+    <!-- 1. 通过文章ID查询所有关联的标签ID -->
+    <select id="selectTagsByArticleId" resultType="com.future.domain.vo.ArticleTagVO">
+        SELECT
+            at.article_id AS articleId,
+            at.tag_id AS tagId
+        FROM article_tag at
+        WHERE at.article_id = #{articleId}
+    </select>
+
+    <!-- 2. 批量查询文章-标签关联关系（每篇文章最多3个标签） -->
+    <select id="selectArticleTagIdsByArticleIds" resultType="ArticleTagVO">
+        SELECT
+        a.id AS articleId,
+        t.tag_id AS tagId
+        FROM article a
+        LEFT JOIN article_tag t ON a.id = t.article_id
+        WHERE a.id IN
+        <foreach collection="articleIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </select>
+
+
+
+</mapper>

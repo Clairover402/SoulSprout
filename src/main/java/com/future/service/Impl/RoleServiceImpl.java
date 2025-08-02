@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 @Service
 public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IRoleService {
     @Autowired
-    private AdminService userService;
+    private AdminService adminService;
     @Override
     public Result listRoles() {
         List<Role> roleList = this.list();
@@ -124,7 +124,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
             throw new IllegalArgumentException("用户ID不能为空");
         }
         // 5. 校验用户是否存在
-        User existingUser = userService.getById(userId);
+        User existingUser = adminService.getById(userId);
         if (existingUser == null) {
             throw new IllegalArgumentException("未找到ID为" + userId + "的用户");
         }
