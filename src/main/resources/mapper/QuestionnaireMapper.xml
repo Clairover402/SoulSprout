@@ -64,7 +64,8 @@
         ORDER BY
             q.sort_order , qo.sort_order
     </select>
-<!--    <select id="getByPage" resultType="com.future.domain.vo.PageQuestionnaireVO">
+
+    <select id="getByPage" resultType="com.future.domain.vo.PageQuestionnaireVO">
        select
             qn.id,
             qn.title,
@@ -76,13 +77,16 @@
             questionnaire qn
         left join
             user u on qn.creator_id = u.id
-        left join
-                class c  on class_name =
-        limit #{pageNum}, #{pageSize}
+        where
+            qn.class_name like  concat('%',#{class_name},'%')
+        and qn.is_published = 1
+        limit #{start_index}, #{page_size}
         order by qn.created_at desc
-    </select>-->
+    </select>
     <select id="count" resultType="java.lang.Long">
         select count(*) from questionnaire
+        where class_name like  concat('%',#{class_name},'%')
+        and is_published = 1
     </select>
 
 

@@ -255,27 +255,25 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //获取用户的班级名称
-
-
-        //查询做过的问卷
-        Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        //分页查询符合要求的问卷
-      /*  List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize);
+        String className = userMapper.getClassName(currentUserId);
+        //获取符合条件的问卷
+        List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize,className);
         //  过滤出做过的问卷
-        list = list.stream().filter(questionnaireVO -> ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
+        Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
+        list = list.stream().filter(questionnaireVO -> !ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
         //总条数
-        Long count = questionnaireMapper.count() -ids.size();
+        Long count = questionnaireMapper.count(className) -ids.size();
         //  计算总页数
         int totalPages = (int) Math.ceil(count.doubleValue() / pageSize);
         if(count == 0){
             return Result.ok(new PageDTO<PageQuestionnaireVO>().setRows(Collections.emptyList()).setTotalPage(0l).setTotal(0l));
         }
-        //  封装分页结果*/
-/*        PageDTO<PageQuestionnaireVO> pageResult = new PageDTO<PageQuestionnaireVO>()
+        //  封装分页结果
+        PageDTO<PageQuestionnaireVO> pageResult = new PageDTO<PageQuestionnaireVO>()
             .setRows(list)
             .setTotal(count)
-            .setTotalPage((long) totalPages);*/
-        return Result.ok(null);
+            .setTotalPage((long) totalPages);
+        return Result.ok(pageResult);
     }
     /**
      *  获取用户健康详情
