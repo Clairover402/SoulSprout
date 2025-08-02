@@ -9,7 +9,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -17,7 +16,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("article")
-public class Article implements Serializable {
+public class Article {
     @TableId(type = IdType.AUTO)
     @ApiModelProperty("文章ID")
     private Long id;
@@ -32,7 +31,7 @@ public class Article implements Serializable {
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
-    private Long categoryId;
+    private Integer categoryId;
     @ApiModelProperty("是否审核通过")
     private Integer isApproved;
     @ApiModelProperty("创建时间")
@@ -40,7 +39,11 @@ public class Article implements Serializable {
     @ApiModelProperty("更新时间")
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
-    private Long views;
+    private Integer views;
     @TableField(exist = false)
     private List<Long> tagIds;
+    @ApiModelProperty("点赞数")
+    private Long likeCount;
+
+
 }

@@ -2,15 +2,22 @@ package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.Article;
-import com.future.domain.vo.ArticleTagVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface ArticleMapper extends BaseMapper<Article> {
-
-
+    /**
+     * 乐观锁更新点赞数
+     * @param articleId 文章ID
+     * @param oldCount 旧的点赞数（用于乐观锁匹配）
+     * @param newCount 新的点赞数
+     * @return 影响行数（0表示更新失败）
+     */
+    @Update("UPDATE article SET like_count = #{newCount}, updated_at = NOW() " +
+            "WHERE id = #{articleId} AND like_count = #{oldCount}")
+    int updateLikeCount(@Param("articleId") Long articleId,
+                        @Param("oldCount") Long oldCount,
+                        @Param("newCount") long newCount);
 }

@@ -17,6 +17,12 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * buildCommentTree方法就是把所有评论进行分组，并构建成树形结构
+ *                                                 父评论id   子评论集合
+ * 先获取文章的所有评论，通过Stream流进行分组转成Map<Long id,List<Comment>>集合
+ *递归形成树结构
+ */
 @Service
 public class CommentServiceImpl implements CommentService {
 
@@ -153,15 +159,23 @@ public class CommentServiceImpl implements CommentService {
 
     // 递归构建子评论
     private void buildChildren(CommentTreeVo parentVo, Map<Long, List<Comment>> commentMap) {
+        // 1. 获取当前父评论的ID（比如父评论A的id=1）
         Long parentId = parentVo.getId();
+
+// 2. 从映射表中找“所有父ID等于当前parentId的评论”（比如找parentId=1的评论，得到子评论B）
         List<Comment> children = commentMap.getOrDefault(parentId, Collections.emptyList());
+
+// 3. 如果存在子评论，就把它们转换成VO对象（前端展示模型）
         if (!children.isEmpty()) {
             List<CommentTreeVo> childVos = children.stream()
-                    .map(this::convertToVo)
+                    .map(this::convertToVo)  // 转换为VO（比如把Comment转成CommentTreeVo）
                     .collect(Collectors.toList());
 
+            // 4. 给当前父评论VO的children字段赋值（比如父评论A的children设为[子评论B的VO]）
             parentVo.setChildren(childVos);
-            // 递归处理子节点
+
+            // 5. 递归处理每个子评论VO（重点！）
+            // 比如对子评论B的VO调用buildChildren，找它的子评论（即孙子评论C）
             childVos.forEach(vo -> buildChildren(vo, commentMap));
         }
     }

@@ -1,9 +1,11 @@
 package com.future.service.Impl;
 
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.domain.AnswerSheet;
+import com.future.domain.DTO.CacheAnswerSheetDTO;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
@@ -35,4 +37,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                .setTotal(totalCount) );
     }
 
+    @Override
+    public Result getEveryAverage(Integer pageNum, Integer pageSize) {
+        Page<CacheAnswerSheetDTO> page = new Page<>(pageNum, pageSize);
+        LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.select(AnswerSheet::getQuestionnaireId,AnswerSheet::getTotalScore);
+        return Result.ok(page);
+    }
 }

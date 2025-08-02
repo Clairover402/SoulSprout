@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.future.mapper.LikeMapper">
+
+    <select id="selectLikeArticleList" resultType="com.future.domain.vo.LikeTargetVO">
+        select
+            a.id,
+            '文章' as type,
+            a.title,
+            a.content,
+            a.image_url as imageUrl,
+            a.author_role as authorRole,
+            a.views,
+            a.like_count as likeCount,
+            a.created_at as createdAt,
+            a.updated_at as updatedAt,
+            u.username,
+            u.avatar,
+            u.role,
+            c.name as categoryName,
+            l.created_at as likeCreatedAt
+        from article a
+                 inner join `like` l on a.id = l.target_id
+            and l.target_type = '文章'
+            and l.user_id = #{userId}
+                 left join user u on u.id = a.author_id
+                 left join category c on c.id = a.category_id
+        where a.is_approved = 1
+    </select>
+</mapper>

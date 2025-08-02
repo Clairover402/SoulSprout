@@ -50,6 +50,7 @@ public class PageDTO <T>{
      * @param <P> 原始PO类型
      * @return VO的分页对象
      */
+    //要求：Article 和 ArticleVO 的属性名一致（如 id、title 等），否则需要手动处理差异字段。
     public static <V, P> PageDTO<V> of(Page<P> p, Class<V> voClass) {
         // 1.非空校验
         List<P> records = p.getRecords();
@@ -71,6 +72,7 @@ public class PageDTO <T>{
      * @param <P> 原始PO类型
      * @return VO的分页对象
      */
+    //自定义 PO 到 VO 的转换逻辑（当属性名不一致或需要复杂转换时使用）。
     public static <V, P> PageDTO<V> of(Page<P> p, Function<P, V> convertor) {
         // 1.非空校验
         List<P> records = p.getRecords();
@@ -83,4 +85,16 @@ public class PageDTO <T>{
         // 3.封装返回
         return new PageDTO<>(vos, p.getTotal(), p.getPages());
     }
+
+
+    /**
+     * 将MyBatis-Plus的Page转换为自定义PageDTO
+     */
+    public static <T> PageDTO<T> pageConvert(Page<T> mpPage) {
+        return new PageDTO<T>()
+                .setRows(mpPage.getRecords())
+                .setTotal(mpPage.getTotal())
+                .setTotalPage(mpPage.getPages());
+    }
+
 }
