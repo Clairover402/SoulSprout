@@ -2,9 +2,8 @@ package com.future.WebSocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
-import com.future.domain.ChatRoomMember;
 import com.future.mapper.ChatRoomMemberMapper;
-import com.future.service.ChatService;
+import com.future.service.ChatMemberService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -37,7 +36,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Autowired
     private WebSocketSessionManager sessionManager;
     @Autowired
-    private ChatService chatService;
+    private ChatMemberService chatService;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -68,7 +67,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             String text = ((TextMessage) message).getPayload();
             ChatMessage chatMessage = objectMapper.readValue(text, ChatMessage.class);
             chatMessage.setSendTime(new Date());
-            chatMessage.setMessageType(1);
             chatMessage.setSenderId(userId);
             int count= chatRoomMemberMapper.countMembersByRoomId(chatMessage.getChatRoomId());
             if(count==2)

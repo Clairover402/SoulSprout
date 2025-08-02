@@ -162,7 +162,15 @@ public class RedisCacheConstants {
      * 格式：notification:unread:total:{userId} → 存储用户的未读通知总数
      */
     public static final String NOTIFICATION_UNREAD_TOTAL_PREFIX = "notification:unread:total" + KEY_SEPARATOR;
-
+    /**
+     * 系统未读通知缓存key前缀
+     * 格式:notification:offline:type:{}userId}
+     */
+    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
+    /**
+     * 系统通知缓存key前缀
+     */
+    public static final String NOTIFICATION_List_PREFIX="notification:list"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀
      * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID
@@ -179,12 +187,6 @@ public class RedisCacheConstants {
      * 格式：chat:offline:{receiverId}:{roomId} → 存储指定用户在指定聊天室的离线消息列表（List结构）
      */
     public static final String CHAT_OFFLINE_MESSAGE_LIST_PREFIX = "chat:offline" + KEY_SEPARATOR;
-    /**
-     * 在线未读消息缓存Key前缀
-     * 格式：chat:unread:online:{userId}:{roomId} → 存储用户在线但未读取的消息ID列表（Set结构）
-     */
-    public static final String CHAT_ONLINE_UNREAD_MESSAGE_PREFIX = "chat:unread:online" + KEY_SEPARATOR;
-
     // ------------------------------ 内容与资源模块 ------------------------------
     /**
      * 文章信息缓存Key前缀

@@ -2,11 +2,10 @@ package com.future.WebSocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.domain.ChatMessage;
-import com.future.domain.ChatRoomMember;
 import com.future.mapper.ChatMessageMapper;
-import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
-import com.future.service.ChatService;
+import com.future.service.ChatMemberService;
+import com.future.service.ChatMessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -14,7 +13,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -24,15 +22,13 @@ import java.util.List;
 @Slf4j
 public class PravateChatstrategy implements Chatstrategy{
     @Autowired
-    private ChatMessageMapper chatMessageMapper;
-    @Autowired
     private WebSocketSessionManager webSocketSessionManager;
     @Autowired
     private ChatRoomMemberMapper chatRoomMemberMapper;
     @Autowired
-    private ChatService chatService;
-    @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private ChatMessageService messageService;
     @Override
     public void handleMessage(WebSocketSession session, ChatMessage message) {
         //把消息存入数据库
@@ -52,7 +48,7 @@ public class PravateChatstrategy implements Chatstrategy{
         }
         try {
             // 保存到数据库和缓存
-            chatService.saveChatMessage(message);
+            messageService.saveChatMessage(message);
 
             // 尝试实时发送消息给接收者
             WebSocketSession receiverSession = webSocketSessionManager.getSession(receiverId);

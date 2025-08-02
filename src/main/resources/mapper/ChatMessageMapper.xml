@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+        <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.ChatMessageMapper">
+        <!-- 根据房间ID和消息ID查询消息 -->
+        <select id="selectByRoomIdAndMessageId" resultType="com.future.domain.ChatMessage">
+                select *
+                from chat_message
+                where chat_room_id = #{roomId}
+                and id = #{Id}
+        </select>
+
+        <!-- 根据房间ID查询所有消息 -->
+        <select id="selectByRoomId" resultType="com.future.domain.ChatMessage">
+                select *
+                from chat_message
+                where chat_room_id = #{roomId}
+        </select>
+
+        <!-- 批量更新消息已读状态 -->
+        <update id="batchUpdateIsRead">
+                update chat_message
+                set is_read = #{isRead}
+                where id in
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                        #{id}
+                </foreach>
+        </update>
+
+        <!-- 查询指定用户在房间中的未读消息ID -->
+        <select id="selectUnreadMessageIds" resultType="java.lang.Long">
+                SELECT id
+                FROM chat_message
+                WHERE chat_room_id = #{roomId}
+                AND receiver_id = #{userId}
+                AND is_read = 0
+        </select>
+</mapper>

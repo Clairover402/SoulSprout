@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.ChatRoomMemberMapper">
+    <!-- 1. 统计聊天室成员数量 -->
+    <select id="countMembersByRoomId" resultType="java.lang.Integer">
+        SELECT COUNT(user_id)
+        FROM chat_room_member
+        WHERE chat_room_id = #{chatRoomId}
+    </select>
+
+    <!-- 2. 根据房间ID查询成员用户信息 -->
+    <select id="selectUsersByRoomId" resultType="com.future.domain.User">
+        SELECT u.*
+        FROM user u
+        INNER JOIN chat_room_member crm
+        ON u.id = crm.user_id
+        WHERE crm.chat_room_id = #{roomId}
+    </select>
+
+    <!-- 3. 根据房间ID查询成员用户ID列表 -->
+    <select id="selectUserIdByRoomId" resultType="java.lang.Long">
+        SELECT user_id
+        FROM chat_room_member
+        WHERE chat_room_id = #{roomId}
+    </select>
+
+    <!-- 4. 根据班级ID查询用户ID列表 -->
+    <select id="selectUserIdByClassId" resultType="java.lang.Long">
+        SELECT user_id
+        FROM user_class
+        WHERE class_id = #{classId}
+    </select>
+
+    <!-- 5. 批量插入聊天室成员 -->
+    <insert id="batchInsert">
+        INSERT INTO chat_room_member (
+        chat_room_id,
+        user_id,
+        is_online,
+        joined_at
+        ) VALUES
+        <foreach collection="list" item="userId" separator=",">
+            (
+            #{roomId},
+            #{userId},
+            0,
+            NOW()
+            )
+        </foreach>
+    </insert>
+    <!-- 6. 根据房间ID查询聊天室成员记录 -->
+    <select id="selectMembersByRoomId" resultType="com.future.domain.ChatRoomMember">
+        SELECT *
+        FROM chat_room_member
+        WHERE chat_room_id = #{chatRoomId}
+    </select>
+
+    <!-- 7. 查询聊天室成员DTO列表（关联用户信息） -->
+    <select id="selectRoomMemberDTOs" resultType="com.future.domain.DTO.MembersDTO">
+        <!-- 注意：DTO的包路径是否正确（通常是dto小写） -->
+        SELECT
+        u.avatar AS avatar,
+        u.username AS username,
+        crm.user_id AS userId,
+        crm.is_online AS isOnline,
+        FROM chat_room_member crm
+        INNER JOIN user u
+        ON u.id = crm.user_id
+        WHERE crm.chat_room_id = #{roomId}
+    </select>
+
+    <!-- 8. 批量更新成员在线状态 -->
+    <update id="batchUpdateIsOnline">
+        UPDATE chat_room_member
+        SET is_online = CASE
+        <foreach collection="list" item="member" separator="">
+            WHEN id = #{member.id} THEN #{member.isOnline}
+        </foreach>
+        END
+        WHERE id IN
+        <foreach collection="list" item="member" open="(" separator="," close=")">
+            #{member.id}
+        </foreach>
+    </update>
+    <select id="selectisOnlinebyuserId" resultType="java.lang.Integer">
+        SELECT is_online
+        FROM chat_room_member
+        WHERE user_id = #{userId}
+        LIMIT 1  <!-- 只取第一条记录 -->
+    </select>
+    <select id="selectUserByuserName" resultType="com.future.domain.DTO.PeopleDTO">
+        select  u.avatar,
+        u.user_name as username,
+        u.id as userId;
+        where user_name like concat('%'+#{userName}+'%'}
+    </select>
+</mapper>
