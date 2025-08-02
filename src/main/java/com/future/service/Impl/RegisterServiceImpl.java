@@ -22,7 +22,7 @@ import  com.future.allUtils.utils.CacheClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import static com.future.allUtils.constants.RedisCacheConstants.REGISTER_CAPTCHA_PREFIX;
+import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.utils.RegexPatterns.*;
 
 /**
@@ -82,7 +82,7 @@ public class RegisterServiceImpl implements RegisterService {
         }
 
         // 3. 校验验证码
-        String captcha = stringRedisTemplate.opsForValue().get(REGISTER_CAPTCHA_PREFIX + user.getEmail());
+        String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + user.getEmail());
         if(!StringUtils.hasText(captcha)){
             return Result.fail("验证码错误");
         }
@@ -114,7 +114,7 @@ public class RegisterServiceImpl implements RegisterService {
     @Override
     public Result sendCaptcha(String email) {
         //校验上一次发送的验证码是否未过期
-        String captchaKey = REGISTER_CAPTCHA_PREFIX + email;
+        String captchaKey = CAPTCHA_PREFIX + email;
         String hasCaptcha = stringRedisTemplate.opsForValue().get(captchaKey);
         Long expireSeconds = stringRedisTemplate.getExpire(captchaKey, TimeUnit.SECONDS);
         // 检查 Redis 中是否存在未过期的验证码
@@ -130,7 +130,7 @@ public class RegisterServiceImpl implements RegisterService {
         int codeNum = random.nextInt(9000) + 1000;
 
         //验证码存入redis
-        stringRedisTemplate.opsForValue().set(REGISTER_CAPTCHA_PREFIX+email,codeNum+"",5*60, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set(CAPTCHA_PREFIX+email,codeNum+"",5*60, TimeUnit.SECONDS);
 
         emailService.sendMail(email,"【心芽】官方","【心芽】"+" 验证码："+codeNum+"，5分钟内有效，请勿泄露给他人");
         return Result.ok();

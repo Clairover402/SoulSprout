@@ -1,15 +1,18 @@
 package com.future.controller;
 
 
+import com.future.domain.DTO.LikeDTO;
+import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.RoleCertificationDTO;
 import com.future.domain.Result;
 import com.future.service.UserService;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiModelProperty;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+@Api(tags = "用户模块")
 @RestController("user")
 public class UserController {
     @Autowired
@@ -31,10 +34,36 @@ public class UserController {
 
     @ApiOperation("用户修改密码")
     @PostMapping("/updatePassword")
-    public Result updatePassword(String newPassword) {
-        return userService.updatePassword(newPassword);
+    public Result updatePassword(@RequestBody PasswordDTO dto) {
+        return userService.updatePassword(dto);
     }
 
+    @ApiOperation(
+            value="点赞",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/like")
+    public Result like(@RequestBody LikeDTO dto) {
+        return userService.like(dto);
+    }
 
+    @ApiOperation(
+            value="取消点赞",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/cancelLike")
+    public Result cancelLike(@RequestBody LikeDTO dto) {
+        return userService.cancelLike(dto);
+    }
 
+    @ApiOperation(
+            value="获取用户点赞列表",
+            notes = "只需要传类型targetTypeId"
+    )
+    @GetMapping("/getUserLikeList")
+    public Result getUserLikeList(LikeDTO dto
+                    ,@RequestParam(defaultValue = "1") Integer pageNum
+                    ,@RequestParam(defaultValue = "10")Integer pageSize) {
+        return userService.getUserLikeList(dto,pageNum,pageSize);
+    }
 }

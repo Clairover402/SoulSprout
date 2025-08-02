@@ -70,6 +70,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     @Autowired
     private AnswerSheetMapper answerSheetMapper;
 
+
     /**
      * 发布问卷
      * @param questionnaireDTO问卷信息
@@ -197,8 +198,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             try {
                 //缓存做过的问卷
                 stringRedisTemplate.opsForHash().putIfAbsent(ANSWER_SHEET_KEY+questionnaireId, currentUserId, cacheAnswerSheetDTO);
-                //缓存用户的问卷的总得分
-                stringRedisTemplate.opsForZSet().incrementScore(ANSWER_SHEET_KEY, ":" + questionnaireId, total);
+
             } catch (Exception e) {
                 log.info("缓存失败", e);
                 throw new RuntimeException(e);
@@ -245,7 +245,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAllQuestionnaire() {
-    return Result.ok(null);
+        return Result.ok(null);
     }
     /**
      *  查询没有填写过的问卷
@@ -254,15 +254,15 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result getAllQuestionnaireByPage(Integer pageNum,Integer pageSize) {
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
-
-        //查询做过的问卷
-        Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        //分页查询符合要求的问卷
-        List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize);
+        //获取用户的班级名称
+        String className = userMapper.getClassName(currentUserId);
+        //获取符合条件的问卷
+        List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize,className);
         //  过滤出做过的问卷
-        list = list.stream().filter(questionnaireVO -> ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
+        Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
+        list = list.stream().filter(questionnaireVO -> !ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
         //总条数
-        Long count = questionnaireMapper.count() -ids.size();
+        Long count = questionnaireMapper.count(className) -ids.size();
         //  计算总页数
         int totalPages = (int) Math.ceil(count.doubleValue() / pageSize);
         if(count == 0){

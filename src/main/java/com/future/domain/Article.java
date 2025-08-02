@@ -36,6 +36,7 @@ public class Article {
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
     private Integer views;
-
+    @ApiModelProperty("点赞数")
+    private Long likeCount;
 
 }

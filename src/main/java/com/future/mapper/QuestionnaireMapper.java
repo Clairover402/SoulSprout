@@ -14,7 +14,7 @@ import java.util.List;
 @Mapper
 public interface QuestionnaireMapper extends BaseMapper<Questionnaire> {
    QuestionnaireVO selectQuestionnaireById(@Param("questionnaire_id") Long id);
-   List<PageQuestionnaireVO> getByPage(@Param("pageNum") Integer pageNum, @Param("pageSize") Integer pageSize);
-   Long count();
+   List<PageQuestionnaireVO> getByPage(@Param("start_index") Integer startIndex, @Param("pageSize") Integer pageSize,@Param("class_name") String className);
+   Long count(@Param("class_name") String className);
 
 }
