@@ -26,4 +26,10 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
 
 
     Result getHealthDetail(Integer pageNum ,Integer pageSize);
+
+    Result getAverageScore();
+
+
+
+
 }
