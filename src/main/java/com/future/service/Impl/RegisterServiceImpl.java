@@ -93,7 +93,7 @@ public class RegisterServiceImpl implements RegisterService {
         //设置默认值
         User u=new User();
         u.setEmail(user.getEmail());
-        u.setAvatar("https://avatars.githubusercontent.com/u/10251080?s=200&v=4");
+        u.setAvatar("http://47.110.147.12:19000/picture/e7c51c44bec34d289d3222c450c4e0c1.png");
 
 
         //3.Bcrypt密码加密
