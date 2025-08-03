@@ -38,7 +38,7 @@ public class PermissionConstants {
 
     // 超级管理员权限
     public static final String ADMIN_USER_MANAGE = "admin:user:manage";              // 用户账号管理
-    public static final String ADMIN_NOTICE_PUBLISH = "admin:notice:publish";        // 发布通知公告
+    public static final String ADMIN_ANNOUNCEMENT_PUBLISH = "admin:announcement:publish";        // 发布通知公告
     public static final String ADMIN_CONTENT_AUDIT = "admin:content:audit";          // 审核用户发布的内容
     public static final String ADMIN_ARTICLE_REVIEW = "admin:article:review";        // 审核文章
 }
