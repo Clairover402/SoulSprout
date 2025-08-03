@@ -5,19 +5,18 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class CommentTreeVo {
+public class CommentTreeVO {
     private Long id;
     private Long articleId;
     private Long userId;
     private String content;
     private Long parentId;
     private LocalDateTime createdAt;
-    private List<CommentTreeVo> children;
+    private List<CommentTreeVO> children;
 }
