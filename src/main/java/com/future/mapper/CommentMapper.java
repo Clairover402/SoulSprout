@@ -27,7 +27,7 @@ public interface CommentMapper extends BaseMapper<Comment> {
 
 
     //乐观锁更新点赞数
-    @Update("update comment set like_count =#{newCount} , updated_at = NOW()\n" +
+    @Update("update comment set like_count =#{newCount} " +
             "            where id=#{commentId} and like_count=#{oldCount}")
     int updateLikeCount(@Param("commentId") Long commentId,
                         @Param("oldCount") Long oldCount,
