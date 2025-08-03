@@ -14,6 +14,7 @@ import com.future.mapper.*;
 import com.future.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -186,47 +187,61 @@ public class UserServiceImpl implements UserService {
             return Result.fail("请先登录");
         }
 
-        //类型id转名称
-        TargetTypeEnum value= TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
+        // 类型id转名称
+        TargetTypeEnum value = TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
         if (value != null) {
             dto.setTargetType(value.getTargetTypeName());
-        }else{
+        } else {
             return Result.fail("请选择正确的点赞对象");
         }
 
-        // 1. 判断是否已经点赞过
+        // 1. 查询是否存在点赞记录（包括已删除的）
         LambdaQueryWrapper<Like> lqw = new LambdaQueryWrapper<>();
         lqw.eq(Like::getUserId, userId)
                 .eq(Like::getTargetId, dto.getTargetId())
                 .eq(Like::getTargetType, dto.getTargetType());
 
-        if (likeMapper.selectOne(lqw) != null) {
-            return Result.fail("请勿重复点赞");
-        }
+        Like existingLike = likeMapper.selectOne(lqw);
 
-        // 2. 开启事务，保证点赞记录和计数更新的原子性
-        try {
-            // 2.1 新增点赞记录
+        // 2. 处理已存在的记录
+        if (existingLike != null) {
+            // 2.1 已存在有效点赞（未删除）
+            if (existingLike.getIsDeleted() == 0) {
+                System.out.println("1");
+                return Result.fail("请勿重复点赞");
+            }
+            // 2.2 存在已删除的点赞记录，进行恢复
+            else {
+                existingLike.setIsDeleted(0);
+                existingLike.setCreatedAt(LocalDateTime.now());
+                int update = likeMapper.updateById(existingLike);
+                if (update != 1) {
+                    throw new RuntimeException("恢复点赞记录失败");
+                }
+            }
+        }
+        // 3. 完全不存在记录，新增点赞
+        else {
             Like like = new Like();
             like.setTargetId(dto.getTargetId());
             like.setTargetType(dto.getTargetType());
             like.setUserId(userId);
             like.setCreatedAt(LocalDateTime.now());
+            like.setIsDeleted(0); // 新增时默认未删除
             int insert = likeMapper.insert(like);
             if (insert != 1) {
                 throw new RuntimeException("点赞记录插入失败");
             }
-// ------------------------------ 对于表含有冗余type_count字段如（article） ------------------------------
-// ------------------------------ 需要乐观锁处理高并发------------------------------
-            // 2.2 根据目标类型更新对应表的点赞数（目前支持文章，可扩展其他类型）
+        }
+
+        // 4. 乐观锁更新目标对象的点赞数（无论新增还是恢复，都需要+1）
+        try {
             if ("文章".equals(dto.getTargetType())) {
-                // 2.2.1 验证文章是否存在
                 Article article = articleMapper.selectById(dto.getTargetId());
                 if (article == null) {
                     throw new RuntimeException("点赞的文章不存在");
                 }
 
-                // 2.2.2 乐观锁更新点赞数（避免并发问题）
                 int rows = articleMapper.updateLikeCount(
                         dto.getTargetId(),
                         article.getLikeCount(),
@@ -235,33 +250,35 @@ public class UserServiceImpl implements UserService {
                 if (rows == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
-            }
-             else if ("评论".equals(dto.getTargetType())) {
-                 //评论是否存在
-                LambdaQueryWrapper<Comment> lqwC = new LambdaQueryWrapper<>();
-                lqwC.eq(Comment::getId,dto.getTargetId());
-                lqwC.eq(Comment::getArticleId,dto.getArticleId());
-                lqwC.eq(Comment::getUserId,userId);
-                Comment comment = commentMapper.selectOne(lqwC);
-                if(comment==null){
-                    return Result.fail("评论不存在");
+            } else if ("评论".equals(dto.getTargetType())) {
+                Comment comment = commentMapper.selectById(dto.getTargetId());
+                if (comment == null) {
+                    throw new RuntimeException("评论不存在");
                 }
-                //乐观锁更新点赞数
-                int rowC= commentMapper.updateLikeCount(comment.getId(),
+
+                int rowC = commentMapper.updateLikeCount(
+                        comment.getId(),
                         comment.getLikeCount(),
-                        comment.getLikeCount() + 1);
-                    if(rowC==0){
-                        throw new RuntimeException("点赞数更新失败，请重试");
-                    }
+                        comment.getLikeCount() + 1
+                );
+                if (rowC == 0) {
+                    throw new RuntimeException("点赞数更新失败，请重试");
+                }
             }
 
             return Result.ok("点赞成功");
+        } catch (DuplicateKeyException e) {
+            // 并发导致的异常，返回友好提示
+            System.out.println(2);
+            return Result.fail("请勿重复点赞");
+        } catch (RuntimeException e) {
+            return Result.fail(e.getMessage());
         } catch (Exception e) {
-            // 事务回滚
             log.error("点赞失败", e);
-            return Result.fail("点赞失败：" + e.getMessage());
+            return Result.fail("点赞失败，请稍后重试");
         }
     }
+
 
     @Override
     @Transactional
@@ -285,36 +302,33 @@ public class UserServiceImpl implements UserService {
         lqw.eq(Like::getUserId, userId)
                 .eq(Like::getTargetId, dto.getTargetId())
                 .eq(Like::getTargetType, dto.getTargetType())
-                .eq(Like::getIsDeleted, 0); // 只查询未删除的点赞记录
+                .eq(Like::getIsDeleted, 0);
 
         Like existingLike = likeMapper.selectOne(lqw);
         if (existingLike == null) {
             return Result.fail("尚未点赞，无法取消点赞");
         }
 
-        // 2. 开启事务，逻辑删除和计数更新
+        // 2. 执行取消点赞操作
         try {
-            // 2.1 逻辑删除点赞记录（更新is_deleted字段为1）
+            // 2.1 逻辑删除点赞记录
             Like like = new Like();
             like.setId(existingLike.getId());
-            like.setIsDeleted(1); // 标记为已删除
+            like.setIsDeleted(1);
+            like.setCreatedAt(LocalDateTime.now()); // 更新时间
 
             int update = likeMapper.updateById(like);
             if (update != 1) {
                 throw new RuntimeException("取消点赞失败，记录更新异常");
             }
 
-// ------------------------------ 对于表含有冗余type_count字段如（article） ------------------------------
-// ------------------------------ 需要乐观锁处理高并发------------------------------
-            // 2.2 根据目标类型更新对应表的点赞数
+            // 2.2 更新目标对象的点赞数
             if ("文章".equals(dto.getTargetType())) {
-                // 验证文章是否存在
                 Article article = articleMapper.selectById(dto.getTargetId());
                 if (article == null) {
                     throw new RuntimeException("取消点赞的文章不存在");
                 }
 
-                // 乐观锁更新点赞数（减1），防止并发问题
                 if (article.getLikeCount() <= 0) {
                     throw new RuntimeException("点赞数异常，无法取消点赞");
                 }
@@ -322,23 +336,42 @@ public class UserServiceImpl implements UserService {
                 int rows = articleMapper.updateLikeCount(
                         dto.getTargetId(),
                         article.getLikeCount(),
-                        article.getLikeCount()-1
+                        article.getLikeCount() - 1
                 );
                 if (rows == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
+            } else if ("评论".equals(dto.getTargetType())) {
+                Comment comment = commentMapper.selectById(dto.getTargetId());
+                if (comment == null) {
+                    throw new RuntimeException("评论不存在");
+                }
+
+                if (comment.getLikeCount() <= 0) {
+                    throw new RuntimeException("点赞数异常，无法取消点赞");
+                }
+
+                int rowC = commentMapper.updateLikeCount(
+                        comment.getId(),
+                        comment.getLikeCount(),
+                        comment.getLikeCount() - 1
+                );
+                if (rowC == 0) {
+                    throw new RuntimeException("点赞数更新失败，请重试");
+                }
             }
-            // 可扩展其他类型（如评论）的取消点赞逻辑
-            // else if ("评论".equals(dto.getTargetType())) {
-            //     // 类似逻辑更新评论表的点赞数
-            // }
 
             return Result.ok("取消点赞成功");
+        } catch (RuntimeException e) {
+            // 业务逻辑异常
+            return Result.fail(e.getMessage());
         } catch (Exception e) {
+            // 未知异常
             log.error("取消点赞失败", e);
-            return Result.fail("取消点赞失败：" + e.getMessage());
+            return Result.fail("取消点赞失败，请稍后重试");
         }
     }
+
 
 
     /**
