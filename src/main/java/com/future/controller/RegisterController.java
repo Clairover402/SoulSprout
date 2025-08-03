@@ -25,8 +25,7 @@ public class RegisterController {
 
     @ApiOperation("用户注册")
     @PostMapping("register")
-    public Result register(@RequestBody UserLoginDTO user,
-                           @RequestParam String captcha){
-        return registerService.register(user,captcha);
+    public Result register(@RequestBody UserLoginDTO user){
+        return registerService.register(user);
     }
 }

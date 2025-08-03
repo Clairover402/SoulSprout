@@ -1,7 +1,5 @@
 package com.future.service.Impl;
 
-import cn.hutool.db.PageResult;
-import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.enums.RoleEnum;
@@ -12,30 +10,23 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.vo.LikeTargetVO;
-import com.future.mapper.ArticleMapper;
-import com.future.mapper.CertificationMapper;
-import com.future.mapper.LikeMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.*;
 import com.future.service.UserService;
-import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
-
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
-
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
 import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
-import static net.sf.jsqlparser.util.validation.metadata.NamedObject.user;
+
+
 
 @Slf4j
 @Service
@@ -55,6 +46,8 @@ public class UserServiceImpl implements UserService {
     private LikeMapper likeMapper;
     @Autowired
     private ArticleMapper articleMapper;
+    @Autowired
+    private CommentMapper commentMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -243,10 +236,24 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
             }
-            // 可扩展其他类型（如评论）的点赞数更新
-            // else if ("comment".equals(dto.getTargetType())) {
-            //     // 类似逻辑更新评论表的点赞数
-            // }
+             else if ("评论".equals(dto.getTargetType())) {
+                 //评论是否存在
+                LambdaQueryWrapper<Comment> lqwC = new LambdaQueryWrapper<>();
+                lqwC.eq(Comment::getId,dto.getTargetId());
+                lqwC.eq(Comment::getArticleId,dto.getArticleId());
+                lqwC.eq(Comment::getUserId,userId);
+                Comment comment = commentMapper.selectOne(lqwC);
+                if(comment==null){
+                    return Result.fail("评论不存在");
+                }
+                //乐观锁更新点赞数
+                int rowC= commentMapper.updateLikeCount(comment.getId(),
+                        comment.getLikeCount(),
+                        comment.getLikeCount() + 1);
+                    if(rowC==0){
+                        throw new RuntimeException("点赞数更新失败，请重试");
+                    }
+            }
 
             return Result.ok("点赞成功");
         } catch (Exception e) {
