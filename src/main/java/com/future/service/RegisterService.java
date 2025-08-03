@@ -5,7 +5,7 @@ import com.future.domain.Result;
 import com.future.domain.User;
 
 public interface RegisterService {
-    Result register(UserLoginDTO user, String captcha);
+    Result register(UserLoginDTO user);
 
     Result sendCaptcha(String email);
 }
