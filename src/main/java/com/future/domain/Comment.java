@@ -33,6 +33,8 @@ public class Comment {
 
     @ApiModelProperty("评论内容")
     private String content;
+    @ApiModelProperty("点赞数")
+    private Long likeCount;
 
     @ApiModelProperty("创建时间")
     private LocalDateTime createdAt;

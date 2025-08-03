@@ -204,8 +204,10 @@ public class UserServiceImpl implements UserService {
         // 1. 判断是否已经点赞过
         LambdaQueryWrapper<Like> lqw = new LambdaQueryWrapper<>();
         lqw.eq(Like::getUserId, userId)
+                .eq(Like::getTargetType, dto.getTargetType())
                 .eq(Like::getTargetId, dto.getTargetId())
-                .eq(Like::getTargetType, dto.getTargetType());
+                .eq(Like::getIsDeleted,0);
+
 
         if (likeMapper.selectOne(lqw) != null) {
             return Result.fail("请勿重复点赞");
@@ -213,16 +215,35 @@ public class UserServiceImpl implements UserService {
 
         // 2. 开启事务，保证点赞记录和计数更新的原子性
         try {
-            // 2.1 新增点赞记录
+            // 2.1 新增或恢复点赞记录
             Like like = new Like();
             like.setTargetId(dto.getTargetId());
             like.setTargetType(dto.getTargetType());
             like.setUserId(userId);
             like.setCreatedAt(LocalDateTime.now());
-            int insert = likeMapper.insert(like);
-            if (insert != 1) {
-                throw new RuntimeException("点赞记录插入失败");
+            like.setIsDeleted(0); // 确保未删除状态
+
+            LambdaQueryWrapper<Like> deletedLikeQuery = new LambdaQueryWrapper<>();
+            deletedLikeQuery.eq(Like::getUserId, userId)
+                    .eq(Like::getTargetType, dto.getTargetType())
+                    .eq(Like::getTargetId, dto.getTargetId())
+                    .eq(Like::getIsDeleted, 1);
+
+            Like deletedLike = likeMapper.selectOne(deletedLikeQuery);
+
+            if (deletedLike != null) {
+                // 存在已删除的记录，进行恢复
+                deletedLike.setIsDeleted(0);
+                deletedLike.setCreatedAt(LocalDateTime.now()); // 更新时间为当前
+                likeMapper.updateById(deletedLike);
+            } else {
+                // 不存在已删除记录，插入新记录
+                int insert = likeMapper.insert(like);
+                if (insert != 1) {
+                    throw new RuntimeException("点赞记录插入失败");
+                }
             }
+
 // ------------------------------ 对于表含有冗余type_count字段如（article） ------------------------------
 // ------------------------------ 需要乐观锁处理高并发------------------------------
             // 2.2 根据目标类型更新对应表的点赞数（目前支持文章，可扩展其他类型）
