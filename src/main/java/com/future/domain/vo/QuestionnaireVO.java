@@ -44,9 +44,13 @@ public class QuestionnaireVO {
      */
     private LocalDateTime updatedAt;
     /**
+     * 问卷开始日期
+     */
+    private LocalDateTime startAt;
+    /**
      * 问卷截止日期
      */
-    private LocalDateTime expiredTime;
+    private LocalDateTime expiredAt;
     /**
      * 下发班级
      */

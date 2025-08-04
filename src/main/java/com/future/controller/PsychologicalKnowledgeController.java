@@ -46,7 +46,11 @@ public class PsychologicalKnowledgeController {
         return psychologicalKnowledgeService.listByPage(query);
     }
 
-
+    @GetMapping("/random")
+    @ApiOperation("常驻心里知识")
+    public Result random(String type) {
+        return psychologicalKnowledgeService.PsyKnowledge(type);
+   }
 
 
 

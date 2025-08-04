@@ -26,6 +26,7 @@ import com.future.service.*;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.security.core.GrantedAuthority;
@@ -33,17 +34,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
-
+import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static com.future.allUtils.constants.RedisCacheConstants.CACHE_QUESTIONNAIRE_TTL;
+import static com.future.allUtils.constants.RedisCacheConstants.QUESTIONNAIRE_INFO_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.*;
+
 @Slf4j
 @Service
 public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, Questionnaire> implements IQuestionnaireService {
-
+    @Value("${server.port}")
+    private String port;
+    @Value("${server.address}")
+    private String address;
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
     @Resource
@@ -103,7 +110,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             BeanUtil.copyProperties(questionnaireDTO, questionnaireVO);
             questionnaireVO.setCreatorName(currentUser.getUser().getUsername());
             log.info("questionnaireVO:{}",questionnaireVO);
-            cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaire.getId(), questionnaireVO, 30L, TimeUnit.MINUTES);
+            cacheClient.setWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX + questionnaire.getId(), questionnaireVO, CACHE_QUESTIONNAIRE_TTL, TimeUnit.DAYS);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw e;
@@ -125,39 +132,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 .set(Questionnaire::getDescription, questionnaireDTO.getDescription())
                 .set(Questionnaire::getUpdatedAt, LocalDateTime.now());
         update(wrapper);
-        List<QuestionDTO> questions = questionnaireDTO.getQuestions();
-        List<Question> questionList = new ArrayList<>();
-        List<Option> optionList = new ArrayList<>();
-
-        for (QuestionDTO questionDTO : questions) {
-            Question question = new Question();
-            BeanUtil.copyProperties(questionDTO, question);
-            //  生成问题id
-            long questionID = IdUtil.getSnowflakeNextId();
-            log.info("questionID:{}",questionID);
-            question.setQuestionnaireId(questionnaireId);
-            question.setId(questionID);
-            //添加到列表中
-            questionList.add(question);
-
-            questionDTO.getOptions().forEach(optionDTO -> {
-                Option option = new Option();
-                BeanUtil.copyProperties(optionDTO, option);
-                option.setQuestionId(questionID);
-                optionList.add(option);
-                //缓存选项的分数
-                stringRedisTemplate.opsForZSet()
-                        .add(OPTION_SCORE_KEY + questionnaireId,
-                                questionID+":"+ optionDTO.getSortOrder(),
-                                optionDTO.getScore());
-            });
-        }
-        //  批量保存问题和选项
-        questionService.saveBatch(questionList);
-        optionService.saveBatch(optionList);
         saveQuestion(questionnaireDTO,questionnaireId);
         //删除缓存
-        stringRedisTemplate.delete(QUESTIONNAIRE_KEY + questionnaireId);
+        stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX + questionnaireId);
         return Result.ok("更新成功");
     }
     /*
@@ -205,9 +182,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
      * @return
      */
     private  String checkQuestionnaire(QuestionnaireDTO questionnaireDTO) {
-         if(ObjectUtil.isNull(questionnaireDTO.getClassName())) {
-             return "请选择下发班级";
-         }
          if (ObjectUtil.isNull(questionnaireDTO.getStartAt())) {
              return "请选择问卷开始时间";
          }
@@ -310,18 +284,27 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             return Result.ok(answerSheetVO);
         }
         //  从缓存中查询问卷信息
-        QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_KEY, questionnaireId, QuestionnaireVO.class, id ->
-                questionnaireMapper.selectQuestionnaireById(id), 7L,TimeUnit.DAYS);
+        QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
+                questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
         //判断问卷是否截止
-      //  boolean before = questionnaireVO.getExpiredTime().isBefore(LocalDateTime.now());
-       /* if(before){
-            return Result.fail("问卷已经截止");
-        }*/
+        if(questionnaireVO !=null && questionnaireVO.getQuestions().size()<1) return Result.fail("问卷不存在");
 
-        if(questionnaireVO == null){
+        if(questionnaireVO == null || questionnaireVO.getQuestions().size() < 1){
+            questionnaireVO = cacheClient.queryWithPassThrough(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
+                    questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL, TimeUnit.DAYS);
+        }
+        if(questionnaireVO == null ){
             return Result.fail("问卷不存在");
         }
+        log.info("questionnaireVO:{}",questionnaireVO);
 
+       /* boolean before = questionnaireVO.getExpiredAt().isBefore(LocalDateTime.now());
+
+        if(before){
+            return Result.fail("问卷已经截止");
+        }*/
+        //重建缓存
+        cacheClient.setWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX+questionnaireId,questionnaireVO,questionnaireId,TimeUnit.DAYS);
         return Result.ok(questionnaireVO);
     }
 
@@ -331,32 +314,56 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
      */
     @Override
     public Result getAllQuestionnaireByPage(Integer pageNum,Integer pageSize) {
+        Integer startIndex = accessPage(pageNum, pageSize);
+        if(startIndex ==-1){
+            return Result.fail("页码或每页大小传递错误");
+        }
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //获取用户的班级名称
-        String className = userMapper.getClassName(currentUserId);
+        String  className = userMapper.getClassName(currentUserId);
         if(className==null){
             className="";
         }
-        //获取符合条件的问卷
-        List<PageQuestionnaireVO> list = questionnaireMapper.getByPage(pageNum, pageSize,className);
+        String finalClassName = className;
+        List<PageQuestionnaireVOForS> list = questionnaireMapper.getByPage(new HashMap<String,Object>(){
+            {
+                put("start_index",startIndex);
+                put("pageSize",pageSize);
+                put("className", finalClassName);
+            }
+        });
         //  过滤出做过的问卷
         Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
         list = list.stream().filter(questionnaireVO -> !ids.contains(questionnaireVO.getId().toString())).collect(Collectors.toList());
         //总条数
-        Long count = questionnaireMapper.count(className) -ids.size();
+        Long count = questionnaireMapper.count(new HashMap<String,Object>(){
+            {
+                put("className", finalClassName);
+            }
+        }) -ids.size();
         //  计算总页数
         int totalPages = (int) Math.ceil(count.doubleValue() / pageSize);
         if(count == 0){
-            return Result.ok(new PageDTO<PageQuestionnaireVO>().setRows(Collections.emptyList()).setTotalPage(0l).setTotal(0l));
+            return Result.ok(new PageDTO<PageQuestionnaireVOForS>().setRows(Collections.emptyList()).setTotalPage(0l).setTotal(0l));
         }
         //  封装分页结果
-        PageDTO<PageQuestionnaireVO> pageResult = new PageDTO<PageQuestionnaireVO>()
+        PageDTO<PageQuestionnaireVOForS> pageResult = new PageDTO<PageQuestionnaireVOForS>()
             .setRows(list)
             .setTotal(count)
             .setTotalPage((long) totalPages);
         return Result.ok(pageResult);
     }
+    /**
+     *  处理分页参数
+     */
+    private Integer accessPage(Integer pageNum,Integer pageSize){
+        if(pageNum == null || pageSize == null || pageNum < 1 || pageSize < 1){
+            return -1;
+        }
+        return (pageNum -1)*pageSize;
+    }
+
     /**
      *  获取用户健康详情
      */
@@ -439,21 +446,55 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         return averageScore;
     }
 
-    public Result saveLink(Long questionnaireId){
+    public Result saveLink(Long questionnaireId) throws UnsupportedEncodingException, UnsupportedEncodingException {
         String uuid = UUID.randomUUID().toString().replaceAll("-", "");
         stringRedisTemplate.opsForValue().set(uuid,questionnaireId.toString(),7l,TimeUnit.DAYS);
-        String url="http://ip:端口号/getQUestionnaireByLink?link="+uuid;
+        // 对UUID进行URL编码
+        String url=HTTP_URL+address+":"+port+"/"+"?link="+uuid;
         return Result.ok(url);
     }
 
     @Override
-    public Result getByLink(String link) {
+    public Result getByLink(String link) throws UnsupportedEncodingException {
         String questionnaireId = stringRedisTemplate.opsForValue().get(link);
+        if(questionnaireId == null){
+            return Result.fail("链接已失效");
+        }
         return  getQuestionnaire(Long.valueOf(questionnaireId));
     }
-
-
-
+    /**
+     * 查询草稿和已发布的问卷
+     */
+    @Override
+    public Result getDraftOrPublish(Integer pageNum,Integer pageSize,Integer publishStatus) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Integer start_index = accessPage(pageNum, pageSize);
+        if(start_index == -1){
+            return Result.fail("页码或每页大小参数传递错误");
+        }
+        List<PageQuestionnaireVoForT> byPage = questionnaireMapper.selectQuestionnaireVoForT(new HashMap<String,Object>(){
+            {
+                put("start_index",start_index);
+                put("page_size",pageSize);
+                put("user_id",currentUserId);
+                put("publish_status",publishStatus);
+            }
+        });
+        Long total = questionnaireMapper.count(new HashMap<String, Object>() {
+            {
+                put("publish_status", publishStatus);
+                put("user_id",currentUserId);
+            }
+        });
+        PageDTO<PageQuestionnaireVoForT> pageDTO = new PageDTO<>();
+        if(total==0){
+            pageDTO.setRows(Collections.emptyList()).setTotal(0l).setTotalPage(Long.valueOf(0));
+        }else{
+            int totalPages = (int) Math.ceil(total / pageSize);
+            pageDTO.setRows(byPage).setTotal(total).setTotalPage(Long.valueOf(totalPages));
+        }
+        return Result.ok(pageDTO);
+    }
 
 
 }

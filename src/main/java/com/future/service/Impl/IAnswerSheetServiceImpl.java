@@ -50,7 +50,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Override
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
-    return Result.ok();
+   return Result.ok();
     }
     /**
      *  学会健康情况表
