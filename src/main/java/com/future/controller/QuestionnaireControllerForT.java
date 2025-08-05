@@ -1,9 +1,9 @@
 package com.future.controller;
 
 
-import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
+import com.future.domain.vo.QuestionnaireVO;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import java.io.UnsupportedEncodingException;
-import java.util.List;
 
 
 @RestController
@@ -33,8 +32,8 @@ public class QuestionnaireControllerForT {
     @ApiOperation("更新问卷")
 
    // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
-    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO ,@PathVariable Long questionnaireId) {
-        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
+    public Result update(@RequestBody QuestionnaireVO questionnaireVO , @PathVariable Long questionnaireId) {
+        return questionnaireService.updateQuestionnaire(questionnaireVO,questionnaireId);
     }
 
 

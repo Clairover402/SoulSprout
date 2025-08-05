@@ -10,6 +10,7 @@ import com.future.domain.DTO.PageDTO;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.AnswerSheetVO;
+import com.future.domain.vo.SAnswerSheetVo;
 import com.future.mapper.AnswerSheetMapper;
 import com.future.service.IAnswerSheetService;
 import lombok.extern.slf4j.Slf4j;
@@ -53,35 +54,34 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
    return Result.ok();
     }
     /**
-     *  学会健康情况表
-     * @Param pageNum pageSize
+     *  获取历史问卷得分
      */
     @Override
-    public Result getHealthDetail(Integer pageNum, Integer pageSize,String real_name) {
-        Long currentUserId = SecurityUtils.getCurrentUserId();
-        if(pageNum <1 ||  pageSize < 1 ){
-            return Result.fail("参数传递错误");
-        }
-        //  分页查询(计算起始索引)
-        int startIndex = (pageNum - 1) * pageSize;
-        Map<String,Object> mp =new HashMap<>();
-        mp.put("start_index",startIndex);
-        mp.put("page_size",pageSize);
-        mp.put("user_id",currentUserId);
-        List<AnswerSheetVO> healthDetailList = answerSheetMapper.getHealthDetailByPage(mp);
-        log.info(healthDetailList.toString());
-        //总次数
-        Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        log.info(members.toString());
+    public Result getMyHistoryScore(Integer pageNum, Integer pageSize) {
+            Long currentUserId = SecurityUtils.getCurrentUserId();
+            if(pageNum <1  || pageSize < 1 ){
+                return Result.fail("参数传递错误");
+            }
+            //  分页查询(计算起始索引)
+            int startIndex = (pageNum - 1) * pageSize;
+            Map<String ,Object> mp =new HashMap<>();
+            mp.put("start_index",startIndex);
+            mp.put("page_size",pageSize);
+            mp.put("user_id",currentUserId);
+            List<SAnswerSheetVo> healthDetailList = answerSheetMapper.getHistory(mp);
+            //总次数
+            Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
         int totalCount = 0;
         if (members != null) {
             totalCount = members.size();
         }
         int totalPages = (int) Math.ceil((double) totalCount / pageSize);
+
         Map<String,Object> map = new HashMap<>();
         map.put("healthDetailList",healthDetailList);
         map.put("totalCount",totalCount);
         map.put("totalPages",totalPages);
+        map.put("suggestion",healthDetailList.get(0).getSuggestion());
         return Result.ok(map);
     }
 }

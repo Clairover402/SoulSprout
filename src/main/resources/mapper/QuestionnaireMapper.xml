@@ -21,7 +21,10 @@
         </resultMap>
     <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
         <result property="title" column="title"/>
+        <result property="className" column="class_name"/>
+        <result property="creatorName" column="creator_name"/>
         <result property="expiredAt" column="expired_at"/>
+        <result property="startAt" column="start_at"/>
         <result property="description" column="description"/>
         <result property="publishStatus" column="is_published"/>
         <result property="createdAt" column="created_at"/>
@@ -88,14 +91,17 @@
             user u on qn.creator_id = u.id
         <where>
             <if test="class_name !=null and class_name !=''">
-               and qn.class_name like  concat('%',#{class_name},'%')
-            </if>
-            <if test="publish_status != null and publish_status !=''">
-                and qn.is_published = #{publish_status}
+               and qn.class_name like  concat('%',#{class_name},'%')  or qn.class_name = ''
             </if>
             <if test="true">
-                and qn.creator_id = #{user_id}
+                and qn.is_published = 1
             </if>
+        <if test="ids != null and ids.size() > 0">
+            and qn.id not in
+            <foreach collection="ids" item="id" open="(" close=")" separator=",">
+                #{id}
+            </foreach>
+        </if>
         </where>
         order by qn.created_at desc
         limit #{start_index}, #{page_size}
@@ -104,12 +110,12 @@
         select count(*) from questionnaire qn
         <where>
             <if test="class_name != null and class_name != ''">
-                class_name like  concat('%',#{class_name},'%')
+                qn.class_name like  concat('%',#{class_name},'%') or qn.class_name = ''
             </if>
             <if test="publish_status != null and publish_status !=''">
                 and qn.is_published = #{publish_status}
             </if>
-        <if test="true">
+        <if test="user_id != null and user_id != ''">
             and qn.creator_id = #{user_id}
         </if>
         </where>

@@ -1,6 +1,7 @@
 package com.future.domain.vo;
 
 import com.future.allUtils.utils.DateUtil;
+import com.future.domain.DTO.CacheQuestionDTO;
 import com.future.domain.DTO.QuestionDTO;
 
 import lombok.AllArgsConstructor;
@@ -34,7 +35,7 @@ public class QuestionnaireVO {
     /**
      *  问题列表
      */
-    private List<QuestionDTO> questions;
+    private List<CacheQuestionDTO> questions;
     /**
      * 创建时间
      */

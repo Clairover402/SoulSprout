@@ -18,9 +18,9 @@ public class HealthController {
     @Autowired
     private IAnswerSheetService answerSheetService;
     @GetMapping("/detail/{pageNum}/{pageSize}")
-    @ApiOperation("每个学生的健康情况表")
+    @ApiOperation("每个学生的历史问卷得分")
     public Result getHealthDetail(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
-        return questionnaireService.getHealthDetail(pageNum,pageSize);
+        return answerSheetService.getMyHistoryScore(pageNum,pageSize);
     }
 
     @GetMapping("/average")
@@ -35,13 +35,6 @@ public class HealthController {
         return   answerSheetService.getEveryAverage(pageNum,pageSize);
     }
 
-    @GetMapping("/studentsHealth/{pageNum}/{pageSize}")
-    @ApiOperation("学生健康情况表")
-    public Result getStudentHealth(@PathVariable("pageNum")Integer pageNum,
-                                   @PathVariable("pageSize")Integer pageSize,
-                                   @RequestParam(required = false) String realName){
-        return answerSheetService.getHealthDetail(pageNum,pageSize,realName);
-    }
 
 
 

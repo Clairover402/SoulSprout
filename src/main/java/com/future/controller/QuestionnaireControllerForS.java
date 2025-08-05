@@ -4,6 +4,7 @@ package com.future.controller;
 import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.Result;
 import com.future.service.IQuestionnaireService;
+import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/student")
+@Api(tags = "学生端问卷管理")
 public class QuestionnaireControllerForS {
 
     @Resource
@@ -33,7 +35,7 @@ public class QuestionnaireControllerForS {
      * @return Result
      */
     @GetMapping("/getByPage")
-    @ApiOperation("分页查询，获取没有填写过的符合要求的问卷信息")
+    @ApiOperation("分页查询，获取没有填写的问卷信息")
     //@PreAuthorize("hasAuthority('student:health:view')")
     public Result getByPage(Integer pageNum, Integer pageSize) {
         return questionnaireService.getAllQuestionnaireByPage(pageNum, pageSize);
