@@ -19,6 +19,7 @@ import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.vo.*;
 import com.future.mapper.AnswerSheetMapper;
+import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.QuestionnaireMapper;
 import com.future.mapper.UserMapper;
 import com.future.service.*;
@@ -65,7 +66,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private UserMapper userMapper;
     @Autowired
     private AnswerSheetMapper answerSheetMapper;
-
+    @Autowired
+    private ChatRoomMemberMapper chatRoomMemberMapper;
+    @Autowired
+    private NotificationService notificationService;
 
     /**
      * 发布问卷
@@ -105,6 +109,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             questionnaireVO.setCreatorName(currentUser.getUser().getUsername());
             log.info("questionnaireVO:{}",questionnaireVO);
             cacheClient.setWithLogicalExpire(QUESTIONNAIRE_KEY + questionnaire.getId(), questionnaireVO, 30L, TimeUnit.MINUTES);
+            //根据班级名字确定发送系统通知的用户
+            String className=questionnaire.getClassName();
+            List<Long> userIds = chatRoomMemberMapper.selectUserIdByclassName(className);
+            String content=questionnaire.getTitle()+questionnaire.getDescription();
+            for(Long userId:userIds) {
+                notificationService.sendQuestionnaire(userId,questionnaire.getId(),content);
+            }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw e;

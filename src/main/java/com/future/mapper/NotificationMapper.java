@@ -20,4 +20,8 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     List<NotificationDTO> selectMarkNotificationDto( @Param("receiverId") Long receiverId,
                                                      @Param("offset") int offset,
                                                      @Param("limit") int limit);
+    List<NotificationDTO> selectAllNotificationDto( @Param("receiverId") Long receiverId,
+                                                     @Param("offset") int offset,
+                                                     @Param("limit") int limit);
+    Integer countunreadNotification(Long receiverId);
 }

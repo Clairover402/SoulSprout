@@ -2,12 +2,16 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.Article;
 import com.future.domain.Comment;
 import com.future.domain.Result;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.vo.CommentVO;
+import com.future.mapper.ArticleMapper;
 import com.future.mapper.CommentMapper;
+import com.future.mapper.NotificationMapper;
 import com.future.service.CommentService;
+import com.future.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +27,10 @@ public class CommentServiceImpl implements CommentService {
 
     @Autowired
     private CommentMapper commentMapper;
-
+    @Autowired
+    private NotificationService notificationService;
+    @Autowired
+    private ArticleMapper articleMapper;
     @Override
     public Result addComment(Comment comment) {
         // 检查评论内容内容是否为空
@@ -43,6 +50,17 @@ public class CommentServiceImpl implements CommentService {
         comment.setCreatedAt(LocalDateTime.now());
         comment.setUserId(SecurityUtils.getCurrentUserId());
         int result = commentMapper.insert(comment);
+        if(result>0)
+        {
+            if(comment.getParentId()!=0)
+            {
+                Comment comment1 = commentMapper.selectById(comment.getParentId());
+                notificationService.sendComment(comment1.getUserId(),comment.getParentId(),"回复了你的评论");
+            }else{
+                Article article = articleMapper.selectById(comment.getArticleId());
+                notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论的你的文章");
+            }
+        }
         return result > 0 ? Result.ok("评论添加成功") : Result.fail("评论添加失败");
     }
 

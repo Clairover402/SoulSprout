@@ -2,15 +2,17 @@ package com.future.service;
 
 import com.future.domain.Result;
 
+import java.util.List;
+
 public interface NotificationService {
     /**
      * 通知点赞或收藏
      */
-    void sendLikeorMark(Long receiverId, Long relatedId, String type);
+    void sendLike(Long receiverId, Long relatedId,String content);
     /**
      * 通知评论点赞
      */
-    void sendcommentLike(Long receiverId, Long relatedId, String type);
+    void sendMark(Long receiverId, Long relatedId, String type);
     /**
      * 通知用户评论
      * @param receiverId
@@ -18,17 +20,24 @@ public interface NotificationService {
      * @param content
      */
     void sendComment(Long receiverId,Long relatedId,String content);
+    /**
+     * 通知心理调查问卷
+     */
+    void sendQuestionnaire(Long receiverId,Long relatedId,String content);
 
     /**
-     * 群公告
-     * @param roomId
-     * @param content
+     * 公告
      */
-    Result sendgroupAnnouncement(Long roomId,String content);
+    void sendAnnouncement(Long announcementId, String content, List<Long> userIds);
     /**
      * 获取点赞通知
      */
-    public Result getLikeNotification(int offset, int limit);
-    public Result getCommentNotification(int offset, int limit);
-    public Result getMarkNotification(int offset, int limit);
+     Result getLikeNotification(int offset, int limit);
+     Result getCommentNotification(int offset, int limit);
+     Result getMarkNotification(int offset, int limit);
+     Result getAllNotification(int offset,int limit);
+    /**
+     * 获取系统未读通知总数
+     */
+    Result getUnreadNotification();
 }

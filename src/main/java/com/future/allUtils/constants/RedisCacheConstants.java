@@ -166,11 +166,11 @@ public class RedisCacheConstants {
      * 系统未读通知缓存key前缀
      * 格式:notification:offline:type:{}userId}
      */
-    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
     /**
-     * 系统通知缓存key前缀
+     * 按类型获取未读消息数
      */
-    public static final String NOTIFICATION_List_PREFIX="notification:list"+KEY_SEPARATOR;
+    public static final String NOTIFICATION_UNREAD_PREFIX="notification:unread:"+KEY_SEPARATOR;
+    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀
      * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID

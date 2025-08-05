@@ -97,4 +97,11 @@
         from user as u
         WHERE username LIKE concat('%', #{userName}, '%')
     </select>
+    <select id="selectUserIdByclassName" resultType="java.lang.Long">
+        select u.user_id from
+        user_class as u
+        inner join class
+        on u.class_id=class.id
+        where class.class_name=#{class_name}
+    </select>
 </mapper>

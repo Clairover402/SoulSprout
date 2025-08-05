@@ -11,14 +11,18 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.Announcement;
 import com.future.domain.DTO.AnnouncementDTO;
 import com.future.domain.Result;
+import com.future.domain.User;
 import com.future.mapper.AnnouncementMapper;
+import com.future.mapper.UserMapper;
 import com.future.service.AnnouncementService;
+import com.future.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Service
 public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Announcement> implements AnnouncementService {
@@ -26,6 +30,10 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
     private AnnouncementMapper announcementMapper;
     @Autowired
     private CacheClient cacheClient;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private NotificationService notificationService;
     @Override
     public Result publishAnnouncement(AnnouncementDTO announcementDTO){
         Announcement announcement = new Announcement();
@@ -51,6 +59,14 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         announcement.setPublisherId(publisherId);
         announcement.setIsPinned(announcementDTO.getIsPinned());
         int success =announcementMapper.insert(announcement);
+        if(success>0) {
+            LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.select(User::getId);
+            List<User> users = userMapper.selectList(queryWrapper);
+            List<Long>usersId=users.stream().map(User::getId).collect(Collectors.toList());
+            String content=announcement.getTitle()+"；"+announcement.getContent();
+            notificationService.sendAnnouncement(announcement.getId(),content,usersId);
+        }
         return success>0? Result.ok("公告发布成功") : Result.fail("公告发布失败");
     }
 

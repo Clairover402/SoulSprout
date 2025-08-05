@@ -11,7 +11,8 @@ import org.springframework.security.core.parameters.P;
 import java.util.List;
 
 @Mapper
-public interface ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
+public interface
+ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     int countMembersByRoomId(@Param("chatRoomId") Long chatRoomId);
 
     List<User> selectUsersByRoomId(@Param("roomId")Long roomId);
@@ -27,4 +28,5 @@ public interface ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     int batchUpdateIsOnline(@Param("list") List<ChatRoomMember> members);
     Integer selectisOnlinebyuserId(Long userId);
     List<PeopleDTO> selectUserByuserName(String userName);
+    List<Long>selectUserIdByclassName(String className);
 }

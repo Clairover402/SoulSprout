@@ -17,7 +17,7 @@ import java.util.List;
 
 
 @RestController
-@RequestMapping("/questionnaire")
+@RequestMapping("/publish")
 @Api(tags = "问卷管理")
 public class QuestionnaireController {
     @Resource
