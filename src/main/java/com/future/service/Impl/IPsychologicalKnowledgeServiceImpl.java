@@ -87,7 +87,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         }
         //更新数据库
         UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.eq("id", knowledge.getId());
+        updateWrapper.eq("id",id);
         updateWrapper.set("views",knowledge.getViews()+1);
         int update = baseMapper.update(knowledge, updateWrapper);
         //更新缓存
@@ -127,17 +127,14 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String title = query.getTitle();
         String content = query.getContent();
         Long authorId = query.getAuthorId();
-        LocalDate startTime = query.getStartTime();
-        LocalDate endTime = query.getEndTime();
-
 
         Page<PsychologicalKnowledge> page = query.toMpPage();
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(type!= null,PsychologicalKnowledge::getKnowledgeType,type)
                 .in(title!= null,PsychologicalKnowledge::getTitle,title)
                 .in(content!= null,PsychologicalKnowledge::getContent,content)
-                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId)
-                .between((startTime!= null && endTime != null) && startTime.isBefore(endTime),PsychologicalKnowledge::getCreatedAt,startTime,endTime);
+                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId);
+
 
         // 2.查询
         page(page,wrapper);

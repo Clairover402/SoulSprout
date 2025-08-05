@@ -129,7 +129,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     }).collect(Collectors.toList());
                     questionnaireResponse.setTotalNum(userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue());
                 }
-                questionnaireResponseMapper.insert(questionnaireResponse);
+                questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()));
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -331,7 +331,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("questionnaire_id",questionnaireId)
-                .setSql("total_score = total_score+"+total.intValue())
+                .setSql("score = score+"+total.intValue())
                 .setSql("answered_num = answered_num+1");
         questionnaireResponseMapper.update(new QuestionnaireResponse().setQuestionnaireId(questionnaireId),updateWrapper);
 
@@ -387,8 +387,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //学生端逻辑 ： 判断是否做过了
 
             Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
+            log.info("member:{}",member);
             if(BooleanUtil.isTrue(member)){
-                String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_KEY + questionnaireId, currentUserId.toString()).toString();
+                String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString()).toString();
                 GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
                 return Result.ok(answerSheetVO);
             }
