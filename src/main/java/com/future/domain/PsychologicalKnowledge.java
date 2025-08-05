@@ -30,9 +30,13 @@ public class PsychologicalKnowledge {
      */
     private Long authorId;
     /**
-     * 知识类型
+     * 知识类型  ：心理健康、人际关系、情感、学习心理学
      */
     private String knowledgeType;
+    /**
+     *  标签 ： 抑郁症  、 压力 、 行为主义、审讯
+     */
+    private String tag;
     /**
      * 浏览量
      */
@@ -40,9 +44,9 @@ public class PsychologicalKnowledge {
     /**
      * 创建时间
      */
-    private LocalDateTime createAt;
+    private LocalDateTime createdAt;
     /**
      * 更新时间
      */
-    private LocalDateTime updateAt;
+    private LocalDateTime updatedAt;
 }

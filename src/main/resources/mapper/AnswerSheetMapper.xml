@@ -89,6 +89,7 @@
         order by ans.completed_at desc
         limit #{start_index},#{page_size}
     </select>
+    <!--学生端获取历史问卷得分-->
     <select id="getHistory" resultType="com.future.domain.vo.SAnswerSheetVo">
         select
             ans.completed_at,
