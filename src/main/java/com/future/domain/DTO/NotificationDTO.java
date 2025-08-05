@@ -5,6 +5,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.web.socket.WebSocketMessage;
 
+import java.util.Date;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,4 +18,6 @@ public class NotificationDTO{
     private Long relatedId;
     private String type;
     private Long receiverId;
+    private Date createdAt;
+    private Long notificationId;
 }

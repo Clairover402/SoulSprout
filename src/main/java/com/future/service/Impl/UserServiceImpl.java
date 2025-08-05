@@ -11,6 +11,7 @@ import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.vo.LikeTargetVO;
 import com.future.mapper.*;
+import com.future.service.NotificationService;
 import com.future.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,10 @@ public class UserServiceImpl implements UserService {
     private ArticleMapper articleMapper;
     @Autowired
     private CommentMapper commentMapper;
+    @Autowired
+    private NotificationService notificationService;
+    @Autowired
+    private PsychologicalKnowledgeMapper psychologicalKnowledgeMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -218,6 +223,24 @@ public class UserServiceImpl implements UserService {
                 if (update != 1) {
                     throw new RuntimeException("恢复点赞记录失败");
                 }
+                String targetType = existingLike.getTargetType();
+                Long targetId = existingLike.getTargetId();
+                if(targetType.equals("文章"))
+                {
+                    Article article = articleMapper.selectById(targetId);
+                    Long authorId = article.getAuthorId();
+                    notificationService.sendLike(authorId,targetId,"点赞了你的文章");
+                }else if(targetType.equals("评论"))
+                {
+                    Comment comment = commentMapper.selectById(targetId);
+                    Long userId1 = comment.getUserId();
+                    notificationService.sendLike(userId1,targetId,"点赞了你的评论");
+                }else if(targetType.equals("心理知识"))
+                {
+                    PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(targetId);
+                    Long authorId = psychologicalKnowledge.getAuthorId();
+                    notificationService.sendLike(authorId,targetId,"点赞了你的心理知识");
+                }
             }
         }
         // 3. 完全不存在记录，新增点赞
@@ -231,6 +254,24 @@ public class UserServiceImpl implements UserService {
             int insert = likeMapper.insert(like);
             if (insert != 1) {
                 throw new RuntimeException("点赞记录插入失败");
+            }
+            String targetType = like.getTargetType();
+            Long targetId = like.getTargetId();
+            if(targetType.equals("文章"))
+            {
+                Article article = articleMapper.selectById(targetId);
+                Long authorId = article.getAuthorId();
+                notificationService.sendLike(authorId,targetId,"点赞了你的文章");
+            }else if(targetType.equals("评论"))
+            {
+                Comment comment = commentMapper.selectById(targetId);
+                Long userId1 = comment.getUserId();
+                notificationService.sendLike(userId1,targetId,"点赞了你的评论");
+            }else if(targetType.equals("心理知识"))
+            {
+                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(targetId);
+                Long authorId = psychologicalKnowledge.getAuthorId();
+                notificationService.sendLike(authorId,targetId,"点赞了你的心理知识");
             }
         }
 
