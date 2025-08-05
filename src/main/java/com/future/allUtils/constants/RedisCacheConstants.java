@@ -1,5 +1,7 @@
 package com.future.allUtils.constants;
 
+import org.springframework.beans.factory.annotation.Value;
+
 /**
  * Redis缓存常量及Key前缀定义（中小学生健康监控系统专用）
  */

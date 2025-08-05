@@ -21,7 +21,10 @@
         </resultMap>
     <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
         <result property="title" column="title"/>
-        <result property="expiredTime" column="expired_time"/>
+        <result property="className" column="class_name"/>
+        <result property="creatorName" column="creator_name"/>
+        <result property="expiredAt" column="expired_at"/>
+        <result property="startAt" column="start_at"/>
         <result property="description" column="description"/>
         <result property="publishStatus" column="is_published"/>
         <result property="createdAt" column="created_at"/>
@@ -46,6 +49,7 @@
             qn.is_published,
             qn.class_name,
             qn.expired_at,
+            qn.start_at,
             qn.created_at,
             qn.updated_at,
             u.username as creator_name,
@@ -69,7 +73,7 @@
             q.sort_order , qo.sort_order
     </select>
 
-    <select id="getByPage" resultType="com.future.domain.vo.PageQuestionnaireVO">
+    <select id="getByPage" resultType="com.future.domain.vo.PageQuestionnaireVOForS">
        select
             qn.id,
             qn.title,
@@ -77,25 +81,72 @@
             qn.creator_id,
             qn.start_at,
             qn.expired_at,
+            qn.created_at,
+            qn.updated_at,
             u.username as creatorName,
             u.avatar as creatorAvatar
         from
             questionnaire qn
         left join
             user u on qn.creator_id = u.id
-        where
-         qn.class_name like  concat('%',#{class_name},'%')
-         and qn.is_published = 1
+        <where>
+            <if test="class_name !=null and class_name !=''">
+               and qn.class_name like  concat('%',#{class_name},'%')  or qn.class_name = ''
+            </if>
+            <if test="true">
+                and qn.is_published = 1
+            </if>
+        <if test="ids != null and ids.size() > 0">
+            and qn.id not in
+            <foreach collection="ids" item="id" open="(" close=")" separator=",">
+                #{id}
+            </foreach>
+        </if>
+        </where>
         order by qn.created_at desc
         limit #{start_index}, #{page_size}
     </select>
     <select id="count" resultType="java.lang.Long">
-        select count(*) from questionnaire
+        select count(*) from questionnaire qn
         <where>
             <if test="class_name != null and class_name != ''">
-                class_name like  concat('%',#{class_name},'%')
+                qn.class_name like  concat('%',#{class_name},'%') or qn.class_name = ''
             </if>
-             is_published = 1
+            <if test="publish_status != null and publish_status !=''">
+                and qn.is_published = #{publish_status}
+            </if>
+        <if test="user_id != null and user_id != ''">
+            and qn.creator_id = #{user_id}
+        </if>
+        </where>
+    </select>
+    <select id="selectQuestionnaireVoForT" resultType="com.future.domain.vo.PageQuestionnaireVoForT">
+        select
+            qn.id,
+            qn.title,
+            qn.description,
+            qn.creator_id,
+            qn.start_at,
+            qn.expired_at,
+            qn.created_at,
+            qn.updated_at,
+            u.username as creatorName,
+            u.avatar as creatorAvatar,
+            qn.class_name
+        from
+            questionnaire qn
+        left join
+            user u on qn.creator_id = u.id
+        <where>
+            <if test="class_name != null and class_name != ''">
+                and qn.class_name like  concat('%',#{class_name},'%')
+            </if>
+            <if test="publish_status != null and publish_status !=''">
+                and qn.is_published = #{publish_status}
+            </if>
+            <if test="true">
+                and qn.creator_id = #{user_id}
+            </if>
         </where>
     </select>
 
