@@ -39,4 +39,7 @@ public class Article {
     @ApiModelProperty("点赞数")
     private Long likeCount;
 
+    @ApiModelProperty("收藏数")
+    private Long collectionCount;
+
 }

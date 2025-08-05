@@ -54,4 +54,10 @@ public class CodeConstants {
      * 验证码发送失败
      */
     public static final Integer PROJECT_CAPTCHA_SEND_ERROR = 60051;
+
+    /**
+     * 收藏相关错误
+     */
+    public static final Integer PROJECT_ALREADY_COLLECTED = 60061; // 已经收藏
+    public static final Integer PROJECT_NOT_COLLECTED = 60062; // 未收藏
 }
