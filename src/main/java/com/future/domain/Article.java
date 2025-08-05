@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -27,7 +28,7 @@ public class Article {
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
-    private Integer categoryId;
+        private Long categoryId;
     @ApiModelProperty("是否审核通过")
     private Integer isApproved;
     @ApiModelProperty("创建时间")
@@ -35,11 +36,13 @@ public class Article {
     @ApiModelProperty("更新时间")
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
-    private Integer views;
+    private Long views;
     @ApiModelProperty("点赞数")
     private Long likeCount;
 
     @ApiModelProperty("收藏数")
     private Long collectionCount;
+    @ApiModelProperty("标签ID")
+    private List<Long> tagIds;
 
 }
