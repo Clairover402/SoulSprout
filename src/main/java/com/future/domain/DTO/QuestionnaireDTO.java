@@ -3,6 +3,7 @@ package com.future.domain.DTO;
 
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.future.allUtils.enums.ClassEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

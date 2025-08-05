@@ -10,9 +10,11 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 import com.future.allUtils.constants.RedisCacheConstants;
+import com.future.allUtils.enums.ClassEnum;
 import com.future.allUtils.enums.QuestionType;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.CacheClient;
@@ -21,10 +23,7 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.vo.*;
-import com.future.mapper.AnswerSheetMapper;
-import com.future.mapper.QuestionMapper;
-import com.future.mapper.QuestionnaireMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.*;
 import com.future.service.*;
 
 import lombok.extern.slf4j.Slf4j;
@@ -76,6 +75,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private AnswerSheetMapper answerSheetMapper;
     @Autowired
     private QuestionMapper questionMapper;
+    @Resource
+    private AverageScoreMapper averageScoreMapper;
+    @Resource
+    private QuestionnaireResponseMapper questionnaireResponseMapper;
+    @Autowired
+    private UserClassMapper userClassMapper;
 
 
     /**
@@ -109,7 +114,23 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //存储问卷
             this.save(questionnaire);
             //赋值问题列表和选项列表
-             saveQuestion(questionnaireDTO, questionnaire.getId());
+            if(questionnaireDTO.getPublishStatus() ==1 ){
+                saveQuestion(questionnaireDTO, questionnaire.getId());
+                QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
+                String className = questionnaireDTO.getClassName();
+
+                if(className == null || "".equals(className)) {
+                    Long l = userClassMapper.selectCount(null);
+                    questionnaireResponse.setTotalNum(l.intValue());
+                }else {
+                    String[] split = className.split(",");
+                    List<Integer> collect = Arrays.stream(split).map(s -> {
+                        return ClassEnum.valueOf(s).getClassId();
+                    }).collect(Collectors.toList());
+                    questionnaireResponse.setTotalNum(userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue());
+                }
+                questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()));
+            }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw e;
@@ -165,6 +186,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX + questionnaireId);
         return Result.ok("更新成功");
     }
+   /* @Transactional(rollbackFor = Exception.class)
+    public Result updateQuestionnaire1(QuestionnaireVO questionnaireVO, Long questionnaireId) {
+        questionnaireMapper.deleteById(questionnaireId);
+        return Result.ok("更新成功");
+    }*/
     /*
     * 存储问题和选项
     * */
@@ -303,6 +329,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 }
             }
         }
+        UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("questionnaire_id",questionnaireId)
+                .setSql("score = score+"+total.intValue())
+                .setSql("answered_num = answered_num+1");
+        questionnaireResponseMapper.update(new QuestionnaireResponse().setQuestionnaireId(questionnaireId),updateWrapper);
 
         //存入answerSheet
         AnswerSheet answerSheet = new AnswerSheet();
@@ -356,8 +387,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //学生端逻辑 ： 判断是否做过了
 
             Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
+            log.info("member:{}",member);
             if(BooleanUtil.isTrue(member)){
-                String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_KEY + questionnaireId, currentUserId.toString()).toString();
+                String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString()).toString();
                 GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
                 return Result.ok(answerSheetVO);
             }
@@ -443,54 +475,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Override
     public Result getAverageScore() {
-        double averageScore = getAverageScoreByDB();
-        return Result.ok(averageScore);
+        List<AverageScore> averageScores = averageScoreMapper.selectList(null);
+        return Result.ok(averageScores);
     }
 
 
 
-    private double getAverageScoreFromRedis() {
-        Set<ZSetOperations.TypedTuple<String>> tuples = stringRedisTemplate.opsForZSet().rangeWithScores(ANSWER_SHEET_KEY, 0, -1);
-        if (tuples == null || tuples.isEmpty()) {
-            return 0d;
-        }
-        // 使用 Java 8 Stream API 计算总分和成员数量
-        double totalScore = 0;
-        int count = 0;
-        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
-            Double score = tuple.getScore();
-            if (score != null) {
-                totalScore += score;
-                count++;
-            }
-        }
-        return count > 0 ? totalScore / count : 0d;
-    }
-    private double getAverageScoreByDB() {
-        double averageScore = 0;
-        try {
-            averageScore = 0d;
-            LambdaQueryWrapper<AnswerSheet> queryWrapper = new LambdaQueryWrapper<>();
-            // 指定查询 score 字段
-            queryWrapper.select(AnswerSheet::getTotalScore);
-            // 获取 score 字段的集合
-            List<Object> scoreList = answerSheetMapper.selectObjs(queryWrapper);
-            // 将 Object 类型的集合转换为 Integer 类型的集合
-            List<Integer> scores = scoreList.stream()
-                    .map(obj -> (Integer) obj)
-                    .collect(Collectors.toList());
-            if (!scores.isEmpty()) {
-                averageScore = scores.stream()
-                        .mapToInt(Integer::intValue)
-                        .average()
-                        .orElse(0.0);
-            }
-        } catch (Exception e) {
-            log.info("获取平均分数失败",e);
-            throw new RuntimeException(e);
-        }
-        return averageScore;
-    }
 
     public Result saveLink(Long questionnaireId) throws UnsupportedEncodingException, UnsupportedEncodingException {
         String uuid = UUID.randomUUID().toString().replaceAll("-", "");
@@ -543,8 +533,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         return Result.ok(pageDTO);
     }
 
-
-
+    @Override
+    public Result getPublished(Integer pageNum, Integer pageSize) {
+          return Result.ok();
+    }
 
 
 }

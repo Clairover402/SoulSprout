@@ -9,23 +9,24 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum OptionOrder {
-    A(1,"A"),
-    B(2,"B"),
-    C(3,"C"),
-    D(4,"D"),
-    E(5,"E"),
-    F(6,"F"),
-    G(7,"G"),
-    H(8,"H"),
-    I(9,"I"),
-    J(10,"J"),
-    K(11,"K"),
-    L(12,"L"),
-    M(13,"M"),
-    N(14,"N"),
-    O(15,"O"),
-    P(16,"P"),
-    Q(17,"Q");
+
+    A(0,"A"),
+    B(1,"B"),
+    C(2,"C"),
+    D(3,"D"),
+    E(4,"E"),
+    F(5,"F"),
+    G(6,"G"),
+    H(7,"H"),
+    I(8,"I"),
+    J(9,"J"),
+    K(10,"K"),
+    L(11,"L"),
+    M(12,"M"),
+    N(13,"N"),
+    O(14,"O"),
+    P(15,"P"),
+    Q(16,"Q");
     @EnumValue
     private final int value;
     @JsonValue

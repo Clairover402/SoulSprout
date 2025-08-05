@@ -1,7 +1,6 @@
 package com.future.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -19,7 +18,6 @@ import java.util.stream.Collectors;
  */
 
 @Data
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoginUserDetails implements UserDetails {
     private User user;
     private List<String> permissions;
