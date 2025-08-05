@@ -1,6 +1,7 @@
 package com.future.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.annotations.ApiModelProperty;
@@ -42,6 +43,7 @@ public class Article {
 
     @ApiModelProperty("收藏数")
     private Long collectionCount;
+    @TableField(exist = false)
     @ApiModelProperty("标签ID")
     private List<Long> tagIds;
 
