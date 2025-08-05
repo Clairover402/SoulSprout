@@ -14,4 +14,5 @@ public class LikeDTO {
     private String targetType;
     private Integer targetTypeId;
     private Long userId;
+    private Long articleId;
 }

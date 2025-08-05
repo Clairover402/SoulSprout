@@ -115,6 +115,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         article.setViews(0L);          // views 初始为0
         article.setIsApproved(0);     // 未审核状态（Integer类型）
         article.setLikeCount(0L);
+
 // 6. 保存文章（异常捕获）
         try {
             articleMapper.insert(article);
@@ -400,6 +401,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
         return Result.ok(likeCount);
     }
+
 
     @Override
     public Result getArticlesByTitle(IPage<Article> page, String title) {
