@@ -9,11 +9,9 @@ import cn.hutool.json.JSONUtil;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
-import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.enums.ClassEnum;
 import com.future.allUtils.enums.QuestionType;
 import com.future.allUtils.enums.RoleEnum;
@@ -31,7 +29,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +38,7 @@ import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static com.future.allUtils.constants.RedisCacheConstants.*;
@@ -117,7 +115,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             this.save(questionnaire);
             //赋值问题列表和选项列表
             if(questionnaireDTO.getPublishStatus() ==1 ){
-                saveQuestion(questionnaireDTO, questionnaire.getId());
+                int totalScore= saveQuestion(questionnaireDTO, questionnaire.getId());
+                //存总分
+                UpdateWrapper<Questionnaire> updateWrapper = new UpdateWrapper<>();
+                updateWrapper.eq("id", questionnaire.getId());
+                updateWrapper.set("total_score", totalScore);
+                questionnaireMapper.update(questionnaire, updateWrapper);
+                //存问卷回答详情表
                 QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
                 String className = questionnaireDTO.getClassName();
 
@@ -198,7 +202,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     * 存储问题和选项
     * */
     @Transactional(rollbackFor = Exception.class)
-    public  boolean saveQuestion(QuestionnaireDTO questionnaireDTO,Long questionnaireId){
+    public  int saveQuestion(QuestionnaireDTO questionnaireDTO,Long questionnaireId){
+        final Integer[] totalScore = {0};
         try {
             List<QuestionDTO> questions = questionnaireDTO.getQuestions();
             List<Question> questionList = new ArrayList<>();
@@ -219,6 +224,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     BeanUtil.copyProperties(optionDTO, option);
                     option.setQuestionId(questionID);
                     optionList.add(option);
+                    totalScore[0] += optionDTO.getScore();
                     //缓存选项的分数
                     stringRedisTemplate.opsForZSet()
                             .add(OPTION_SCORE_KEY + questionnaireId,
@@ -232,7 +238,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             log.error(e.getMessage(), e);
             throw new RuntimeException(e);
         }
-        return true;
+        return totalScore[0];
     }
     /**
      *  检查问卷参数
@@ -324,9 +330,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 }
             }
         }
+        Questionnaire questionnaire = questionnaireMapper.selectById(questionnaireId);
         UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("questionnaire_id",questionnaireId)
-                .setSql("score = score+"+total.intValue())
+                .setSql("score = score+"+(total.intValue()/questionnaire.getTotalScore()) *100)
                 .setSql("answered_num = answered_num+1");
         questionnaireResponseMapper.update(new QuestionnaireResponse().setQuestionnaireId(questionnaireId),updateWrapper);
 

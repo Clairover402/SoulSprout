@@ -74,11 +74,6 @@ public class QuestionnaireControllerForT {
         return questionnaireService.getPublished(pageNum,pageSize);
     }
 
-    @GetMapping("/getAverageScore")
-    @ApiOperation("获取每个问卷平均得分")
-    public Result getAverageScore() {
-        return questionnaireService.getAverageScore();
-    }
 
 
 

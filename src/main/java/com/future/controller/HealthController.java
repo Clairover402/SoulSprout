@@ -30,7 +30,7 @@ public class HealthController {
     }
 
     @GetMapping("/everyAverage/{pageNum}/{pageSize}")
-    @ApiOperation("获取所有学生的每个问卷的平均分数")
+    @ApiOperation("获取每个问卷的平均分数")
     public Result getEveryAverage(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
         return   answerSheetService.getEveryAverage(pageNum,pageSize);
     }

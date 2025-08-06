@@ -57,5 +57,9 @@ public class QuestionnaireVO {
      */
     private String className;
 
+    /**
+     *  总分
+     */
+   private Integer totalScore;
 
 }

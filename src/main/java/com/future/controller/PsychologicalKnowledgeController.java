@@ -53,5 +53,15 @@ public class PsychologicalKnowledgeController {
    }
 
 
+   @GetMapping("/update/{id}")
+    @ApiOperation("更新心理知识")
+    public Result update(@RequestBody PsychologicalKnowledgeDTO knowledgeDTO,@PathVariable("id") Long id) {
+        return psychologicalKnowledgeService.updateKnowledge(knowledgeDTO,id);
+   }
+
+
+
+
+
 
 }

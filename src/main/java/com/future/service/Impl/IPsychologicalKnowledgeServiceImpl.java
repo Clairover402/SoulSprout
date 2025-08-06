@@ -41,8 +41,7 @@ import static com.future.allUtils.constants.RedisConstants.PSYCHOLOGICAL_KNOWLED
 @Service
 @Slf4j
 public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<PsychologicalKnowledgeMapper, PsychologicalKnowledge> implements IPsychologicalKnowledgeService {
-     @Resource
-     private CacheClient cacheClient;
+
      @Autowired
      private StringRedisTemplate stringRedisTemplate;
 
@@ -76,19 +75,19 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
                 .setViews(0)
         );
         //4.缓存入数据库
-        if(save){
+        /*if(save){
             PsyKnowledgeVO psyKnowledgeVO = BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
             LocalDateTime now = LocalDateTime.now();
             cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
         }else {
             return Result.fail("发布失败");
-        }
+        }*/
         return Result.ok("发布成功");
     }
 
     @Override
     public Result getKnowledge(Long id) {
-        PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
+        /*PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
         if(ObjectUtil.isNull(knowledge)) {
             knowledge = baseMapper.selectById(id);
             if (ObjectUtil.isNotNull(knowledge)) {
@@ -98,17 +97,23 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
             if(ObjectUtil.isNull(knowledge)){
                 return Result.fail("心理知识不存在");
             }
+        }*/
+        PsychologicalKnowledge   knowledge = baseMapper.selectById(id);
+        if(knowledge == null){
+            return Result.fail("参数传递错误，心理知识不存在或者已被删除");
         }
         //更新数据库
         UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("id",id);
-        updateWrapper.set("views",knowledge.getViews()+1);
+        updateWrapper.setSql("views= views+1");
+
         int update = baseMapper.update(knowledge, updateWrapper);
-        //更新缓存
         if(update<0){
             return Result.fail("更新失败");
         }
-        cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),knowledge.setViews(knowledge.getViews()+1),30L, TimeUnit.DAYS);
+        log.info("kowledge :{}", Base64.decodeStr(knowledge.getContent()));
+
+       // cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),knowledge.setViews(knowledge.getViews()+1),30L, TimeUnit.DAYS);
         return Result.ok( knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
     }
 
@@ -167,9 +172,11 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
     public Result PsyKnowledge(String type){
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(PsychologicalKnowledge::getKnowledgeType,type);
+        wrapper.like(PsychologicalKnowledge::getKnowledgeType,type);
         // 查询符合条件的所有心理知识
         List<PsychologicalKnowledge> knowledgeList = list(wrapper);
+        log.info(knowledgeList.toString());
+
 
         // 检查列表是否为空
         if (knowledgeList.isEmpty()) {
@@ -178,6 +185,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
         // 生成随机索引
         int randomIndex = new Random().nextInt(knowledgeList.size());
+        log.info(randomIndex+"");
         PsychologicalKnowledge randomKnowledge = knowledgeList.get(randomIndex);
 
         return Result.ok(randomKnowledge);

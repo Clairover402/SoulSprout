@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 
 @Data
@@ -20,6 +21,7 @@ public class PsyKnowledgeVO {
     private Long id ;
     private String title;
     private Integer views;
+    private List<String> tags;
     private String knowledgeType;
     private LocalDateTime createAt;
     private LocalDateTime updateAt;

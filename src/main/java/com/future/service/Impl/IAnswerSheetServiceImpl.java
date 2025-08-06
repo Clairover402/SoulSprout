@@ -11,13 +11,16 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.AnswerSheet;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.HealthDetail;
+import com.future.domain.QuestionnaireResponse;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.AnswerSheetVO;
 import com.future.domain.vo.HealthDetailVO;
+import com.future.domain.vo.QuestionnaireResponseVO;
 import com.future.domain.vo.SAnswerSheetVo;
 import com.future.mapper.AnswerSheetMapper;
 import com.future.mapper.HealthDetailMapper;
+import com.future.mapper.QuestionnaireResponseMapper;
 import com.future.service.IAnswerSheetService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -47,6 +50,9 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     @Resource
     private HealthDetailMapper healthDetailMapper;
 
+    @Resource
+    private QuestionnaireResponseMapper questionnaireResponseMapper;
+
     @Override
     public Result getByConditionAndPage(AnswerSheetQuery query) {
         List<AnswerSheetVO> byCondition = answerSheetMapper.getByCondition(query);
@@ -63,7 +69,29 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Override
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
-         return Result.ok();
+        if(!accessPage(pageNum,pageSize)){
+            return Result.fail("页码传递错误");
+        }
+         Integer startIndex = (pageNum - 1) * pageSize;
+        List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize);
+        Long total = questionnaireResponseMapper.selectCount(null);
+        double pages = Math.ceil((double) total / pageSize);
+
+        List<QuestionnaireResponseVO> collect = questionnaireResponses.stream().map(questionnaireResponse -> {
+            QuestionnaireResponseVO questionnaireResponseVO = BeanUtil.copyProperties(questionnaireResponse, QuestionnaireResponseVO.class);
+            if(questionnaireResponse.getAnsweredNum()  ==0){
+                questionnaireResponseVO.setAverageScore(0);
+            }else{
+                questionnaireResponseVO.setAverageScore(questionnaireResponse.getScore() / questionnaireResponse.getAnsweredNum());
+            }
+            return questionnaireResponseVO;
+        }).collect(Collectors.toList());
+        PageDTO<QuestionnaireResponseVO> pageDTO = new PageDTO<>();
+        pageDTO.setTotal(total);
+        pageDTO.setRows(collect);
+        pageDTO.setTotalPage(Math.round(pages));
+        return Result.ok(pageDTO);
+
     }
     /**
      *  获取历史问卷得分
