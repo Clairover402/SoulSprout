@@ -33,7 +33,6 @@ public class GroupChatstrategy implements Chatstrategy{
     public void handleMessage(WebSocketSession session, ChatMessage message) {
         try {
             Long chatRoomId = message.getChatRoomId();
-            message.setIsRead(0);
             List<ChatRoomMember> chatRoomMembers = chatRoomMemberMapper.selectMembersByRoomId(chatRoomId);
 
             if (chatRoomMembers == null || chatRoomMembers.isEmpty()) {

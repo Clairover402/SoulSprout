@@ -24,4 +24,6 @@ public interface NotificationMapper extends BaseMapper<Notification> {
                                                      @Param("offset") int offset,
                                                      @Param("limit") int limit);
     Integer countunreadNotification(Long receiverId);
+    void batchUpdateIsRead(@Param("ids") List<Long> notificationIds);
+    Integer selectCounts(@Param("type")String type,@Param("receiverId")Long receiverId);
 }

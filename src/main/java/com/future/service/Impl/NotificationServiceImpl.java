@@ -1,4 +1,5 @@
 package com.future.service.Impl;
+import ch.qos.logback.core.rolling.helper.IntegerTokenConverter;
 import cn.hutool.json.JSONUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -180,7 +181,7 @@ public class NotificationServiceImpl implements NotificationService {
         String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
         List<NotificationDTO> finalResult = new ArrayList<>();
 
-        // 1. 先从Redis查询所有离线点赞消息（全量获取，避免分页删除导致数据丢失）
+        // 1. 从Redis查询离线消息
         List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
         List<NotificationDTO> redisNotifications = new ArrayList<>();
         if (messageJsonList != null && !messageJsonList.isEmpty()) {
@@ -190,57 +191,53 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
 
-        // 2. 计算数据库查询的偏移量和数量（基于Redis消息总数调整）
+        // 2. 计算数据库查询参数
         int redisSize = redisNotifications.size();
-        int dbOffset = Math.max(0, offset - redisSize); // 若offset在Redis范围内，数据库从0开始查
-        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit)); // 计算需要从数据库补充的数量
+        int dbOffset = Math.max(0, offset - redisSize);
+        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit));
 
-        // 3. 从数据库查询点赞通知（包括已读和历史消息）
+        // 3. 从数据库查询消息
         List<NotificationDTO> dbNotifications = new ArrayList<>();
         if (dbLimit > 0) {
             dbNotifications = notificationMapper.selectLikeNotificationDto(receiverId, dbOffset, dbLimit);
         }
 
-        // 4. 合并消息并按时间倒序排序（确保最新消息在前）
+        // 4. 合并并排序消息
         finalResult.addAll(redisNotifications);
         finalResult.addAll(dbNotifications);
-
-        // 去重（按通知ID，避免Redis和数据库重复存储）
         finalResult = finalResult.stream()
                 .collect(Collectors.toMap(
                         NotificationDTO::getNotificationId,
                         Function.identity(),
-                        (v1, v2) -> v1 // 重复时保留先出现的（通常是Redis中的未读消息）
+                        (v1, v2) -> v1
                 ))
                 .values().stream()
                 .sorted((d1, d2) -> d2.getCreatedAt().compareTo(d1.getCreatedAt()))
                 .collect(Collectors.toList());
 
-        // 5. 截取当前分页的结果
+        // 5. 截取分页结果
         int start = Math.min(offset, finalResult.size());
         int end = Math.min(offset + limit, finalResult.size());
+        List<NotificationDTO> pageResult = new ArrayList<>();
         if (start < end) {
-            finalResult = finalResult.subList(start, end);
-        } else {
-            finalResult = new ArrayList<>();
+            pageResult = finalResult.subList(start, end);
         }
 
-        // 6. 处理Redis离线消息和未读计数（全部读取后再删除，仅删除当前类型的计数）
-        if (!redisNotifications.isEmpty()) {
-            // 删除Redis中的离线消息（已合并到结果中，避免重复读取）
-            stringRedisTemplate.delete(offlineListKey);
-
-            // 只减少当前类型的未读计数，而非清零所有类型
-            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
+        // 6. 核心修复：批量更新已读状态（关键步骤）
+        if (!pageResult.isEmpty()) {
+            // 提取当前页所有通知ID
+            List<Long> notificationIds = pageResult.stream()
+                    .map(NotificationDTO::getNotificationId)
+                    .collect(Collectors.toList());
+            // 批量更新数据库is_read=1
+            notificationMapper.batchUpdateIsRead(notificationIds);
+            if (!redisNotifications.isEmpty()) {
+                stringRedisTemplate.delete(offlineListKey);
+            }
             String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + receiverId;
-
-            // 减少总未读计数
-            stringRedisTemplate.opsForValue().decrement(unreadKey, redisNotifications.size());
-            // 清除当前类型的未读计数
             stringRedisTemplate.delete(typeUnreadKey);
         }
-
-        return Result.ok(finalResult);
+        return Result.ok(pageResult);
     }
     public Result getCommentNotification(int offset, int limit) {
         Long receiverId = SecurityUtils.getCurrentUserId();
@@ -248,7 +245,7 @@ public class NotificationServiceImpl implements NotificationService {
         String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
         List<NotificationDTO> finalResult = new ArrayList<>();
 
-        // 1. 先从Redis查询所有离线点赞消息（全量获取，避免分页删除导致数据丢失）
+        // 1. 从Redis查询离线消息
         List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
         List<NotificationDTO> redisNotifications = new ArrayList<>();
         if (messageJsonList != null && !messageJsonList.isEmpty()) {
@@ -258,65 +255,62 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
 
-        // 2. 计算数据库查询的偏移量和数量（基于Redis消息总数调整）
+        // 2. 计算数据库查询参数
         int redisSize = redisNotifications.size();
-        int dbOffset = Math.max(0, offset - redisSize); // 若offset在Redis范围内，数据库从0开始查
-        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit)); // 计算需要从数据库补充的数量
+        int dbOffset = Math.max(0, offset - redisSize);
+        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit));
 
-        // 3. 从数据库查询点赞通知（包括已读和历史消息）
+        // 3. 从数据库查询消息
         List<NotificationDTO> dbNotifications = new ArrayList<>();
         if (dbLimit > 0) {
-            dbNotifications = notificationMapper.selectLikeNotificationDto(receiverId, dbOffset, dbLimit);
+            dbNotifications = notificationMapper.selectCommentNotificationDto(receiverId, dbOffset, dbLimit);
         }
 
-        // 4. 合并消息并按时间倒序排序（确保最新消息在前）
+        // 4. 合并并排序消息
         finalResult.addAll(redisNotifications);
         finalResult.addAll(dbNotifications);
-
-        // 去重（按通知ID，避免Redis和数据库重复存储）
         finalResult = finalResult.stream()
                 .collect(Collectors.toMap(
                         NotificationDTO::getNotificationId,
                         Function.identity(),
-                        (v1, v2) -> v1 // 重复时保留先出现的（通常是Redis中的未读消息）
+                        (v1, v2) -> v1
                 ))
                 .values().stream()
                 .sorted((d1, d2) -> d2.getCreatedAt().compareTo(d1.getCreatedAt()))
                 .collect(Collectors.toList());
 
-        // 5. 截取当前分页的结果
+        // 5. 截取分页结果
         int start = Math.min(offset, finalResult.size());
         int end = Math.min(offset + limit, finalResult.size());
+        List<NotificationDTO> pageResult = new ArrayList<>();
         if (start < end) {
-            finalResult = finalResult.subList(start, end);
-        } else {
-            finalResult = new ArrayList<>();
+            pageResult = finalResult.subList(start, end);
         }
 
-        // 6. 处理Redis离线消息和未读计数（全部读取后再删除，仅删除当前类型的计数）
-        if (!redisNotifications.isEmpty()) {
-            // 删除Redis中的离线消息（已合并到结果中，避免重复读取）
-            stringRedisTemplate.delete(offlineListKey);
-
-            // 只减少当前类型的未读计数，而非清零所有类型
-            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
+        // 6. 核心修复：批量更新已读状态（关键步骤）
+        if (!pageResult.isEmpty()) {
+            // 提取当前页所有通知ID
+            List<Long> notificationIds = pageResult.stream()
+                    .map(NotificationDTO::getNotificationId)
+                    .collect(Collectors.toList());
+            // 批量更新数据库is_read=1
+            notificationMapper.batchUpdateIsRead(notificationIds);
+            if (!redisNotifications.isEmpty()) {
+                stringRedisTemplate.delete(offlineListKey);
+            }
             String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + receiverId;
-
-            // 减少总未读计数
-            stringRedisTemplate.opsForValue().decrement(unreadKey, redisNotifications.size());
-            // 清除当前类型的未读计数
             stringRedisTemplate.delete(typeUnreadKey);
         }
-
-        return Result.ok(finalResult);
+        return Result.ok(pageResult);
     }
+    @Override
     public Result getMarkNotification(int offset, int limit) {
         Long receiverId = SecurityUtils.getCurrentUserId();
         String notificationType = "收藏";
         String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
         List<NotificationDTO> finalResult = new ArrayList<>();
 
-        // 1. 先从Redis查询所有离线点赞消息（全量获取，避免分页删除导致数据丢失）
+        // 1. 从Redis查询离线消息
         List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
         List<NotificationDTO> redisNotifications = new ArrayList<>();
         if (messageJsonList != null && !messageJsonList.isEmpty()) {
@@ -326,67 +320,152 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
 
-        // 2. 计算数据库查询的偏移量和数量（基于Redis消息总数调整）
+        // 2. 计算数据库查询参数
         int redisSize = redisNotifications.size();
-        int dbOffset = Math.max(0, offset - redisSize); // 若offset在Redis范围内，数据库从0开始查
-        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit)); // 计算需要从数据库补充的数量
+        int dbOffset = Math.max(0, offset - redisSize);
+        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit));
 
-        // 3. 从数据库查询点赞通知（包括已读和历史消息）
+        // 3. 从数据库查询消息
         List<NotificationDTO> dbNotifications = new ArrayList<>();
         if (dbLimit > 0) {
-            dbNotifications = notificationMapper.selectLikeNotificationDto(receiverId, dbOffset, dbLimit);
+            dbNotifications = notificationMapper.selectMarkNotificationDto(receiverId, dbOffset, dbLimit);
         }
 
-        // 4. 合并消息并按时间倒序排序（确保最新消息在前）
+        // 4. 合并并排序消息
         finalResult.addAll(redisNotifications);
         finalResult.addAll(dbNotifications);
-
-        // 去重（按通知ID，避免Redis和数据库重复存储）
         finalResult = finalResult.stream()
                 .collect(Collectors.toMap(
                         NotificationDTO::getNotificationId,
                         Function.identity(),
-                        (v1, v2) -> v1 // 重复时保留先出现的（通常是Redis中的未读消息）
+                        (v1, v2) -> v1
                 ))
                 .values().stream()
                 .sorted((d1, d2) -> d2.getCreatedAt().compareTo(d1.getCreatedAt()))
                 .collect(Collectors.toList());
 
-        // 5. 截取当前分页的结果
+        // 5. 截取分页结果
         int start = Math.min(offset, finalResult.size());
         int end = Math.min(offset + limit, finalResult.size());
+        List<NotificationDTO> pageResult = new ArrayList<>();
         if (start < end) {
-            finalResult = finalResult.subList(start, end);
-        } else {
-            finalResult = new ArrayList<>();
+            pageResult = finalResult.subList(start, end);
         }
 
-        // 6. 处理Redis离线消息和未读计数（全部读取后再删除，仅删除当前类型的计数）
+        // 6. 核心修复：批量更新已读状态（关键步骤）
+        if (!pageResult.isEmpty()) {
+            // 提取当前页所有通知ID
+            List<Long> notificationIds = pageResult.stream()
+                    .map(NotificationDTO::getNotificationId)
+                    .collect(Collectors.toList());
+            notificationMapper.batchUpdateIsRead(notificationIds);
+
         if (!redisNotifications.isEmpty()) {
-            // 删除Redis中的离线消息（已合并到结果中，避免重复读取）
             stringRedisTemplate.delete(offlineListKey);
-
-            // 只减少当前类型的未读计数，而非清零所有类型
-            String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId;
-            String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + receiverId;
-
-            // 减少总未读计数
-            stringRedisTemplate.opsForValue().decrement(unreadKey, redisNotifications.size());
-            // 清除当前类型的未读计数
-            stringRedisTemplate.delete(typeUnreadKey);
         }
-
-        return Result.ok(finalResult);
+        String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + receiverId;
+        stringRedisTemplate.delete(typeUnreadKey);
+    }
+        return Result.ok(pageResult);
     }
 
     @Override
-    public Result getAllNotification(int offset, int limit) {
+    public Result getUnreadLike() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        String notificationType = "点赞";
+        String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + userId;
+
+        // 1. 从Redis获取未读计数（处理null情况）
+        String unreadCountStr = stringRedisTemplate.opsForValue().get(typeUnreadKey);
+        Integer unreadCount;
+
+        if (unreadCountStr != null) {
+            // Redis有值，直接解析
+            try {
+                unreadCount = Integer.parseInt(unreadCountStr);
+            } catch (NumberFormatException e) {
+                // 若Redis值格式错误，默认查数据库
+                unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            }
+        } else {
+            // 2. Redis无值，从数据库查询
+            unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            // 3. 同步到Redis（可选，避免重复查询数据库）
+            stringRedisTemplate.opsForValue().set(typeUnreadKey, unreadCount.toString());
+        }
+
+        // 确保返回非null（默认0）
+        return Result.ok(unreadCount != null ? unreadCount : 0);
+    }
+
+    @Override
+    public Result getUnreadComment() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        String notificationType = "评论";
+        String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + userId;
+
+        // 1. 从Redis获取未读计数（处理null情况）
+        String unreadCountStr = stringRedisTemplate.opsForValue().get(typeUnreadKey);
+        Integer unreadCount;
+
+        if (unreadCountStr != null) {
+            // Redis有值，直接解析
+            try {
+                unreadCount = Integer.parseInt(unreadCountStr);
+            } catch (NumberFormatException e) {
+                // 若Redis值格式错误，默认查数据库
+                unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            }
+        } else {
+            // 2. Redis无值，从数据库查询
+            unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            // 3. 同步到Redis（可选，避免重复查询数据库）
+            stringRedisTemplate.opsForValue().set(typeUnreadKey, unreadCount.toString());
+        }
+
+        // 确保返回非null（默认0）
+        return Result.ok(unreadCount != null ? unreadCount : 0);
+    }
+
+    @Override
+    public Result getUnreadMark() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        String notificationType = "收藏";
+        String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + userId;
+
+        // 1. 从Redis获取未读计数（处理null情况）
+        String unreadCountStr = stringRedisTemplate.opsForValue().get(typeUnreadKey);
+        Integer unreadCount;
+
+        if (unreadCountStr != null) {
+            // Redis有值，直接解析
+            try {
+                unreadCount = Integer.parseInt(unreadCountStr);
+                System.out.println("redis有值，为"+unreadCountStr);
+            } catch (NumberFormatException e) {
+                // 若Redis值格式错误，默认查数据库
+                unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            }
+        } else {
+            // 2. Redis无值，从数据库查询
+            unreadCount = notificationMapper.selectCounts(notificationType, userId);
+            System.out.println("数据库有值"+unreadCount);
+            // 3. 同步到Redis（可选，避免重复查询数据库）
+            stringRedisTemplate.opsForValue().set(typeUnreadKey, unreadCount.toString());
+        }
+
+        // 确保返回非null（默认0）
+        return Result.ok(unreadCount != null ? unreadCount : 0);
+    }
+
+    public Result getNotification(int offset, int limit) {
         Long receiverId = SecurityUtils.getCurrentUserId();
-        String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + "*" + receiverId;
+        String notificationType = "公告";
+        String offlineListKey = RedisCacheConstants.NOTIFICATION_OFFLINE_PREFIX + notificationType + receiverId;
         List<NotificationDTO> finalResult = new ArrayList<>();
 
-        // 1. 先从Redis查询离线消息
-        List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1); // 先全量获取Redis中的离线消息
+        // 1. 从Redis查询离线消息
+        List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
         List<NotificationDTO> redisNotifications = new ArrayList<>();
         if (messageJsonList != null && !messageJsonList.isEmpty()) {
             for (String messageJson : messageJsonList) {
@@ -395,44 +474,61 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
 
-        // 2. 计算需要从数据库查询的实际偏移量（减去Redis中已包含的消息数量）
+        // 2. 计算数据库查询参数
         int redisSize = redisNotifications.size();
-        int dbOffset = Math.max(0, offset - redisSize); // 如果offset在Redis消息范围内，数据库从0开始查
-        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit)); // 计算数据库需要补充的数量
+        int dbOffset = Math.max(0, offset - redisSize);
+        int dbLimit = Math.max(0, limit - Math.min(redisSize - offset, limit));
 
-        // 3. 从数据库查询历史消息
+        // 3. 从数据库查询消息
         List<NotificationDTO> dbNotifications = new ArrayList<>();
         if (dbLimit > 0) {
-            dbNotifications = notificationMapper.selectAllNotificationDto(receiverId, dbOffset, dbLimit);
+            dbNotifications = notificationMapper.selectLikeNotificationDto(receiverId, dbOffset, dbLimit);
         }
 
-        // 4. 合并Redis和数据库的消息（按时间倒序，避免重复）
+        // 4. 合并并排序消息
         finalResult.addAll(redisNotifications);
         finalResult.addAll(dbNotifications);
-        // 去重（如果有重复存储的消息，比如Redis和DB都有）
         finalResult = finalResult.stream()
-                .collect(Collectors.toMap(NotificationDTO::getNotificationId, Function.identity(), (v1, v2) -> v1))
+                .collect(Collectors.toMap(
+                        NotificationDTO::getNotificationId,
+                        Function.identity(),
+                        (v1, v2) -> v1
+                ))
                 .values().stream()
-                .sorted((d1, d2) -> d2.getCreatedAt().compareTo(d1.getCreatedAt())) // 按创建时间倒序
+                .sorted((d1, d2) -> d2.getCreatedAt().compareTo(d1.getCreatedAt()))
                 .collect(Collectors.toList());
 
-        // 5. 截取当前分页需要的部分（offset到offset+limit）
-        if (finalResult.size() > offset) {
-            finalResult = finalResult.subList(offset, Math.min(offset + limit, finalResult.size()));
-        } else {
-            finalResult = new ArrayList<>();
+        // 5. 截取分页结果
+        int start = Math.min(offset, finalResult.size());
+        int end = Math.min(offset + limit, finalResult.size());
+        List<NotificationDTO> pageResult = new ArrayList<>();
+        if (start < end) {
+            pageResult = finalResult.subList(start, end);
         }
 
-        // 6. 清理Redis中的离线消息（全部读取后再删除，避免分页丢失）
+        // 6. 核心修复：批量更新已读状态（关键步骤）
+        if (!pageResult.isEmpty()) {
+            // 提取当前页所有通知ID
+            List<Long> notificationIds = pageResult.stream()
+                    .map(NotificationDTO::getNotificationId)
+                    .collect(Collectors.toList());
+            // 批量更新数据库is_read=1
+            notificationMapper.batchUpdateIsRead(notificationIds);
+        }
+
+        // 7. 清理Redis离线消息和未读计数
         if (!redisNotifications.isEmpty()) {
             stringRedisTemplate.delete(offlineListKey);
-            stringRedisTemplate.delete(RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + receiverId);
+
+            // 更新未读计数
+            String typeUnreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_PREFIX + notificationType + receiverId;
+            stringRedisTemplate.delete(typeUnreadKey);
         }
 
-        return Result.ok(finalResult);
+        return Result.ok(pageResult);
     }
 
-    @Override
+   /* @Override
     public Result getUnreadNotification() {
         Long userId = SecurityUtils.getCurrentUserId();
         String unreadKey = RedisCacheConstants.NOTIFICATION_UNREAD_TOTAL_PREFIX + userId;
@@ -451,7 +547,7 @@ public class NotificationServiceImpl implements NotificationService {
 
             return Result.ok(dbUnreadCount);
         }
-    }
+    }*/
 
     /**
      * 处理离线消息，接收者离线时存储到redis

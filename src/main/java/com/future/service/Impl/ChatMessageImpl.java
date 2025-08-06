@@ -1,24 +1,23 @@
 package com.future.service.Impl;
 
 import cn.hutool.json.JSONUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.MessageDTO;
+import com.future.domain.DTO.MessagePageDTO;
 import com.future.domain.Result;
 import com.future.mapper.ChatMessageMapper;
-import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
-import com.future.mapper.UserMapper;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatMessageService;
-import com.future.service.ChatRoomService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -33,25 +32,20 @@ public class ChatMessageImpl implements ChatMessageService {
     @Autowired
     private ChatMessageMapper chatMessageMapper;
     @Autowired
-    private ChatRoomMapper chatRoomMapper;
-    @Autowired
     private ChatRoomMemberMapper roomMemberMapper;
     @Autowired
-    private UserMapper userMapper;
-    @Autowired
     private ChatMemberService memberService;
-    @Autowired
-    private ChatRoomService roomService;
     @Override
     public void saveChatMessage(ChatMessage chatMessage) {
         if(chatMessage==null||chatMessage.getChatRoomId()==null||chatMessage.getSenderId()==null)
         {
             return;
         }
-        chatMessage.setSendTime(new Date());
-        chatMessage.setIsRead(0);
-        chatMessage.setMessageType(1);
         chatMessageMapper.insert(chatMessage);
+        List<Long> receiverIds = roomMemberMapper.selectUserIdByRoomId(chatMessage.getChatRoomId()).stream()
+                .filter(userId -> !userId.equals(chatMessage.getSenderId())) // 排除发送者
+                .collect(Collectors.toList());
+        chatMessageMapper.batchInsert(chatMessage.getId(),chatMessage.getChatRoomId(),receiverIds);
         long roomId = chatMessage.getChatRoomId();
         long messageId=chatMessage.getId();
         String messagekey= RedisCacheConstants.CHAT_MESSAGE_PREFIX+roomId+RedisCacheConstants.KEY_SEPARATOR+messageId;
@@ -65,129 +59,52 @@ public class ChatMessageImpl implements ChatMessageService {
     }
 
     @Override
-    public Result getChatMessage(Long roomId, Long messageId) {
-        try {
-            Long userId = SecurityUtils.getCurrentUserId();
-            boolean hasPermission = memberService.checkUserInRoom(userId, roomId);
-            if (!hasPermission) {
-                return Result.fail("无权访问该信息");
-            }
-            String keyPrefix = RedisCacheConstants.CHAT_MESSAGE_PREFIX + roomId + RedisCacheConstants.KEY_SEPARATOR;
-            ChatMessage chatMessage = cacheClient.queryWithPassThrough(
-                    keyPrefix,
-                    messageId,
-                    ChatMessage.class,
-                    id -> chatMessageMapper.selectByRoomIdAndMessageId(roomId, id),
-                    RedisCacheConstants.CACHE_NORMAL_TTL,
-                    TimeUnit.SECONDS
-            );
-            if (chatMessage == null) {
-                return Result.fail("消息不存在");
-            }
-            // 如果是未读消息，标记为已读并减少计数
-            if (chatMessage.getIsRead() == 0) {
-                chatMessage.setIsRead(1);
-                chatMessageMapper.updateById(chatMessage);
-                stringRedisTemplate.opsForValue().set(keyPrefix + messageId, JSONUtil.toJsonStr(chatMessage),
-                        RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
-                // 减少未读计数（关键）
-                String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
-                stringRedisTemplate.opsForValue().decrement(unreadKey);
-                log.info("用户[{}]标记消息[{}]为已读，未读计数-1", userId, messageId);
-            }
-            return Result.ok(chatMessage);
-        } catch (Exception e) {
-            log.error("获取消息失败", e);
-            return Result.fail("获取消息失败：" + e.getMessage());
-        }
-    }
-
-    @Override
-    public Result getHistoryMessages(Long roomId, Integer pageNum, Integer pageSize) {
+    @Transactional(rollbackFor = Exception.class)
+    public Result getMessages(Long roomId, Long lastMessageId, Integer pageSize) {
         try {
             Long userId = SecurityUtils.getCurrentUserId();
             if (!memberService.checkUserInRoom(userId, roomId)) {
                 return Result.fail("无权访问该聊天室消息");
             }
-
-            // 分页查询消息
-            Page<ChatMessage> page = new Page<>(pageNum, pageSize);
-            LambdaQueryWrapper<ChatMessage> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(ChatMessage::getChatRoomId, roomId)
-                    .orderByDesc(ChatMessage::getSendTime);
-            Page<ChatMessage> resultPage = chatMessageMapper.selectPage(page, queryWrapper);
-            List<ChatMessage> messages = resultPage.getRecords();
-
-            // 批量标记已读并减少计数
-            List<Long> unreadIds = messages.stream()
-                    .filter(msg -> msg.getIsRead() == 0)
-                    .map(ChatMessage::getId)
-                    .collect(Collectors.toList());
-            if (!unreadIds.isEmpty()) {
-                chatMessageMapper.batchUpdateIsRead(unreadIds, 1);
-                // 减少未读计数（批量减少，数量为未读消息数）
-                String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
-                stringRedisTemplate.opsForValue().decrement(unreadKey, unreadIds.size());
-                log.info("用户[{}]批量标记{}条消息为已读，未读计数减少{}", userId, unreadIds.size(), unreadIds.size());
+            if(pageSize==null||pageSize<0)
+            {
+                pageSize=20;
             }
-
-            return Result.ok(messages);
+            //最大不超过一百
+            pageSize=Math.min(pageSize,100);
+            List<MessageDTO> messageDTOS = chatMessageMapper.queryMessagesByCursor(roomId, lastMessageId, pageSize);
+            //空值处理
+            if(messageDTOS==null||messageDTOS.isEmpty())
+            {
+                MessagePageDTO emptyPage=new MessagePageDTO();
+                emptyPage.setMessages(Collections.emptyList());
+                emptyPage.setLastMessageId(null);
+                emptyPage.setHasMore(false);
+                return Result.ok(emptyPage);
+            }
+            //计算当前页的最后一条消息id
+            Long currentLastId=messageDTOS.get(messageDTOS.size()-1).getId();
+            //判断是否还有更多数据
+            Integer remaining = chatMessageMapper.countMessagesAfterCursor(roomId, currentLastId);
+            boolean hasMore=remaining>0;
+            //封装数据
+            MessagePageDTO emptyPage=new MessagePageDTO();
+            emptyPage.setMessages(messageDTOS);
+            emptyPage.setLastMessageId(currentLastId);
+            emptyPage.setHasMore(hasMore);
+            chatMessageMapper.updateUnread(userId,roomId);
+            String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
+            stringRedisTemplate.delete(unreadKey);
+            String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX +userId + ":" + roomId;
+            stringRedisTemplate.delete(offlineListKey);
+            return Result.ok(emptyPage);
         } catch (Exception e) {
             log.error("获取历史消息失败", e);
             return Result.fail("获取历史消息失败：" + e.getMessage());
         }
     }
 
-    @Override
-    public Result syncOffLineMessages() {
-        Long userId = SecurityUtils.getCurrentUserId();
-        try {
-            Map<Long, List<ChatMessage>> offlineMessages = new HashMap<>();
-            String offlineHashKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId;
-            Set<Object> roomIdObjects = stringRedisTemplate.opsForHash().keys(offlineHashKey);
-            if (roomIdObjects == null || roomIdObjects.isEmpty()) {
-                return Result.ok(offlineMessages);
-            }
-            Set<String> roomIdStrs = roomIdObjects.stream()
-                    .map(obj -> (String) obj)
-                    .collect(Collectors.toSet());
 
-            List<Long> messageIdsToUpdate = new ArrayList<>();
-            for (String roomIdStr : roomIdStrs) {
-                Long roomId = Long.parseLong(roomIdStr);
-                String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId + ":" + roomId;
-                List<String> messageJsonList = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
-                if (messageJsonList == null || messageJsonList.isEmpty()) {
-                    continue;
-                }
-
-                List<ChatMessage> messages = messageJsonList.stream()
-                        .map(json -> {
-                            ChatMessage msg = JSONUtil.toBean(json, ChatMessage.class);
-                            messageIdsToUpdate.add(msg.getId());
-                            return msg;
-                        })
-                        .collect(Collectors.toList());
-                offlineMessages.put(roomId, messages);
-
-                // 清除离线消息并重置未读计数（因为用户已查看）
-                stringRedisTemplate.delete(offlineListKey);
-                String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
-                stringRedisTemplate.delete(unreadKey); // 直接删除而非减1，因为批量同步后全部已读
-                stringRedisTemplate.opsForHash().delete(offlineHashKey, roomIdStr);
-                log.info("用户[{}]同步房间[{}]的离线消息，共{}条，未读计数清零", userId, roomId, messages.size());
-            }
-
-            if (!messageIdsToUpdate.isEmpty()) {
-                chatMessageMapper.batchUpdateIsRead(messageIdsToUpdate, 1);
-            }
-
-            return Result.ok(offlineMessages);
-        } catch (Exception e) {
-            log.error("同步离线消息失败", e);
-            return Result.fail("同步离线消息失败：" + e.getMessage());
-        }
-    }
     @Override
     public Result getUnrendCountByRoom(Long roomId) {
         Long userId=SecurityUtils.getCurrentUserId();
@@ -197,7 +114,16 @@ public class ChatMessageImpl implements ChatMessageService {
             }
             String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
             String countStr = stringRedisTemplate.opsForValue().get(unreadKey);
-            return Result.ok(countStr == null ? 0 : Integer.parseInt(countStr));
+            // 若 Redis 缓存未命中，从数据库查询并回写缓存
+            if (countStr == null) {
+                // 1. 从数据库查询未读消息数（需实现对应的 Mapper 方法）
+                int dbCount = chatMessageMapper.countUnreadOne(userId, roomId);
+                // 2. 回写 Redis 缓存（设置合理的过期时间，如 1 小时）
+                stringRedisTemplate.opsForValue().set(unreadKey, String.valueOf(dbCount), 1, TimeUnit.HOURS);
+                return Result.ok(dbCount);
+            }
+            // 缓存命中，直接返回
+            return Result.ok(Integer.parseInt(countStr));
         } catch (Exception e) {
             log.error("获取未读消息数失败", e);
             return Result.fail("获取未读消息数失败：" + e.getMessage());
@@ -206,50 +132,47 @@ public class ChatMessageImpl implements ChatMessageService {
 
     @Override
     public Result getAllUnreadCounts() {
-        Long userId=SecurityUtils.getCurrentUserId();
-        try {
-            Map<Long, Integer> unreadMap = new HashMap<>();
-            // 匹配该用户的所有未读计数Key
-            String pattern = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":*";
-            Set<String> keys = stringRedisTemplate.keys(pattern);
-
-            if (keys != null) {
-                for (String key : keys) {
-                    // 解析roomId（格式：chat:unread:userId:roomId → 索引3为roomId）
-                    String[] parts = key.split(RedisCacheConstants.KEY_SEPARATOR);
-                    if (parts.length < 4) {
+            Long userId = SecurityUtils.getCurrentUserId();
+            if (userId == null) {
+                return Result.fail("未获取到当前用户ID");
+            }
+            try {
+                Map<Long, Integer> unreadMap = new HashMap<>();
+                List<Long> roomIds = chatMessageMapper.roomList(userId);
+                for (Long roomId : roomIds) {
+                    // 2. 尝试从 Redis 获取未读数
+                    String key = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
+                    String countStr = stringRedisTemplate.opsForValue().get(key);
+                    if (countStr == null) {
+                        // 1. 从数据库查询未读消息数（需实现对应的 Mapper 方法）
+                        int dbCount = chatMessageMapper.countUnreadOne(userId, roomId);
+                        unreadMap.put(roomId,dbCount);
+                        // 2. 回写 Redis 缓存（设置合理的过期时间，如 1 小时）
+                        stringRedisTemplate.opsForValue().set(key, String.valueOf(dbCount), 1, TimeUnit.HOURS);
                         continue;
                     }
-                    Long roomId = Long.parseLong(parts[3]);
-                    String countStr = stringRedisTemplate.opsForValue().get(key);
-                    unreadMap.put(roomId, countStr == null ? 0 : Integer.parseInt(countStr));
+                    unreadMap.put(roomId,Integer.parseInt(countStr));
                 }
+                return Result.ok(unreadMap);
+            } catch (Exception e) {
+                log.error("获取所有未读消息数失败", e);
+                return Result.fail("获取所有未读消息数失败：" + e.getMessage());
             }
-            return Result.ok(unreadMap);
-        } catch (Exception e) {
-            log.error("获取所有未读消息数失败", e);
-            return Result.fail("获取所有未读消息数失败：" + e.getMessage());
         }
-    }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Result clearUnReadCount(Long roomId) {
         Long userId=SecurityUtils.getCurrentUserId();
         try {
             if (!memberService.checkUserInRoom(userId, roomId)) {
                 return Result.fail("无权操作该聊天室");
             }
-
             // 1. 清除Redis未读计数
             String unreadKey = RedisCacheConstants.CHAT_UNREAD_COUNT_PREFIX + userId + ":" + roomId;
             stringRedisTemplate.delete(unreadKey);
-
             // 2. 标记该房间所有未读消息为已读
-            List<Long> unreadMessageIds = chatMessageMapper.selectUnreadMessageIds(userId, roomId);
-            if (!unreadMessageIds.isEmpty()) {
-                chatMessageMapper.batchUpdateIsRead(unreadMessageIds, 1);
-            }
-
+            chatMessageMapper.updateUnread(userId,roomId);
             return Result.ok("未读消息已清零");
         } catch (Exception e) {
             log.error("清零未读消息失败", e);
@@ -266,7 +189,8 @@ public class ChatMessageImpl implements ChatMessageService {
         List<Long> receiverIds = roomMemberMapper.selectUserIdByRoomId(roomId).stream()
                 .filter(userId -> !userId.equals(senderId)) // 排除发送者
                 .collect(Collectors.toList());
-
+        log.info("当前聊天室 {} 的所有成员 userIds = {}", roomId, roomMemberMapper.selectUserIdByRoomId(roomId));
+        log.info("发送者 userId = {}, 排除后的接收者列表 = {}", senderId, receiverIds);
         for (Long receiverId : receiverIds) {
             // 1. 存储离线消息（仅对离线用户，在线用户走实时推送）
             String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + receiverId;

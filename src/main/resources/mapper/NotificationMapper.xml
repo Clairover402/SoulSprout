@@ -85,4 +85,20 @@
         is_read=0
         and receiver_id = #{receiverId}
     </select>
+    <update id="batchUpdateIsRead" parameterType="java.util.List">
+        UPDATE notification
+        SET is_read = 1
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+    <select id="selectCounts" resultType="java.lang.Integer">
+        select count(*) from
+        notification
+        where
+        is_read=0
+        and notification_type=#{type}
+        and user_id = #{receiverId}
+    </select>
 </mapper>

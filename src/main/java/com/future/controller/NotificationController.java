@@ -34,17 +34,23 @@ public class NotificationController {
     {
         return notificationService.getMarkNotification(offset,limit);
     }
-    @GetMapping("/getAllNotification")
-    @ApiOperation("获取所有未读通知")
-    public Result getAllNotification(@RequestParam(defaultValue = "0")int offset,
-                                     @RequestParam(defaultValue = "10")int limit)
-    {
-        return notificationService.getAllNotification(offset,limit);
-    }
-    @GetMapping("/getUnreadNotification")
-    @ApiOperation("获取未读系统消息数")
-    public Result getUnreadNotification(){
-        return notificationService.getUnreadNotification();
-    }
 
+    @GetMapping("/getUnreadLike")
+    @ApiOperation("获取点赞通知的未读消息数")
+    public Result  getLikCount()
+    {
+        return notificationService.getUnreadLike();
+    }
+    @GetMapping("/getUnreadComment")
+    @ApiOperation("获取评论通知的未读消息数")
+    public Result  getCommentCount()
+    {
+        return notificationService.getUnreadComment();
+    }
+    @GetMapping("/getUnreadMark")
+    @ApiOperation("获取收藏通知的未读消息数")
+    public Result  getMarkCount()
+    {
+        return notificationService.getUnreadMark();
+    }
 }
