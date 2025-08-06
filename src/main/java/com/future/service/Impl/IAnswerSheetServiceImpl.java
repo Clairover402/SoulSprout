@@ -184,15 +184,17 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Override
     public Result updateByT(Long id,String suggestion) {
-        UpdateWrapper<AnswerSheet> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.eq("questionnaire_id",id);
-        updateWrapper.set(suggestion != null && !suggestion.isEmpty(),"suggestion",suggestion);
-        boolean update = update(updateWrapper);
-        if(update){
-            return Result.ok("更新成功");
-        }else {
-            return Result.fail("建议不能为空或者答卷id不存在");
+        if(suggestion != null && !suggestion.isEmpty()){
+            UpdateWrapper<AnswerSheet> updateWrapper = new UpdateWrapper<>();
+            updateWrapper.eq("id",id);
+            log.info(suggestion);
+            updateWrapper.set("suggestion",suggestion);
+            boolean update = update(updateWrapper);
+            if(update){
+                return Result.ok("更新成功");
+            }return Result.fail("更新失败");
         }
+        return Result.fail("建议不能为空");
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {
