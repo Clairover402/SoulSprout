@@ -12,15 +12,11 @@ public interface ChatMessageService {
     /**
      * 从缓存中获取聊天信息
      */
-    Result getChatMessage(Long roomId, Long messageId);
+   // Result getChatMessage(Long roomId, Long messageId);
     /**
      * 获取聊天室历史消息(分页）
      */
-    Result getHistoryMessages(Long roomId,Integer pageNum,Integer pageSize);
-    /**
-     * 处理离线消息(用户上线时调用)
-     */
-    Result syncOffLineMessages();
+    Result getMessages(Long roomId, Long lastMessageId, Integer pageSize);
     //未读消息操作
     /**
      * 获取用户在指定聊天室的未读消息

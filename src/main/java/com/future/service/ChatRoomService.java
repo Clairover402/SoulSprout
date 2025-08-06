@@ -10,11 +10,6 @@ public interface ChatRoomService {
      */
     void saveChatRoom(ChatRoom chatroom);
     /**
-     * 从缓存中获取聊天室信息
-     */
-    Result getChatRoom(Long roomId);
-
-    /**
      * 获取用户加入的所有聊天室
      * @return
      */
@@ -41,4 +36,8 @@ public interface ChatRoomService {
      * 心理医生查看做心理咨询的用户的心理报告
      */
     Result DoctorsList();
+    /**
+     * 获取老师管理的班级列表
+     */
+    Result classList();
 }

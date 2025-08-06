@@ -13,42 +13,20 @@ public class ChatMessageController {
     @Autowired
     private ChatMessageService messageService;
     /**
-     * 获取聊天室历史消息(分页)
+     * 获取聊天室消息(游标分页)
      *
      * @param roomId   聊天室ID
-     * @param pageNum  页码
+     * @param lastMessageId 游标：上一页最后一条消息的id,首次查询可以不传
      * @param pageSize 每页大小
      * @return 历史消息列表
      */
-    @GetMapping("/history")
-    @ApiOperation("获取聊天室历史消息(分页)")
-    public Result getHistoryMessages(
+    @GetMapping("/getmessage")
+    @ApiOperation("获取聊天室消息")
+    public Result getMessages(
             @RequestParam("roomId") Long roomId,
-            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(value = "lastMessageId", required = false)Long lastMessageId,
             @RequestParam(defaultValue = "20") Integer pageSize) {
-        return messageService.getHistoryMessages(roomId, pageNum, pageSize);
-    }
-
-    /**
-     * 用户上线时同步离线消息
-     *
-     * @return 离线消息列表(按聊天室分组)
-     */
-    @PostMapping("/sync-offline")
-    @ApiOperation("用户上线时同步离线消息")
-    public Result syncOffLineMessages() {
-        return messageService.syncOffLineMessages();
-    }
-    /**
-     * 获取单条聊天消息
-     * @param roomId 聊天室ID
-     * @param messageId 消息ID
-     * @return 消息内容
-     */
-    @GetMapping("/messages")
-    @ApiOperation("获取单条聊天消息并标记为已读")
-    public Result getChatMessage(@RequestParam Long roomId, @RequestParam Long messageId) {
-        return messageService.getChatMessage(roomId, messageId);
+        return messageService.getMessages(roomId, lastMessageId, pageSize);
     }
     /**
      * 获取用户在指定聊天室的未读消息数

@@ -15,8 +15,8 @@ public class ChatRoom {
     private Long Id;
     @ApiModelProperty("聊天室名字")
     private String roomName;
-    @ApiModelProperty("类型(0=班级，1=私聊，2=咨询）")
-    private int roomType;
+    @ApiModelProperty("类型(私聊/群聊/心理咨询")
+    private String roomType;
     @ApiModelProperty("关联班级id,班级类型时非空")
     private Long classId;
     @ApiModelProperty("创建者id,关联user表")

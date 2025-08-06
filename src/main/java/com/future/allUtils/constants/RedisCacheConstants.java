@@ -171,7 +171,7 @@ public class RedisCacheConstants {
     /**
      * 按类型获取未读消息数
      */
-    public static final String NOTIFICATION_UNREAD_PREFIX="notification:unread:"+KEY_SEPARATOR;
+    public static final String NOTIFICATION_UNREAD_PREFIX="notification:unread"+KEY_SEPARATOR;
     public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀

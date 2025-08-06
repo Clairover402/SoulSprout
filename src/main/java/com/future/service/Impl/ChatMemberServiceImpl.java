@@ -2,12 +2,10 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.allUtils.constants.RedisCacheConstants;
-import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.MembersDTO;
 import com.future.domain.DTO.PeopleDTO;
-import com.future.mapper.ChatMessageMapper;
 import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.UserMapper;
@@ -26,19 +24,13 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ChatMemberServiceImpl implements ChatMemberService {
     @Autowired
-    private CacheClient cacheClient;
-    @Autowired
     private StringRedisTemplate stringRedisTemplate;
-    @Autowired
-    private ChatMessageMapper chatMessageMapper;
     @Autowired
     private ChatRoomMapper chatRoomMapper;
     @Autowired
     private ChatRoomMemberMapper roomMemberMapper;
     @Autowired
     private UserMapper userMapper;
-    @Autowired
-    private ChatMemberService chatService;
 
     @Override
     @Transactional

@@ -35,9 +35,10 @@ public interface NotificationService {
      Result getLikeNotification(int offset, int limit);
      Result getCommentNotification(int offset, int limit);
      Result getMarkNotification(int offset, int limit);
-     Result getAllNotification(int offset,int limit);
     /**
      * 获取系统未读通知总数
      */
-    Result getUnreadNotification();
+    Result getUnreadLike();
+    Result getUnreadComment();
+    Result getUnreadMark();
 }

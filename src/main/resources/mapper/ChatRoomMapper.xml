@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.ChatRoomMapper">
+    <select id="selectAllChatList" resultType="com.future.domain.DTO.ChatListDTO">
+        SELECT
+        cr.id AS chatRoomId,
+        (SELECT cm.content
+        FROM chat_message cm
+        WHERE cm.chat_room_id = cr.id
+        ORDER BY cm.send_time DESC
+        LIMIT 1) AS lastMessage,
+        cr.room_type AS type,
+        CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN u.id END AS targetUserId,
+        CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN u.avatar END AS targetUserAvatar,
+        CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN u.username END AS targetUsername,
+        CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN crm.is_online END AS targetIsOnline,
+        CASE WHEN cr.room_type = '群聊' THEN cr.room_name END AS groupName
+        FROM
+        chat_room cr
+        INNER JOIN chat_room_member crm_current
+        ON cr.id = crm_current.chat_room_id
+        AND crm_current.user_id = #{currentUserId}
+        LEFT JOIN chat_room_member crm
+        ON cr.id = crm.chat_room_id
+        AND crm.user_id != #{currentUserId}
+        LEFT JOIN user u
+        ON crm.user_id = u.id
+        WHERE
+        cr.room_type IN ('私聊', '群聊', '心理咨询')
+        -- 核心修改：按类型动态分组
+        GROUP BY
+        cr.id,  -- 群聊只按聊天室ID分组（唯一）
+        CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN crm.user_id END  -- 私聊额外按成员ID分组
+        ORDER BY
+        (SELECT cm.send_time
+        FROM chat_message cm
+        WHERE cm.chat_room_id = cr.id
+        ORDER BY cm.send_time DESC
+        LIMIT 1) DESC
+    </select>
+    <select id="classListByteacherId" resultType="com.future.domain.Class">
+        select * from class
+        where
+        teacher_id=#{teacherId}
+    </select>
+</mapper>
