@@ -2,8 +2,6 @@ package com.future.domain.vo;
 
 
 
-import com.future.allUtils.utils.DateUtil;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,6 +14,14 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class AnswerSheetVO {
+    /**
+     * 学生头像
+     */
+     private String avatar;
+    /**
+     * 学生的id
+     */
+    private Long userId;
     /**
      * 学生姓名
      */

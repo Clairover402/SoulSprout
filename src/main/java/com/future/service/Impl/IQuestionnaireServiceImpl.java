@@ -441,6 +441,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString()).toString();
                 GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
                 map.put("answerSheetVO",answerSheetVO);
+                map.put("msg","已提交");
             }
         }
         if(questionnaireVO == null){

@@ -5,6 +5,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.SecurityUtils;
@@ -156,6 +157,42 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         PageInfo<HealthDetailVO> pageInfo = new PageInfo<>(collect);
         log.info(JSONUtil.toJsonStr(pageInfo));
         return Result.ok(pageInfo);
+    }
+
+    @Override
+    public Result getSingle(Integer pageNum,Integer pageSize,Long id) {
+        if(!accessPage(pageNum,pageSize)){
+            return Result.fail("参数传递错误");
+        }
+        int startIndex = (pageNum - 1) * pageSize;
+        Map<String ,Object> mp =new HashMap<>();
+        mp.put("start_index",startIndex);
+        mp.put("page_size",pageSize);
+        mp.put("questionnaire_id",id);
+        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(mp);
+        Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("questionnaire_id", id));
+        Long num = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().lt("total_score", 45));
+        PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
+        pageDTO.setRows(healthDetailByPage);
+        pageDTO.setTotal(l);
+        pageDTO.setTotalPage((long) Math.ceil((double) l /healthDetailByPage.size()));
+        mp.clear();
+        mp.put("pageDTO",pageDTO);
+        mp.put("warning",num);
+        return Result.ok(mp);
+    }
+
+    @Override
+    public Result updateByT(Long id,String suggestion) {
+        UpdateWrapper<AnswerSheet> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("questionnaire_id",id);
+        updateWrapper.set(suggestion != null && !suggestion.isEmpty(),"suggestion",suggestion);
+        boolean update = update(updateWrapper);
+        if(update){
+            return Result.ok("更新成功");
+        }else {
+            return Result.fail("建议不能为空或者答卷id不存在");
+        }
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

@@ -4,6 +4,7 @@ package com.future.controller;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.vo.QuestionnaireVO;
+import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -19,6 +20,9 @@ import java.io.UnsupportedEncodingException;
 public class QuestionnaireControllerForT {
     @Resource
     private IQuestionnaireService questionnaireService;
+
+    @Resource
+    private IAnswerSheetService answerSheetService;
 
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
@@ -75,6 +79,20 @@ public class QuestionnaireControllerForT {
                                @PathVariable Integer pageSize,
                                @RequestParam(required = false)String title) {
         return questionnaireService.getPublished(pageNum,pageSize,title);
+    }
+
+
+    @GetMapping("/single/{id}/{pageNum}/{pageSize}")
+    @ApiOperation("单个问卷 ：学生作答详情")
+    public Result single(@PathVariable("id") Long id,@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
+        return answerSheetService.getSingle(pageNum,pageSize,id);
+    }
+
+    @PutMapping("/suggest/{answerSheetId}")
+    @ApiOperation("给学生建议")
+    public Result suggest(@PathVariable("answerSheetId") Long id,
+                          @RequestParam String suggestion) {
+        return answerSheetService.updateByT(id,suggestion);
     }
 
 
