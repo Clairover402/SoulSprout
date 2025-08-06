@@ -22,6 +22,7 @@ public class PsychologicalKnowledgeController {
 
     @PostMapping("/publish")
     @ApiOperation("发布心理知识")
+    //@PreAuthorize("hasAuthority('psychologist:article:publish') or hasAuthority('teacher:article:publish')")
     public Result add(@RequestBody PsychologicalKnowledgeDTO knowledge){
         return psychologicalKnowledgeService.saveKnowledge(knowledge);
     }
@@ -34,6 +35,7 @@ public class PsychologicalKnowledgeController {
 
     @DeleteMapping("/delete/{id}")
     @ApiOperation("删除心理知识")
+   // @PreAuthorize("hasAuthority('psychologist:article:publish') or hasAuthority('teacher:article:publish')")
     public Result delete(@PathVariable("id") Long id) {
         return psychologicalKnowledgeService.removeKnowledge(id);
     }
@@ -53,7 +55,7 @@ public class PsychologicalKnowledgeController {
    }
 
 
-   @GetMapping("/update/{id}")
+    @GetMapping("/update/{id}")
     @ApiOperation("更新心理知识")
     public Result update(@RequestBody PsychologicalKnowledgeDTO knowledgeDTO,@PathVariable("id") Long id) {
         return psychologicalKnowledgeService.updateKnowledge(knowledgeDTO,id);
