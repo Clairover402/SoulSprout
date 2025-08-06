@@ -19,8 +19,4 @@ public class PsyKnowledgeQuery extends PageQuery {
     private String content;
     @ApiModelProperty("知识库作者")
     private Long authorId;
-    @ApiModelProperty("知识库创建时间")
-    private LocalDate startTime;
-    @ApiModelProperty("知识库更新时间")
-    private LocalDate endTime;
 }

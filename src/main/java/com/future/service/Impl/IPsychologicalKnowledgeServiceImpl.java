@@ -5,6 +5,7 @@ import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.ObjectUtil;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
@@ -18,6 +19,7 @@ import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
 import com.future.service.IPsychologicalKnowledgeService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -31,14 +33,15 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.PSYCHOLOGICAL_KNOWLEDGE_KEY;
 
 @Service
+@Slf4j
 public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<PsychologicalKnowledgeMapper, PsychologicalKnowledge> implements IPsychologicalKnowledgeService {
-     @Resource
-     private CacheClient cacheClient;
+
      @Autowired
      private StringRedisTemplate stringRedisTemplate;
 
@@ -52,36 +55,65 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String encodeUrlSafe = Base64.encodeUrlSafe(knowledgeDTO.getContent());
 
         PsychologicalKnowledge knowledge = new PsychologicalKnowledge();
+        List<String> tag = knowledgeDTO.getTag();
+         StringBuffer sb = new StringBuffer();
+         for(int i=0;i<tag.size();i++){
+             sb.append(tag.get(i));
+             if(i != tag.size()-1){
+                 sb.append(",");
+             }
+         }
+         log.info(sb.toString());
+
         //3.文章入数据库
         boolean save = save(knowledge
                 .setAuthorId(currentUserId)
                 .setTitle(knowledgeDTO.getTitle())
                 .setKnowledgeType(knowledgeDTO.getKnowledgeType())
                 .setContent(encodeUrlSafe)
+                .setTag(sb.toString())
                 .setViews(0)
         );
         //4.缓存入数据库
-        if(save){
+        /*if(save){
             PsyKnowledgeVO psyKnowledgeVO = BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
             LocalDateTime now = LocalDateTime.now();
-            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
+            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
         }else {
             return Result.fail("发布失败");
-        }
+        }*/
         return Result.ok("发布成功");
     }
-    //TODO : 获取哪些信息
+
     @Override
     public Result getKnowledge(Long id) {
-        PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
+        /*PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
         if(ObjectUtil.isNull(knowledge)) {
             knowledge = baseMapper.selectById(id);
             if (ObjectUtil.isNotNull(knowledge)) {
                 //缓存入数据库
-                cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY + knowledge.getId(), knowledge, 30L, TimeUnit.DAYS);
+                cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX + knowledge.getId(), knowledge, 30L, TimeUnit.DAYS);
             }
-            return Result.fail("获取失败");
+            if(ObjectUtil.isNull(knowledge)){
+                return Result.fail("心理知识不存在");
+            }
+        }*/
+        PsychologicalKnowledge   knowledge = baseMapper.selectById(id);
+        if(knowledge == null){
+            return Result.fail("参数传递错误，心理知识不存在或者已被删除");
         }
+        //更新数据库
+        UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("id",id);
+        updateWrapper.setSql("views= views+1");
+
+        int update = baseMapper.update(knowledge, updateWrapper);
+        if(update<0){
+            return Result.fail("更新失败");
+        }
+        log.info("kowledge :{}", Base64.decodeStr(knowledge.getContent()));
+
+       // cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),knowledge.setViews(knowledge.getViews()+1),30L, TimeUnit.DAYS);
         return Result.ok( knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
     }
 
@@ -114,17 +146,14 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String title = query.getTitle();
         String content = query.getContent();
         Long authorId = query.getAuthorId();
-        LocalDate startTime = query.getStartTime();
-        LocalDate endTime = query.getEndTime();
-
 
         Page<PsychologicalKnowledge> page = query.toMpPage();
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(type!= null,PsychologicalKnowledge::getKnowledgeType,type)
                 .in(title!= null,PsychologicalKnowledge::getTitle,title)
                 .in(content!= null,PsychologicalKnowledge::getContent,content)
-                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId)
-                .between((startTime!= null && endTime != null) && startTime.isBefore(endTime),PsychologicalKnowledge::getCreatedAt,startTime,endTime);
+                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId);
+
 
         // 2.查询
         page(page,wrapper);
@@ -143,9 +172,11 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
     public Result PsyKnowledge(String type){
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(PsychologicalKnowledge::getKnowledgeType,type);
+        wrapper.like(PsychologicalKnowledge::getKnowledgeType,type);
         // 查询符合条件的所有心理知识
         List<PsychologicalKnowledge> knowledgeList = list(wrapper);
+        log.info(knowledgeList.toString());
+
 
         // 检查列表是否为空
         if (knowledgeList.isEmpty()) {
@@ -154,6 +185,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
         // 生成随机索引
         int randomIndex = new Random().nextInt(knowledgeList.size());
+        log.info(randomIndex+"");
         PsychologicalKnowledge randomKnowledge = knowledgeList.get(randomIndex);
 
         return Result.ok(randomKnowledge);

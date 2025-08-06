@@ -24,14 +24,12 @@ public class Article {
     private String title;
     @ApiModelProperty("文章内容")
     private String content;
-    @ApiModelProperty(value = "文章图片url")
-    private String imageUrl;
     @ApiModelProperty("作者ID")
     private Long authorId;
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
-    private Long categoryId;
+        private Long categoryId;
     @ApiModelProperty("是否审核通过")
     private Integer isApproved;
     @ApiModelProperty("创建时间")
@@ -40,10 +38,13 @@ public class Article {
     private LocalDateTime updatedAt;
     @ApiModelProperty("浏览量")
     private Long views;
-    @TableField(exist = false)
-    private List<Long> tagIds;
     @ApiModelProperty("点赞数")
     private Long likeCount;
 
+    @ApiModelProperty("收藏数")
+    private Long collectionCount;
+    @TableField(exist = false)
+    @ApiModelProperty("标签ID")
+    private List<Long> tagIds;
 
 }

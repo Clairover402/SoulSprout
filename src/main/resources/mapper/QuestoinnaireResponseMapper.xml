@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.QuestionnaireResponseMapper">
+
+    <select id="selectByPage" resultType="com.future.domain.QuestionnaireResponse">
+        select
+            qr.total_num,
+            qr.answered_num,
+            qr.score,
+            qr.questionnaire_id,
+            q.start_at,
+            u.real_name as creatorName
+        from questionnaire_response qr
+        left join questionnaire q on qr.questionnaire_id = q.id
+        left join user u on q.creator_id = u.id
+        order by q.start_at desc
+        limit #{start_index}, #{page_size}
+    </select>
+</mapper>

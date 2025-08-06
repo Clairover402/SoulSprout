@@ -11,4 +11,7 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
     Result getEveryAverage(Integer pageNum, Integer pageSize);
 
     Result getMyHistoryScore(Integer pageNum ,Integer pageSize);
+
+    Result getHealthTable(Integer pageNum, Integer pageSize,String realName);
+
 }

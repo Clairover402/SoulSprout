@@ -48,7 +48,7 @@ public class QuestionnaireControllerForT {
 
 
     @GetMapping("/draft/{pageNum}/{pageSize}/{publishStatus}")
-    @ApiOperation("获取草稿或者已发布的问卷")
+    @ApiOperation("获取草稿")
     public Result draft(@PathVariable("pageNum") Integer pageNum,
                         @PathVariable("pageSize") Integer pageSize,
                         @PathVariable("publishStatus") Integer publishStatus) {
@@ -67,6 +67,13 @@ public class QuestionnaireControllerForT {
     public Result getQuestionnaireByLink(String link) throws UnsupportedEncodingException {
         return questionnaireService.getByLink(link);
     }
+
+    @GetMapping("/published/{pageNum}/{pageSize}")
+    @ApiOperation("获取已发布的问卷")
+    public Result getPublished(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
+        return questionnaireService.getPublished(pageNum,pageSize);
+    }
+
 
 
 

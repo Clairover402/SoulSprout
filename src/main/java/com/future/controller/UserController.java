@@ -1,6 +1,7 @@
 package com.future.controller;
 
 
+import com.future.domain.DTO.CollectionDTO;
 import com.future.domain.DTO.LikeDTO;
 import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.RoleCertificationDTO;
@@ -60,10 +61,39 @@ public class UserController {
             value="获取用户点赞列表",
             notes = "只需要传类型targetTypeId"
     )
-    @GetMapping("/getUserLikeList")
-    public Result getUserLikeList(LikeDTO dto
+    @PostMapping("/getUserLikeList")
+    public Result getUserLikeList(@RequestBody LikeDTO dto
                     ,@RequestParam(defaultValue = "1") Integer pageNum
                     ,@RequestParam(defaultValue = "10")Integer pageSize) {
         return userService.getUserLikeList(dto,pageNum,pageSize);
+    }
+
+    @ApiOperation(
+            value="收藏",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/collection")
+    public Result collection(@RequestBody CollectionDTO dto) {
+        return userService.collection(dto);
+    }
+
+    @ApiOperation(
+            value="取消收藏",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/cancelCollection")
+    public Result cancelCollection(@RequestBody CollectionDTO dto) {
+        return userService.cancelCollection(dto);
+    }
+
+    @ApiOperation(
+            value="获取用户收藏列表",
+            notes = "只需要传类型targetTypeId"
+    )
+    @PostMapping("/getUserCollectionList")
+    public Result getUserCollectionList(@RequestBody CollectionDTO dto
+            ,@RequestParam(defaultValue = "1") Integer pageNum
+            ,@RequestParam(defaultValue = "10")Integer pageSize) {
+        return userService.getUserCollectionList(dto,pageNum,pageSize);
     }
 }

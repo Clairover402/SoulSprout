@@ -24,16 +24,26 @@ public class HealthController {
     }
 
     @GetMapping("/average")
-    @ApiOperation("获取所有学生的平均分数")
+    @ApiOperation("获取每天的平均分数")
     public Result getAverageScore() {
         return questionnaireService.getAverageScore();
     }
 
     @GetMapping("/everyAverage/{pageNum}/{pageSize}")
-    @ApiOperation("获取所有学生的每个问卷的平均分数")
+    @ApiOperation("获取每个问卷的平均分数")
     public Result getEveryAverage(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
         return   answerSheetService.getEveryAverage(pageNum,pageSize);
     }
+
+    @GetMapping("/page/{pageNum}/{pageSize}")
+    @ApiOperation("学生健康情况表")
+    public Result getPage(@PathVariable("pageNum") Integer pageNum,
+                          @PathVariable("pageSize") Integer pageSize,
+                          @RequestParam(required = false) String realName) {
+        return answerSheetService.getHealthTable(pageNum,pageSize,realName);
+    }
+
+
 
 
 

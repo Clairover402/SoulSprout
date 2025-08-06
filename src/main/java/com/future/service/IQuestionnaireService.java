@@ -32,4 +32,6 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
 
     Result getDraftOrPublish(Integer pageNum ,Integer pageSize,Integer publishStatus);
 
+    Result getPublished(Integer pageNum, Integer pageSize);
+
 }

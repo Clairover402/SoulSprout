@@ -43,4 +43,6 @@ public class Questionnaire {
     private LocalDateTime expiredAt;
     @ApiModelProperty("问卷开始时间")
     private LocalDateTime startAt;
+    @ApiModelProperty("总分")
+    private Integer totalScore;
 }
