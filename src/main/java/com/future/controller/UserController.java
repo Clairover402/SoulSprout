@@ -61,7 +61,7 @@ public class UserController {
             value="获取用户点赞列表",
             notes = "只需要传类型targetTypeId"
     )
-    @GetMapping("/getUserLikeList")
+    @PostMapping("/getUserLikeList")
     public Result getUserLikeList(@RequestBody LikeDTO dto
                     ,@RequestParam(defaultValue = "1") Integer pageNum
                     ,@RequestParam(defaultValue = "10")Integer pageSize) {
@@ -90,7 +90,7 @@ public class UserController {
             value="获取用户收藏列表",
             notes = "只需要传类型targetTypeId"
     )
-    @GetMapping("/getUserCollectionList")
+    @PostMapping("/getUserCollectionList")
     public Result getUserCollectionList(@RequestBody CollectionDTO dto
             ,@RequestParam(defaultValue = "1") Integer pageNum
             ,@RequestParam(defaultValue = "10")Integer pageSize) {
