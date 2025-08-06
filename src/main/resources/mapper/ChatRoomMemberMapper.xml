@@ -64,7 +64,7 @@
         u.avatar AS avatar,
         u.username AS username,
         crm.user_id AS userId,
-        crm.is_online AS isOnline,
+        crm.is_online AS isOnline
         FROM chat_room_member crm
         INNER JOIN user u
         ON u.id = crm.user_id
