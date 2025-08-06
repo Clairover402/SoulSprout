@@ -14,7 +14,7 @@ import java.util.List;
 public interface IQuestionnaireService extends IService<Questionnaire> {
     Result publish(QuestionnaireDTO questionnaire);
 
-    Result updateQuestionnaire(QuestionnaireVO questionnaireVO, Long questionnaireId);
+    Result updateQuestionnaire(QuestionnaireDTO questionnaireDTO, Long questionnaireId);
 
     Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId);
 
@@ -30,8 +30,8 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result saveLink(Long id) throws UnsupportedEncodingException;
     Result getByLink(String link) throws UnsupportedEncodingException;
 
-    Result getDraftOrPublish(Integer pageNum ,Integer pageSize,Integer publishStatus);
+    Result getDraftOrPublish(Integer pageNum ,Integer pageSize);
 
-    Result getPublished(Integer pageNum, Integer pageSize);
+    Result getPublished(Integer pageNum, Integer pageSize,String title);
 
 }

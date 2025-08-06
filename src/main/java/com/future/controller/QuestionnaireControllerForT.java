@@ -32,9 +32,10 @@ public class QuestionnaireControllerForT {
     @ApiOperation("更新问卷")
 
    // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
-    public Result update(@RequestBody QuestionnaireVO questionnaireVO , @PathVariable Long questionnaireId) {
-        return questionnaireService.updateQuestionnaire(questionnaireVO,questionnaireId);
+    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO , @PathVariable Long questionnaireId) {
+        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
     }
+
 
 
 
@@ -47,12 +48,12 @@ public class QuestionnaireControllerForT {
 
 
 
-    @GetMapping("/draft/{pageNum}/{pageSize}/{publishStatus}")
+    @GetMapping("/draft/{pageNum}/{pageSize}")
     @ApiOperation("获取草稿")
     public Result draft(@PathVariable("pageNum") Integer pageNum,
-                        @PathVariable("pageSize") Integer pageSize,
-                        @PathVariable("publishStatus") Integer publishStatus) {
-        return questionnaireService.getDraftOrPublish(pageNum,pageSize ,publishStatus);
+                        @PathVariable("pageSize") Integer pageSize
+                        ) {
+        return questionnaireService.getDraftOrPublish(pageNum,pageSize);
     }
 
 
@@ -69,9 +70,11 @@ public class QuestionnaireControllerForT {
     }
 
     @GetMapping("/published/{pageNum}/{pageSize}")
-    @ApiOperation("获取已发布的问卷")
-    public Result getPublished(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
-        return questionnaireService.getPublished(pageNum,pageSize);
+    @ApiOperation("获取已发布的问卷列表")
+    public Result getPublished(@PathVariable Integer pageNum,
+                               @PathVariable Integer pageSize,
+                               @RequestParam(required = false)String title) {
+        return questionnaireService.getPublished(pageNum,pageSize,title);
     }
 
 
