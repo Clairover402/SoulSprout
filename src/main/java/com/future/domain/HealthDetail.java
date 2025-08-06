@@ -15,8 +15,9 @@ import java.time.LocalDateTime;
 public class HealthDetail {
     private Long id;
     private String realName;
-    private Integer userId;
+    private Long userId;
     private String className;
-    private Integer averageScore;
+    private Integer score;
     private LocalDateTime completedAt;
+    private String avatar;
 }

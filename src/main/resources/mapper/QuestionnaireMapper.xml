@@ -21,6 +21,7 @@
         </resultMap>
     <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
         <result property="title" column="title"/>
+        <result property="totalScore" column="total_score"/>
         <result property="className" column="class_name"/>
         <result property="creatorName" column="creator_name"/>
         <result property="expiredAt" column="expired_at"/>
@@ -47,6 +48,7 @@
     <select id="selectQuestionnaireById" resultMap="QuestionnaireVoDetailResultMap">
         SELECT
             qn.title,
+            qn.total_score,
             qn.description,
             qn.is_published,
             qn.class_name,
