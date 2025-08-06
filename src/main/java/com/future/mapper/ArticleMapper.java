@@ -20,4 +20,18 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int updateLikeCount(@Param("articleId") Long articleId,
                         @Param("oldCount") Long oldCount,
                         @Param("newCount") long newCount);
+
+
+    /**
+     * 乐观锁更新收藏数
+     * @param articleId 文章ID
+     * @param oldCount 旧的收藏数（用于乐观锁匹配）
+     * @param newCount 新的收藏数
+     * @return 影响行数（0表示更新失败）
+     */
+    @Update("UPDATE article SET collection_count = #{newCount} " +
+    " where id=#{articleId} and collection_count= #{oldCount}")
+    int updateCollectionCount(@Param("articleId") Long articleId,
+                              @Param("oldCount") Long oldCount,
+                              @Param("newCount") long newCount);
 }
