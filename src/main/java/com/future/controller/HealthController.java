@@ -35,6 +35,14 @@ public class HealthController {
         return   answerSheetService.getEveryAverage(pageNum,pageSize);
     }
 
+    @GetMapping("/page/{pageNum}/{pageSize}")
+    @ApiOperation("学生健康情况表")
+    public Result getPage(@PathVariable("pageNum") Integer pageNum,
+                          @PathVariable("pageSize") Integer pageSize,
+                          @RequestParam(required = false) String realName) {
+        return answerSheetService.getHealthTable(pageNum,pageSize,realName);
+    }
+
 
 
 

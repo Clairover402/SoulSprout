@@ -19,6 +19,7 @@ import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
 import com.future.service.IPsychologicalKnowledgeService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -32,11 +33,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.PSYCHOLOGICAL_KNOWLEDGE_KEY;
 
 @Service
+@Slf4j
 public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<PsychologicalKnowledgeMapper, PsychologicalKnowledge> implements IPsychologicalKnowledgeService {
      @Resource
      private CacheClient cacheClient;
@@ -53,33 +56,44 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String encodeUrlSafe = Base64.encodeUrlSafe(knowledgeDTO.getContent());
 
         PsychologicalKnowledge knowledge = new PsychologicalKnowledge();
+        List<String> tag = knowledgeDTO.getTag();
+         StringBuffer sb = new StringBuffer();
+         for(int i=0;i<tag.size();i++){
+             sb.append(tag.get(i));
+             if(i != tag.size()-1){
+                 sb.append(",");
+             }
+         }
+         log.info(sb.toString());
+
         //3.文章入数据库
         boolean save = save(knowledge
                 .setAuthorId(currentUserId)
                 .setTitle(knowledgeDTO.getTitle())
                 .setKnowledgeType(knowledgeDTO.getKnowledgeType())
                 .setContent(encodeUrlSafe)
+                .setTag(sb.toString())
                 .setViews(0)
         );
         //4.缓存入数据库
         if(save){
             PsyKnowledgeVO psyKnowledgeVO = BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
             LocalDateTime now = LocalDateTime.now();
-            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
+            cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+knowledge.getId(),psyKnowledgeVO.setCreateAt(now).setUpdateAt(now).setViews(0),30L, TimeUnit.DAYS);
         }else {
             return Result.fail("发布失败");
         }
         return Result.ok("发布成功");
     }
-    //TODO : 获取哪些信息
+
     @Override
     public Result getKnowledge(Long id) {
-        PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
+        PsychologicalKnowledge knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsychologicalKnowledge.class, this::getById, 30L, TimeUnit.DAYS);
         if(ObjectUtil.isNull(knowledge)) {
             knowledge = baseMapper.selectById(id);
             if (ObjectUtil.isNotNull(knowledge)) {
                 //缓存入数据库
-                cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_KEY + knowledge.getId(), knowledge, 30L, TimeUnit.DAYS);
+                cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX + knowledge.getId(), knowledge, 30L, TimeUnit.DAYS);
             }
             if(ObjectUtil.isNull(knowledge)){
                 return Result.fail("心理知识不存在");

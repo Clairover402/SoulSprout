@@ -22,7 +22,7 @@ public class PsychologicalKnowledgeController {
 
     @PostMapping("/publish")
     @ApiOperation("发布心理知识")
-    public Result add(PsychologicalKnowledgeDTO knowledge){
+    public Result add(@RequestBody PsychologicalKnowledgeDTO knowledge){
         return psychologicalKnowledgeService.saveKnowledge(knowledge);
     }
 

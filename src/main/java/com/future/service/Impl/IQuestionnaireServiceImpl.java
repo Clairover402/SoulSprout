@@ -81,6 +81,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private QuestionnaireResponseMapper questionnaireResponseMapper;
     @Autowired
     private UserClassMapper userClassMapper;
+    @Resource
+    private HealthDetailMapper healthDetailMapper;
 
 
     /**
@@ -121,6 +123,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
                 if(className == null || "".equals(className)) {
                     Long l = userClassMapper.selectCount(null);
+                    log.info("l:{}",l);
                     questionnaireResponse.setTotalNum(l.intValue());
                 }else {
                     String[] split = className.split(",");
@@ -295,8 +298,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId) {
-        //TODO : 健康详情表
-        HealthDetail healthDetail = new HealthDetail();
+
         log.info("answerList:{}",answerList);
         //获取当前用户的id
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
@@ -306,13 +308,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             className = userMapper.getClassName(currentUserId);
         }
 
-
-        Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
-        if(BooleanUtil.isTrue(member)) {
-            Object o = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString());
-            GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(JSONUtil.toJsonStr(o), GetAnswerSheetVO.class);
-            return Result.ok(answerSheetVO);
-        }
 
         //计算得分
         Double total = 0d;
@@ -368,7 +363,29 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //  批量保存答案详情
             boolean b = answerDetailService.saveBatch(answerDetails);
             if(b){
-                return Result.ok("提交成功");
+                //更新或者存储健康情况表
+                QueryWrapper<HealthDetail> healthDetailQueryWrapper = new QueryWrapper<>();
+                healthDetailQueryWrapper.eq("user_id", currentUserId);
+                HealthDetail healthDetail = healthDetailMapper.selectOne(healthDetailQueryWrapper);
+                if(healthDetail!=null){
+                    healthDetail.setScore(total.intValue()+healthDetail.getScore());
+                    log.info("healthDetail:{}",healthDetail);
+                    healthDetail.setCompletedAt(LocalDateTime.now());
+                    healthDetailMapper.updateById(healthDetail);
+                }else{
+                    healthDetailMapper.insert(new HealthDetail().
+                            setAvatar(currentUser.getUser().getAvatar())
+                            .setScore(total.intValue())
+                            .setUserId(currentUserId)
+                            .setRealName(currentUser.getUser().getRealName())
+                            .setCompletedAt(LocalDateTime.now())
+                            .setClassName(className)
+                    );
+                }
+                Result result = new Result();
+                result.setSuccess(true);
+                result.setData(answerSheetVO);
+                return result;
             }
             return Result.fail("提交失败");
     }
@@ -384,19 +401,20 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //  检查问卷是否填写过
         User user = userMapper.selectById(currentUserId);
         Integer role = user.getRole();
+        Map<String,Object> map = new HashMap<>();
+        //  从缓存中查询问卷信息
+        QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
+                questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
         //学生端逻辑 ： 判断是否做过了
-
             Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
             log.info("member:{}",member);
             if(BooleanUtil.isTrue(member)){
                 String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString()).toString();
                 GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
-                return Result.ok(answerSheetVO);
+
+                map.put("answerSheetVO",answerSheetVO);
             }
 
-        //  从缓存中查询问卷信息
-        QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
-                questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
 
         if(questionnaireVO == null){
             questionnaireVO = questionnaireMapper.selectQuestionnaireById(questionnaireId);
@@ -411,7 +429,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(before){
             return Result.fail("问卷已经截止");
         }
-        return Result.ok(questionnaireVO);
+        map.put("questionnaireVO",questionnaireVO);
+        return Result.ok(map);
     }
 
 
