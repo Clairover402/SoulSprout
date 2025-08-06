@@ -69,9 +69,12 @@
     <!--教授端-->
     <select id="getHealthDetailByPage" resultType="com.future.domain.vo.AnswerSheetVO">
         select
+            ans.id as answerSheetId,
             ans.total_score,
             ans.suggestion,
             ans.completed_at,
+            user.avatar,
+            user.id as userId,
             user.real_name,
             class.class_name
         from answer_sheet ans
@@ -84,6 +87,9 @@
             </if>
             <if test="username != null and user_id !=''">
              and  user.real_name = #{real_name}
+            </if>
+            <if test="questionnaire_id != null and questionnaire_id != ''">
+                and ans.questionnaire_id = #{questionnaire_id}
             </if>
         </where>
         order by ans.completed_at desc
@@ -103,4 +109,6 @@
         order by ans.completed_at desc
         limit #{start_index},#{page_size}
     </select>
+
+
 </mapper>

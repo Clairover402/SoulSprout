@@ -18,4 +18,25 @@
         order by q.start_at desc
         limit #{start_index}, #{page_size}
     </select>
+    <select id="selectForT" resultType="com.future.domain.vo.QuestionnaireResponseVOForT">
+        select
+            qr.questionnaire_id,
+            q.title,
+            q.description,
+            qr.total_num,
+            qr.answered_num,
+            qr.score,
+            q.start_at
+        from questionnaire_response qr
+        left join questionnaire q on qr.questionnaire_id = q.id
+        left join user u on q.creator_id = u.id
+        where q.is_published = 1
+        and q.creator_id = #{user_id}
+        <if test="title != null and title != ''">
+            and q.title like concat('%',#{title},'%')
+        </if>
+        order by q.start_at desc
+        limit #{start_index}, #{page_size}
+    </select>
+
 </mapper>

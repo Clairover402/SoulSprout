@@ -14,4 +14,8 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
 
     Result getHealthTable(Integer pageNum, Integer pageSize,String realName);
 
+    Result getSingle(Integer pageNum ,Integer pageSize,Long id);
+
+    Result updateByT(Long id,String suggestion);
+
 }

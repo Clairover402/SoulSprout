@@ -4,6 +4,7 @@ package com.future.controller;
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
 import com.future.domain.vo.QuestionnaireVO;
+import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -20,6 +21,9 @@ public class QuestionnaireControllerForT {
     @Resource
     private IQuestionnaireService questionnaireService;
 
+    @Resource
+    private IAnswerSheetService answerSheetService;
+
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
 
@@ -32,9 +36,10 @@ public class QuestionnaireControllerForT {
     @ApiOperation("更新问卷")
 
    // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
-    public Result update(@RequestBody QuestionnaireVO questionnaireVO , @PathVariable Long questionnaireId) {
-        return questionnaireService.updateQuestionnaire(questionnaireVO,questionnaireId);
+    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO , @PathVariable Long questionnaireId) {
+        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
     }
+
 
 
 
@@ -47,12 +52,12 @@ public class QuestionnaireControllerForT {
 
 
 
-    @GetMapping("/draft/{pageNum}/{pageSize}/{publishStatus}")
+    @GetMapping("/draft/{pageNum}/{pageSize}")
     @ApiOperation("获取草稿")
     public Result draft(@PathVariable("pageNum") Integer pageNum,
-                        @PathVariable("pageSize") Integer pageSize,
-                        @PathVariable("publishStatus") Integer publishStatus) {
-        return questionnaireService.getDraftOrPublish(pageNum,pageSize ,publishStatus);
+                        @PathVariable("pageSize") Integer pageSize
+                        ) {
+        return questionnaireService.getDraftOrPublish(pageNum,pageSize);
     }
 
 
@@ -69,9 +74,25 @@ public class QuestionnaireControllerForT {
     }
 
     @GetMapping("/published/{pageNum}/{pageSize}")
-    @ApiOperation("获取已发布的问卷")
-    public Result getPublished(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
-        return questionnaireService.getPublished(pageNum,pageSize);
+    @ApiOperation("获取已发布的问卷列表")
+    public Result getPublished(@PathVariable Integer pageNum,
+                               @PathVariable Integer pageSize,
+                               @RequestParam(required = false)String title) {
+        return questionnaireService.getPublished(pageNum,pageSize,title);
+    }
+
+
+    @GetMapping("/single/{id}/{pageNum}/{pageSize}")
+    @ApiOperation("单个问卷 ：学生作答详情")
+    public Result single(@PathVariable("id") Long id,@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
+        return answerSheetService.getSingle(pageNum,pageSize,id);
+    }
+
+    @PutMapping("/suggest/{answerSheetId}")
+    @ApiOperation("给学生建议")
+    public Result suggest(@PathVariable("answerSheetId") Long id,
+                          @RequestParam String suggestion) {
+        return answerSheetService.updateByT(id,suggestion);
     }
 
 
