@@ -15,6 +15,7 @@ import com.future.domain.HealthDetail;
 import com.future.domain.QuestionnaireResponse;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
+import com.future.domain.query.PageQuery;
 import com.future.domain.vo.AnswerSheetVO;
 import com.future.domain.vo.HealthDetailVO;
 import com.future.domain.vo.QuestionnaireResponseVO;
@@ -36,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.ANSWER_SHEET_KEY;
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
@@ -112,17 +114,17 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             List<SAnswerSheetVo> healthDetailList = answerSheetMapper.getHistory(mp);
             //总次数
             Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        int totalCount = 0;
-        if (members != null) {
-            totalCount = members.size();
-        }
-        int totalPages = (int) Math.ceil((double) totalCount / pageSize);
+            int totalCount = 0;
+            if (members != null) {
+               totalCount = members.size();
+            }
+            int totalPages = (int) Math.ceil((double) totalCount / pageSize);
 
-        Map<String,Object> map = new HashMap<>();
-        map.put("healthDetailList",healthDetailList);
-        map.put("totalCount",totalCount);
-        map.put("totalPages",totalPages);
-        map.put("suggestion",healthDetailList.get(0).getSuggestion());
+
+            Map<String,Object> map = new HashMap<>();
+            map.put("healthDetailList",healthDetailList);
+            map.put("totalCount",totalCount);
+            map.put("totalPages",totalPages);
         return Result.ok(map);
     }
 
@@ -195,6 +197,52 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             }return Result.fail("更新失败");
         }
         return Result.fail("建议不能为空");
+    }
+
+    @Override
+    public Result getSuggestion(Long pageNum, Long pageSize) {
+        if(!accessPage(pageNum.intValue(),pageSize.intValue())){
+            return Result.fail("参数传递错误");
+        }
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Long startIndex = (pageNum - 1) * pageSize;
+       Map<String ,Object> mp =new HashMap<>();
+       mp.put("user_id",currentUserId);
+       mp.put("start_index",startIndex);
+       mp.put("page_size",pageSize);
+       List<SAnswerSheetVo> history = answerSheetMapper.getHistory(mp);
+       Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+
+        PageDTO<String> pageDTO = new PageDTO<>();
+        List<String> collect = history.stream().map(SAnswerSheetVo::getSuggestion).collect(Collectors.toList());
+        pageDTO.setRows(collect);
+        pageDTO.setTotal(l);
+        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
+        return Result.ok(pageDTO);
+    }
+
+    @Override
+    public Result getNoted(Integer pageNum, Integer pageSize) {
+        //检查问卷参数
+        if(!accessPage(pageNum, pageSize)){
+            return Result .fail("参数传递错误");
+        }
+        //  分页查询(计算起始索引)
+        int startIndex = (pageNum - 1) * pageSize;
+        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(new HashMap<String, Object>() {
+            {
+                put("page_size", pageSize);
+                put("start_index", startIndex);
+            }
+        });
+        //  封装分页结果
+        PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
+        pageDTO.setRows(healthDetailByPage);
+        pageDTO.setTotal((long) healthDetailByPage.size());
+        pageDTO.setTotalPage((long) Math.ceil((double) healthDetailByPage.size() / pageSize));
+        return Result.ok(pageDTO);
+
+
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

@@ -30,4 +30,8 @@ public class SAnswerSheetVo {
      *  完成时间
      */
     private LocalDateTime completedAt;
+    /**
+     * 总分
+     */
+    private Integer totalScore;
 }
