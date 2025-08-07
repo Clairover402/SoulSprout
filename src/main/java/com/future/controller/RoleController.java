@@ -17,27 +17,56 @@ public class RoleController {
     @Autowired
     private IRoleService roleService;
 
+    /**
+     * 获取角色列表
+     * @return 角色列表
+     */
     @GetMapping("/list")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
     public Result list() {
         return roleService.listRoles();
     }
+    /**
+     * 获取角色详情
+     * @param id 角色ID
+     * @return 角色详情
+     */
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
     public Result getById(@PathVariable Long id) {
         return roleService.getRoleById(id);
     }
 
-    @PostMapping
+    /**
+     * 新增角色
+     * @param roleDTO 角色DTO
+     * @return 新增结果
+     */
+    @PostMapping("/save")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result save(@RequestBody RoleDTO roleDTO) {
         return roleService.saveRole(roleDTO);
     }
 
-    @PutMapping
+    /**
+     * 更新角色
+     * @param roleDTO 角色DTO
+     * @return 更新结果
+     */
+    @PutMapping("/update")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result update(@RequestBody RoleDTO roleDTO) {
         return roleService.updateRole(roleDTO);
     }
 
+    /**
+     * 删除角色
+     * @param id 角色ID
+     * @return 删除结果
+     */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result delete(@PathVariable Long id) {
         return roleService.deleteRole(id);
     }
@@ -47,6 +76,7 @@ public class RoleController {
      * @return 权限列表
      */
     @GetMapping("/{roleId}/permissions")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
     public Result getPermissionsByRoleId(@PathVariable Long roleId) {
         List<Permission> permissions = roleService.selectPermissionsByRoleId(roleId);
         return Result.ok(permissions);
@@ -57,6 +87,7 @@ public class RoleController {
      * @return 角色列表
      */
     @GetMapping("/user/{userId}/roles")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
     public Result getUserRolesByUserId(@PathVariable Long userId) {
         List<Role> roles = roleService.selectUserRolesByUserId(userId);
         return Result.ok(roles);

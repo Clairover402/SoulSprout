@@ -51,4 +51,28 @@ public class AdminController {
         // 实现修改用户状态（启用/禁用）逻辑
             return adminService.updateUserStatus(userId, status);
     }
+    /**
+     * 管理员审核用户认证
+     * @param certificationId 认证ID
+     * @param status 审核状态（0：拒绝，1：通过）
+     * @param rejectReason 拒绝原因（可选）
+     * @return 操作结果
+     */
+    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @PostMapping("/certification/audit")
+    public Result auditCertification(Long certificationId, Integer status, String rejectReason) {
+        return adminService.auditCertification(certificationId, status, rejectReason);
+    }
+    /**
+     * 审核学生加入班级申请
+     * @param applyId 申请记录ID
+     * @param status 审核状态：1-通过，2-拒绝
+     * @param rejectReason 拒绝原因（状态为拒绝时必填）
+     * @return 操作结果
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PostMapping("/class/apply/audit")
+    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
+        return adminService.auditStudentClassApply(applyId, status, rejectReason);
+    }
 }

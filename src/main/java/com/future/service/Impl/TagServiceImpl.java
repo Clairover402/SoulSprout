@@ -1,7 +1,12 @@
 package com.future.service.Impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.domain.DTO.PermissionDTO;
+import com.future.domain.Permission;
 import com.future.domain.Result;
 import com.future.domain.Tag;
 import com.future.mapper.TagMapper;
@@ -66,7 +71,7 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         return null;
     }
     @Override
-    public List<Long> selectTagIdsByName(List<String> tagNames) {
+    public List<Long> selectTagIdsByNames(List<String> tagNames) {
         // 1. 构建查询条件：精确匹配标签名称
         QueryWrapper<Tag> queryWrapper = new QueryWrapper<>();
         queryWrapper.in("name", tagNames);  // 按名称精确查询
@@ -83,6 +88,13 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         return tags.stream()
                 .map(Tag::getId)    // 提取id字段
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public Result selectByPage(Integer pageNum, Integer pageSize) {
+        IPage<Tag> page = new Page<>(pageNum, pageSize);
+        IPage<Tag> tagPage = this.page(page);
+        return Result.ok(tagPage);
     }
 
 }

@@ -85,7 +85,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 }
 
                 // 3. 查询有效标签对应的ID
-                tagIds = tagService.selectTagIdsByName(validTags);
+                tagIds = tagService.selectTagIdsByNames(validTags);
 
                 // 4. 校验所有有效标签必须存在（查询到的ID数量需与有效标签数量一致）
                 if (tagIds.size() != validTags.size()) {
