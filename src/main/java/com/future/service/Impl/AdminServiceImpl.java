@@ -3,33 +3,23 @@ package com.future.service.Impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.SecurityUtils;
-import com.future.domain.Certification;
 import com.future.domain.Result;
 import com.future.domain.Role;
 import com.future.domain.User;
-import com.future.mapper.CertificationMapper;
 import com.future.mapper.RoleMapper;
 import com.future.mapper.AdminMapper;
-import com.future.mapper.UserMapper;
 import com.future.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements AdminService {
     @Autowired
     private RoleMapper roleMapper;
-    @Autowired
-    private CertificationMapper certificationMapper;
-    @Autowired
-    private UserMapper userMapper;
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */
@@ -56,7 +46,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     /**
      * 教师更新本班学生状态（仅能管理自己班级的学生）
      * @param studentId 学生ID
-     * @param status 状态值（0：禁言，1：正常）
+     * @param status 状态值（0：禁用，1：正常）
      */
     public Result updateClassStudentStatus(Long studentId, Integer status) {
         // 1. 校验状态合法性（与updateUserStatus保持一致）
@@ -133,7 +123,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     public Result updateUserStatus(Long userId, Integer status) {
         // 1. 校验状态合法性
         if (status != 0 && status != 1) {
-            return Result.fail("状态值必须为0（禁言）或1（正常）");
+            return Result.fail("状态值必须为0（禁用）或1（正常）");
         }
 
         // 2. 校验用户存在性
@@ -165,146 +155,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     public Long getClassIdByUserId(Long userId) {
         return baseMapper.getClassIdByUserId(userId);
     }
-
-    /**
-     * 审核用户角色认证申请
-     * @param certificationId 认证记录ID
-     * @param status 审核状态：1-通过，2-拒绝
-     * @param rejectReason 拒绝原因（状态为拒绝时必填）
-     */
-    @Override
-    @Transactional
-    public Result auditCertification(Long certificationId, Integer status, String rejectReason) {
-        // 1. 校验审核状态参数合法性
-        if (status == null || (status != 0 && status != 1)) {
-            return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
-        }
-
-        // 2. 拒绝时必须提供原因
-        if (status == 2 && (rejectReason == null || rejectReason.trim().isEmpty())) {
-            return Result.fail("拒绝审核时必须提供拒绝原因");
-        }
-
-        // 3. 查询认证记录是否存在
-        Certification certification = certificationMapper.selectById(certificationId);
-        if (certification == null) {
-            return Result.fail("认证申请不存在或已被删除");
-        }
-
-        // 4. 检查是否处于待审核状态
-        if (!"待审核".equals(certification.getStatus())) {
-            return Result.fail("该申请已审核，无法重复操作");
-        }
-
-        // 5. 更新认证记录状态
-        certification.setStatus(status == 0 ? "已拒绝" : "已通过");
-        certification.setRejectReason(status == 0 ? rejectReason.trim() : "");
-        int updateRows = certificationMapper.updateById(certification);
-
-        if (updateRows > 0) {
-            // 6. 审核通过时同步更新用户信息
-            if (status == 1) {
-                User user = userMapper.selectById(certification.getUserId());
-                if (user == null) {
-                    throw new RuntimeException("关联用户不存在，审核失败");
-                }
-
-                // 将角色名称转换为角色ID（需与RoleEnum匹配）
-                RoleEnum roleEnum = RoleEnum.getByRoleName(certification.getRole());
-                if (roleEnum == null) {
-                    throw new RuntimeException("角色信息异常，审核失败");
-                }
-
-                user.setRole(roleEnum.getRoleId());
-                user.setIsCertified(1); // 标记为已认证
-                user.setUpdatedAt(LocalDateTime.now());
-                userMapper.updateById(user);
-            }
-            return Result.ok("审核成功");
-        } else {
-            return Result.fail("审核失败，请重试");
-        }
-    }
-    /**
-     * 审核学生加入班级申请
-     * @param applyId 申请记录ID
-     * @param status 审核状态：1-通过，2-拒绝
-     * @param rejectReason 拒绝原因（状态为拒绝时必填）
-     */
-    @Override
-    @Transactional
-    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
-        // 1. 校验审核状态参数合法性
-        if (status == null || (status != 0 && status != 1)) {
-            return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
-        }
-
-        // 2. 拒绝时必须提供原因
-        if (status == 0 && (rejectReason == null || rejectReason.trim().isEmpty())) {
-            return Result.fail("拒绝申请时必须提供拒绝原因");
-        }
-
-        // 3. 查询申请记录是否存在
-        StudentClassApply apply = studentClassApplyMapper.selectById(applyId);
-        if (apply == null) {
-            return Result.fail("加入班级申请不存在或已被删除");
-        }
-
-        // 4. 检查是否处于待审核状态
-        if (!"待审核".equals(apply.getStatus())) {
-            return Result.fail("该申请已审核，无法重复操作");
-        }
-
-        // 5. 获取当前审核人ID和角色
-        Long reviewerId = SecurityUtils.getCurrentUserId();
-        List<Role> reviewerRoles = roleMapper.selectUserRolesByUserId(reviewerId);
-        boolean isAdmin = reviewerRoles.stream().anyMatch(role -> "admin".equals(role.getRoleName()));
-        boolean isTeacher = reviewerRoles.stream().anyMatch(role -> "teacher".equals(role.getRoleName()));
-
-        if (!isAdmin && !isTeacher) {
-            return Result.fail("无权限审核班级申请，仅管理员和教师可操作");
-        }
-
-        // 6. 教师只能审核自己班级的申请
-        if (isTeacher) {
-            Long teacherClassId = getClassIdByUserId(reviewerId);
-            if (!teacherClassId.equals(apply.getClassId())) {
-                return Result.fail("无权审核其他班级的申请");
-            }
-        }
-
-        // 7. 更新申请记录状态
-        apply.setStatus(status == 1 ? "已通过" : "已拒绝");
-        apply.setRejectReason(status == 2 ? rejectReason.trim() : null);
-        apply.setReviewerId(reviewerId);
-        apply.setReviewedAt(LocalDateTime.now());
-        int updateRows = studentClassApplyMapper.updateById(apply);
-
-        if (updateRows > 0) {
-            // 8. 审核通过时添加学生到班级
-            if (status == 1) {
-                // 检查是否已在班级中
-                LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
-                userClassWrapper.eq(UserClass::getUserId, apply.getUserId())
-                        .eq(UserClass::getClassId, apply.getClassId());
-
-                if (userClassMapper.selectCount(userClassWrapper) > 0) {
-                    return Result.fail("该学生已在班级中，无需重复添加");
-                }
-
-                // 添加到班级
-                UserClass userClass = new UserClass();
-                userClass.setUserId(apply.getUserId());
-                userClass.setClassId(apply.getClassId());
-                userClass.setJoinTime(LocalDateTime.now());
-                userClassMapper.insert(userClass);
-            }
-            return Result.ok("审核成功");
-        } else {
-            return Result.fail("审核失败，请重试");
-        }
-    }
-
 
 
 

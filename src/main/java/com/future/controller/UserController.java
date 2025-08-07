@@ -1,11 +1,9 @@
 package com.future.controller;
 
 
-import com.future.domain.DTO.CollectionDTO;
-import com.future.domain.DTO.LikeDTO;
-import com.future.domain.DTO.PasswordDTO;
-import com.future.domain.DTO.RoleCertificationDTO;
+import com.future.domain.DTO.*;
 import com.future.domain.Result;
+import com.future.domain.StudentClassAuthentication;
 import com.future.service.UserService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiModelProperty;
@@ -95,5 +93,11 @@ public class UserController {
             ,@RequestParam(defaultValue = "1") Integer pageNum
             ,@RequestParam(defaultValue = "10")Integer pageSize) {
         return userService.getUserCollectionList(dto,pageNum,pageSize);
+    }
+
+    @ApiOperation(value="学生申请加入班级")
+    @PostMapping("/joinClass")
+    public Result joinClass(@RequestBody StudentClassAuthenticationDTO dto) {
+        return userService.joinClass(dto);
     }
 }
