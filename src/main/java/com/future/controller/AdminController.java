@@ -1,8 +1,10 @@
 package com.future.controller;
 
+import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
 import com.future.service.AdminService;
 import com.future.allUtils.constants.PermissionConstants;
+import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -51,4 +53,11 @@ public class AdminController {
         // 实现修改用户状态（启用/禁用）逻辑
             return adminService.updateUserStatus(userId, status);
     }
+
+    @ApiOperation(value = "创建班级")
+    @PostMapping("/contributeClass")
+    public Result contributeClass (StudentClassDTO dto){
+            return adminService.contributeClass(dto);
+    }
+
 }

@@ -2,15 +2,14 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.future.allUtils.constants.CodeConstants;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.enums.TargetTypeEnum;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.RegexPatterns;
-import static com.future.allUtils.constants.CodeConstants.*;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
+import com.future.domain.StudentClassAuthentication;
 import com.future.domain.vo.CollectionTargetVO;
 import com.future.domain.vo.LikeTargetVO;
 import com.future.mapper.*;
@@ -54,6 +53,10 @@ public class UserServiceImpl implements UserService {
     private CommentMapper commentMapper;
     @Autowired
     private CollectionMapper collectionMapper;
+    @Autowired
+    private StudentClassMapper studentClassMapper;
+    @Autowired
+    private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -627,6 +630,44 @@ public class UserServiceImpl implements UserService {
             //扩展其他类型
             return Result.fail("暂不支持该类型的收藏查询");
         }
+    }
+
+
+    @Override
+    public Result joinClass(StudentClassAuthenticationDTO dto) {
+        // 1. 判断班级是否存在
+        LambdaQueryWrapper<StudentClass> classQuery = new LambdaQueryWrapper<>();
+        classQuery.eq(StudentClass::getClassName, dto.getClassName());
+        StudentClass studentClass = studentClassMapper.selectOne(classQuery);
+        if (studentClass == null) {
+            return Result.fail("班级不存在");
+        }
+
+        // 2. 校验班级是否已分配教师
+        Long teacherId = studentClass.getTeacherId();
+        if (teacherId == null) {
+            return Result.fail("班级未分配班主任，无法申请加入");
+        }
+
+        // 3. 校验是否已申请过该班级
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
+        authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
+                .eq(StudentClassAuthentication::getClassId, studentClass.getId());
+        StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
+        if (existingAuth != null) {
+            return Result.fail("您已申请加入该班级，请勿重复提交");
+        }
+
+        // 4. 创建新的申请记录
+        StudentClassAuthentication authentication = new StudentClassAuthentication();
+        authentication.setStudentId(studentId);
+        authentication.setClassId(studentClass.getId());
+        authentication.setApplicationReason(dto.getApplicationReason());
+        authentication.setReviewerId(teacherId);
+
+        int insert = studentClassAuthenticationMapper.insert(authentication);
+        return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 
 }
