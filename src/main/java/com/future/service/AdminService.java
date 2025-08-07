@@ -1,6 +1,7 @@
 package com.future.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 
@@ -26,5 +27,7 @@ public interface AdminService extends IService<User> {
     Result updateUserStatus(Long userId, Integer status);
     Long getClassIdByUserId(Long userId);
 
+
+    Result contributeClass(StudentClassDTO dto);
 
 }
