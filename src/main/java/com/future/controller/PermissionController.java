@@ -1,8 +1,6 @@
 package com.future.controller;
 
-import com.future.allUtils.constants.PermissionConstants;
 import com.future.domain.DTO.PermissionDTO;
-import com.future.domain.Permission;
 import com.future.domain.Result;
 import com.future.service.IPermissionService;
 import org.springframework.beans.factory.annotation.Autowired;

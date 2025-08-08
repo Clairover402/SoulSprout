@@ -183,7 +183,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         }
 
         // 2. 拒绝时必须提供原因
-        if (status == 2 && (rejectReason == null || rejectReason.trim().isEmpty())) {
+        if (status == 0 && (rejectReason == null || rejectReason.trim().isEmpty())) {
             return Result.fail("拒绝审核时必须提供拒绝原因");
         }
 
