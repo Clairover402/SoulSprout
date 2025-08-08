@@ -82,6 +82,23 @@ public class ArticleController {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getArticlesByCategoryId(page, categoryId);
     }
+    /**
+     * 根据作者ID获取文章详情
+     */
+    @GetMapping("/{authorId}")
+    public Result getArticleByAuthorId( @RequestParam(defaultValue = "1") Integer pageNum,
+                                        @RequestParam(defaultValue = "10") Integer pageSize,
+                                        @PathVariable Long authorId){
+        return articleService.getArticleByAuthorId(authorId, pageNum, pageSize);
+    }
+    /**
+     * 获取本人文章详情
+     */
+    @GetMapping("/self")
+    public Result getSelfArticle( @RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize){
+        return articleService.getSelfArticle(pageNum, pageSize);
+    }
 
     /**
      * 文章点赞接口

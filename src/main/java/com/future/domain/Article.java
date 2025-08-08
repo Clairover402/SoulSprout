@@ -46,5 +46,7 @@ public class Article {
     @TableField(exist = false)
     @ApiModelProperty("标签ID")
     private List<Long> tagIds;
+    @ApiModelProperty("文章图片")
+    private String imageUrl;
 
 }
