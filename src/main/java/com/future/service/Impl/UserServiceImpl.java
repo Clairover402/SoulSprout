@@ -517,14 +517,7 @@ public class UserServiceImpl implements UserService {
                         Long authorId = article.getAuthorId();
                         notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的文章");
                     }
-                }else if(existingCollection.getTargetType().equals("评论"))
-                {
-                    Comment comment = commentMapper.selectById(existingCollection.getTargetId());
-                    if(comment!=null) {
-                        Long userId1 = comment.getUserId();
-                        notificationService.sendMark(userId1, existingCollection.getTargetId(), "收藏了你的评论");
-
-                    }}else if(existingCollection.getTargetType().equals("心理知识"))
+                }else if(existingCollection.getTargetType().equals("心理知识"))
                 {
                     PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(existingCollection.getTargetId());
                     if(psychologicalKnowledge!=null) {
@@ -551,13 +544,6 @@ public class UserServiceImpl implements UserService {
                 if(article!=null) {
                     Long authorId = article.getAuthorId();
                     notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的文章");
-
-                }}else if(collection.getTargetType().equals("评论"))
-            {
-                Comment comment = commentMapper.selectById(collection.getTargetId());
-                if(comment!=null) {
-                    Long userId1 = comment.getUserId();
-                    notificationService.sendMark(userId1, collection.getTargetId(), "收藏了你的评论");
 
                 }}else if(collection.getTargetType().equals("心理知识"))
             {

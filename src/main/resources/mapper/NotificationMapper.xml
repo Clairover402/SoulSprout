@@ -8,57 +8,81 @@
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
-        nfc.content as content,
-        nfc.related_id as relatedId,
+        nfc.content as content,            -- 通知内容，如“用户A点赞了你的评论”
+        case
+        when c.id is not null then c.article_id  -- 点赞评论时，取评论所属文章ID
+        else a.id                               -- 点赞文章时，取文章ID
+        end as articleId,
+        c.id as commentId,
+        a.title as title,
+        c.content as commentContent,       -- 新增：评论的具体内容
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
         nfc.created_at as createdAt
-        from user as u
-        inner join notification as nfc
-        on nfc.operator=u.id
-        where nfc.notification_type='点赞'
-        and nfc.user_id=#{receiverId}
-        ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{pageSize}
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+        left join comment as c on nfc.related_id = c.id
+        left join article as a on
+        (c.id is not null and a.id = c.article_id)  -- 点赞评论时，关联评论所属文章
+        or
+        (c.id is null and a.id = nfc.related_id)    -- 点赞文章时，关联 related_id（文章ID）
+        where nfc.notification_type = '点赞'
+        and nfc.user_id = #{receiverId}
+        order by nfc.created_at desc
+        limit #{offset}, #{pageSize}
     </select>
     <select id="selectCommentNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
+        -- 关键：别名改为 content，与 DTO 的 content 字段匹配
         nfc.content as content,
-        nfc.related_id as relatedId,
+        case
+        when c.parent_id = 0 then c.id
+        else parent_c.id
+        end as commentId,
+        case
+        when c.parent_id = 0 then c.content
+        else parent_c.content
+        end as commentContent,
+        c.article_id as articleId,
+        a.title as title,
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
         nfc.created_at as createdAt
-        from user as u
-        inner join notification as nfc
-        on nfc.operator=u.id
-        where nfc.notification_type='评论'
-        and nfc.user_id=#{receiverId}
-        ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{pageSize}
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+        left join comment as c on nfc.related_id = c.id
+        left join comment as parent_c on c.parent_id = parent_c.id
+        left join article as a on c.article_id = a.id
+        where nfc.notification_type = '评论'
+        and nfc.user_id = #{receiverId}
+        order by nfc.created_at desc
+        limit #{offset}, #{pageSize}
     </select>
     <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
-        u.username as userName,
         u.avatar as avatar,
+        u.username as userName,
         nfc.content as content,
         nfc.related_id as relatedId,
+        a.id as articleId,             -- 文章ID
+        a.title as title,              -- 文章标题
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
         nfc.created_at as createdAt
-        from user as u
-        inner join notification as nfc
-        on nfc.operator=u.id
-        where nfc.notification_type='收藏'
-        and nfc.user_id=#{receiverId}
-        ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{pageSize}
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+        left join article as a on nfc.related_id = a.id  -- 关联文章表，通过 related_id 找到文章
+        where nfc.notification_type = '收藏'
+        and nfc.user_id = #{receiverId}
+        order by nfc.created_at desc
+        limit #{offset}, #{pageSize}
     </select>
     <select id="selectAllNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select

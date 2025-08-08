@@ -57,13 +57,13 @@ public class NotificationServiceImpl implements NotificationService {
             WebSocketSession session=webSocketSessionManager.getSession(receiverId);
             //存入数据库
             notificationMapper.insert(notification);
-            NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"点赞",receiverId,notification.getCreatedAt(),notification.getId());
+           /* NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"点赞",receiverId,notification.getCreatedAt(),notification.getId());
             String s1 = objectMapper.writeValueAsString(notificationDTO);
             //在线就实时发送
             if(session!=null&&session.isOpen())
              {
                  session.sendMessage(new TextMessage(s1));
-             }
+             }*/
         } catch (Exception e) {
             log.error("发送消息失败", e);
             throw new RuntimeException(e);
@@ -80,13 +80,13 @@ public class NotificationServiceImpl implements NotificationService {
             WebSocketSession session=webSocketSessionManager.getSession(receiverId);
             //存入数据库
             notificationMapper.insert(notification);
-            NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"收藏",receiverId,notification.getCreatedAt(),notification.getId());
+            /*NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"收藏",receiverId,notification.getCreatedAt(),notification.getId());
             String s1 = objectMapper.writeValueAsString(notificationDTO);
             //在线就实时发送
             if(session!=null&&session.isOpen())
             {
                 session.sendMessage(new TextMessage(s1));
-            }
+            }*/
         } catch (Exception e) {
             log.error("发送消息失败", e);
         }
@@ -102,13 +102,13 @@ public class NotificationServiceImpl implements NotificationService {
                 WebSocketSession session=webSocketSessionManager.getSession(receiverId);
                 //存入数据库
                 notificationMapper.insert(notification);
-                NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"评论",receiverId,notification.getCreatedAt(),notification.getId());
+                /*NotificationDTO notificationDTO=new NotificationDTO(currentId,user.getUsername(),user.getAvatar(),content,relatedId,"评论",receiverId,notification.getCreatedAt(),notification.getId());
                 String s1 = objectMapper.writeValueAsString(notificationDTO);
                 //在线就实时发送
                 if(session!=null&&session.isOpen())
                 {
                     session.sendMessage(new TextMessage(s1));
-                }
+                }*/
             }catch (Exception e)
             {
                 log.error("评论消息推送失败",e);
@@ -127,12 +127,12 @@ public class NotificationServiceImpl implements NotificationService {
                 WebSocketSession session = webSocketSessionManager.getSession(receiverId);
                 //存入数据库
                 notificationMapper.insert(notification);
-                NotificationDTO notificationDTO = new NotificationDTO(currentId, user.getUsername(), user.getAvatar(), content, relatedId, "问卷系统", receiverId, notification.getCreatedAt(), notification.getId());
+               /* NotificationDTO notificationDTO = new NotificationDTO(currentId, user.getUsername(), user.getAvatar(), content, relatedId, "问卷系统", receiverId, notification.getCreatedAt(), notification.getId());
                 String s1 = objectMapper.writeValueAsString(notificationDTO);
                 //在线就实时发送
                 if (session != null && session.isOpen()) {
                     session.sendMessage(new TextMessage(s1));
-                }
+                }*/
             }
         } catch (Exception e) {
             log.error("发送消息失败", e);
@@ -150,7 +150,7 @@ public class NotificationServiceImpl implements NotificationService {
                 Notification notification = new Notification(null, userId, content, "公告", announcementId, 0, new Date(), currentId);
                 notificationMapper.insert(notification);
                 // 4.2 构建DTO（前端展示用）
-                NotificationDTO dto = new NotificationDTO(currentId, user.getUsername(), user.getAvatar(), content, announcementId, "公告",
+               /* NotificationDTO dto = new NotificationDTO(currentId, user.getUsername(), user.getAvatar(), content, announcementId, "公告",
                         userId,notification.getCreatedAt(),notification.getId());
                 String s = objectMapper.writeValueAsString(dto);
                 // 4.3 在线实时推送，离线存储到Redis
@@ -158,7 +158,7 @@ public class NotificationServiceImpl implements NotificationService {
                 if (session != null && session.isOpen()) {
                     // 在线：实时推送
                     session.sendMessage(new TextMessage(s));
-                }
+                }*/
             }
         } catch (Exception e) {
             log.error("发送消息失败", e);

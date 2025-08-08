@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
-
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,6 +34,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
     @Autowired
     private ChatRoomService chatRoomService;
+    @Autowired
+    private ChatRoomMapper chatRoomMapper;
+    @Autowired
+    private ChatRoomMemberMapper chatRoomMemberMapper;
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */
@@ -333,6 +336,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 userClass.setClassId(apply.getClassId());
                 userClass.setJoinedAt(LocalDateTime.now());
                 userClassMapper.insert(userClass);
+                //添加到班级聊天室
+                Long classId = apply.getClassId();
+                LambdaQueryWrapper<ChatRoom> lambdaQueryWrapper=new LambdaQueryWrapper<>();
+                lambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
             }
             return Result.ok("审核成功");
         } else {

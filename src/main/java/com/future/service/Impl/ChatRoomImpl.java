@@ -115,7 +115,7 @@ public class ChatRoomImpl implements ChatRoomService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Result creatChatRoom( Long classId) {
         try {
             Long userId=SecurityUtils.getCurrentUserId();
@@ -125,9 +125,24 @@ public class ChatRoomImpl implements ChatRoomService {
                 return Result.fail("请先登录");
             }
             Integer role = user.getRole();
+            if(role!=2)
+            {
+                return Result.fail("仅老师创建群聊");
+            }
             if(classId==null)
             {
                 return Result.fail("班级创建失败");
+            }
+            LambdaQueryWrapper<ChatRoom> chatRoomLambdaQueryWrapper=new LambdaQueryWrapper<>();
+            chatRoomLambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
+            ChatRoom chatRoom1 = chatRoomMapper.selectById(chatRoomLambdaQueryWrapper);
+            if(chatRoom1!=null)
+            {
+                Long roomId=chatRoom1.getId();
+                Map<String,Long> resultMap=new ConcurrentHashMap<>();
+                resultMap.put("classId",classId);
+                resultMap.put("roomId",roomId);
+                return Result.ok(resultMap);
             }
             List<Long> usersId = roomMemberMapper.selectUserIdByClassId(classId);
             String className = chatRoomMapper.selectClassName(classId);
