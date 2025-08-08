@@ -16,6 +16,10 @@ import java.time.LocalDateTime;
 @Accessors(chain = true)
 public class AnswerSheetQuery extends PageQuery {
     /**
+     *  学生id
+     */
+    private Long userId;
+    /**
      * 班级名称
      */
     private String className;

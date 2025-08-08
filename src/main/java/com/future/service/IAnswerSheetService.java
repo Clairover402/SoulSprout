@@ -18,4 +18,8 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
 
     Result updateByT(Long id,String suggestion);
 
+    Result getSuggestion(Long pageNum, Long pageSize);
+
+    Result getNoted(Integer pageNum, Integer pageSize);
+
 }

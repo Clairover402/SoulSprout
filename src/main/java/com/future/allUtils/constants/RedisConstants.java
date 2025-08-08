@@ -22,8 +22,6 @@ public class RedisConstants {
      * 问卷缓存键名前缀
      */
     public static  final String OPTION_SCORE_KEY = "option:score:";
-    public static final String PSYCHOLOGICAL_KNOWLEDGE_KEY = "knowledge:";
-    public static final String ANSWER_SHEET_KEY ="answerSheet:";
     public static final String USER_QUESTIONNAIRE_KEY = "user:questionnaire:";
     /**
      *  链接访问前缀

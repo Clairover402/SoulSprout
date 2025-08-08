@@ -1,25 +1,36 @@
 package com.future.service.Impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
 import com.future.domain.Role;
+import com.future.domain.StudentClass;
 import com.future.domain.User;
 import com.future.mapper.RoleMapper;
 import com.future.mapper.AdminMapper;
+import com.future.mapper.StudentClassMapper;
+import com.future.mapper.UserClassMapper;
 import com.future.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements AdminService {
     @Autowired
     private RoleMapper roleMapper;
+    @Autowired
+    private UserClassMapper userClassMapper;
+    @Autowired
+    private StudentClassMapper  studentClassMapper;
+
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */
@@ -156,6 +167,37 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         return baseMapper.getClassIdByUserId(userId);
     }
 
+    @Override
+    public Result contributeClass(StudentClassDTO dto) {
+        // 校验参数是否为空
+        if (dto.getStudentClassName() == null ||dto.getGrade() == null) {
+            return Result.fail("参数不能为空");
+        }
 
+        // 截取className的前两个字符
+        String firstTwoChars = dto.getStudentClassName().substring(0, 2);
+        // 比较截取的结果与grade是否相同
+         if (!firstTwoChars.equals(dto.getGrade())){
+             return Result.fail("班级与年级不匹配");
+         }
 
+        //查询班级是否存在
+        LambdaQueryWrapper<StudentClass> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(StudentClass::getClassName,dto.getStudentClassName());
+        StudentClass studentClass = studentClassMapper.selectOne(lqw);
+        if (studentClass != null){
+            return Result.fail("班级已存在");
+        }
+
+        //添加班级
+        StudentClass studentClass1 = new StudentClass();
+        studentClass1.setClassName(dto.getStudentClassName());
+        studentClass1.setGrade(dto.getGrade());
+        studentClass1.setTeacherId(SecurityUtils.getCurrentUserId());
+        studentClass1.setCreatedAt(LocalDateTime.now());
+        studentClass1.setUpdatedAt(LocalDateTime.now());
+        studentClassMapper.insert(studentClass1);
+
+        return Result.ok("创建班级成功");
+    }
 }
