@@ -24,4 +24,8 @@ public interface UserService {
     Result joinClass(StudentClassAuthenticationDTO dto);
 
     Result getStudentClass( Integer pageNum, Integer pageSize);
+
+    Result cancelJoinClass();
+
+    Result quitClass(StudentClassAuthenticationDTO dto);
 }

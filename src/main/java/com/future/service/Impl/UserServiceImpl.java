@@ -1,6 +1,7 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.enums.TargetTypeEnum;
@@ -667,7 +668,9 @@ public class UserServiceImpl implements UserService {
 
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
-                .eq(StudentClassAuthentication::getClassId, studentClass.getId());
+                .eq(StudentClassAuthentication::getClassId, studentClass.getId())
+                .eq(StudentClassAuthentication::getStatus, "待审核")
+                .eq(StudentClassAuthentication::getApplyType,"加入");
         StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
         if (existingAuth != null) {
             return Result.fail("您已申请加入该班级，请勿重复提交");
@@ -679,6 +682,7 @@ public class UserServiceImpl implements UserService {
         authentication.setClassId(studentClass.getId());
         authentication.setApplicationReason(dto.getApplicationReason());
         authentication.setReviewerId(teacherId);
+        authentication.setApplyType("加入");
 
         int insert = studentClassAuthenticationMapper.insert(authentication);
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
@@ -692,16 +696,76 @@ public class UserServiceImpl implements UserService {
 
         // 获取当前登录用户ID
         Long userId = SecurityUtils.getCurrentUser().getUser().getId();
-
         // 启动分页查询
         PageHelper.startPage(pageNum, pageSize);
-
         // 执行查询
         List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
-
         // 封装分页结果
         PageInfo<StudentClassVO> pageInfo = new PageInfo<>(list);
 
         return Result.ok(pageInfo);
+    }
+
+
+    @Override
+    public Result cancelJoinClass() {
+        //校验是否存在申请
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<StudentClassAuthentication> lqw=new LambdaQueryWrapper<>();
+        lqw.eq(StudentClassAuthentication::getStudentId,studentId)
+                        .eq(StudentClassAuthentication::getStatus,"待审核")
+                         .eq(StudentClassAuthentication::getApplyType,"加入");
+        StudentClassAuthentication studentClassAuthentication = studentClassAuthenticationMapper.selectOne(lqw);
+        if (studentClassAuthentication==null){
+            return Result.fail("没有申请加入的班级");
+        }
+        int delete = studentClassAuthenticationMapper.delete(lqw);
+
+        return delete==1?Result.ok("取消成功"):Result.fail("取消失败");
+    }
+
+    @Override
+    public Result quitClass(StudentClassAuthenticationDTO dto) {
+        //校验是否已经加入班级
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<UserClass> lqw=new LambdaQueryWrapper<>();
+        lqw.eq(UserClass::getUserId,studentId);
+        UserClass userClass = userClassMapper.selectOne(lqw);
+        if (userClass==null){
+            return Result.fail("没有加入的班级");
+        }
+
+        LambdaQueryWrapper<StudentClass> classQuery = new LambdaQueryWrapper<>();
+        classQuery.eq(StudentClass::getId, userClass.getClassId());
+        StudentClass studentClass = studentClassMapper.selectOne(classQuery);
+
+        // 2. 校验班级是否已分配教师
+        Long teacherId = studentClass.getTeacherId();
+        if (teacherId == null) {
+            return Result.fail("班级未分配班主任，无法申请加入");
+        }
+
+        // 3. 校验是否已申请过该班级
+        LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
+        authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
+                .eq(StudentClassAuthentication::getClassId, studentClass.getId())
+                .eq(StudentClassAuthentication::getStatus, "待审核")
+                .eq(StudentClassAuthentication::getApplyType,"退出");
+        StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
+        if (existingAuth != null) {
+            return Result.fail("您已申请退出该班级，请勿重复提交");
+        }
+
+
+        // 4. 创建新的申请记录
+        StudentClassAuthentication authentication = new StudentClassAuthentication();
+        authentication.setStudentId(studentId);
+        authentication.setClassId(studentClass.getId());
+        authentication.setApplicationReason(dto.getApplicationReason());
+        authentication.setReviewerId(teacherId);
+        authentication.setApplyType("退出");
+
+        int insert = studentClassAuthenticationMapper.insert(authentication);
+        return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 }

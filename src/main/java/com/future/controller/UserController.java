@@ -110,4 +110,18 @@ public class UserController {
                                   @RequestParam(defaultValue = "10") Integer pageSize) {
         return userService.getStudentClass(pageNum,pageSize);
     }
+
+
+    @ApiOperation("学生取消加入班级申请")
+    @DeleteMapping("/cancelJoinClass")
+    public Result cancelJoinClass() {
+        return userService.cancelJoinClass();
+    }
+
+
+    @ApiOperation("学生申请退出班级")
+    @PostMapping("/quitClass")
+    public Result quitClass(@RequestBody StudentClassAuthenticationDTO dto) {
+        return userService.quitClass(dto);
+    }
 }
