@@ -38,7 +38,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
-import static com.future.allUtils.constants.RedisConstants.ANSWER_SHEET_KEY;
+
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
 @Service
