@@ -259,6 +259,20 @@ public class ChatMemberServiceImpl implements ChatMemberService {
         ));
         return Result.ok(pageDTO);
     }
+    /**
+     * 获取聊天室成员数
+     */
+    public Result memberCount(Long roomId)
+    {
+        ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
+        if(chatRoom==null)
+        {
+            return Result.fail("聊天室不存在");
+        }
+        Integer i = roomMemberMapper.countMembersByRoomId(roomId);
+        Integer count=i==null?0:i;
+        return Result.ok(count);
+    }
 
     }
 

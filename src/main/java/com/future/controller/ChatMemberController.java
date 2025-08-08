@@ -71,5 +71,11 @@ public class ChatMemberController {
     {
         return memberService.unJoinChatRoom(roomId,pageNum,pageSize);
     }
+    @GetMapping("/getChatMemberCount")
+    @ApiOperation("获取聊天室成员数")
+    public Result getCount(@RequestParam("roomId")Long roomId)
+    {
+        return memberService.memberCount(roomId);
+    }
 }
 
