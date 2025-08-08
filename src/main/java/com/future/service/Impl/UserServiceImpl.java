@@ -12,9 +12,11 @@ import com.future.domain.DTO.*;
 import com.future.domain.StudentClassAuthentication;
 import com.future.domain.vo.CollectionTargetVO;
 import com.future.domain.vo.LikeTargetVO;
+import com.future.domain.vo.StudentClassVO;
 import com.future.mapper.*;
-import com.future.service.NotificationService;
 import com.future.service.UserService;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
@@ -59,9 +62,7 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
     @Autowired
-    private NotificationService notificationService;
-    @Autowired
-    private PsychologicalKnowledgeMapper psychologicalKnowledgeMapper;
+    private UserClassMapper userClassMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -230,27 +231,6 @@ public class UserServiceImpl implements UserService {
                 if (update != 1) {
                     throw new RuntimeException("恢复点赞记录失败");
                 }
-                if(existingLike.getTargetType().equals("文章")) {
-                    Article article = articleMapper.selectById(existingLike.getTargetId());
-                    if (article != null) {
-                        Long authorId = article.getAuthorId();
-                        notificationService.sendLike(authorId, existingLike.getTargetId(), "点赞了你的文章");
-                    }
-                }else if(existingLike.getTargetType().equals("评论")) {
-                    Comment comment = commentMapper.selectById(existingLike.getTargetId());
-                    if (comment != null) {
-                        Long userId1 = comment.getUserId();
-                        notificationService.sendLike(userId1, existingLike.getTargetId(), "点赞了你的评论");
-                    }
-                }else if(existingLike.getTargetType().equals("心理知识"))
-                {
-                    PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(existingLike.getTargetId());
-                    if(psychologicalKnowledge!=null)
-                    {
-                        Long authorId = psychologicalKnowledge.getAuthorId();
-                        notificationService.sendLike(authorId,existingLike.getTargetId(),"点赞了你的心理知识");
-                    }
-                }
             }
         }
         // 3. 完全不存在记录，新增点赞
@@ -264,27 +244,6 @@ public class UserServiceImpl implements UserService {
             int insert = likeMapper.insert(like);
             if (insert != 1) {
                 throw new RuntimeException("点赞记录插入失败");
-            }
-            if(like.getTargetType().equals("文章"))
-            {
-                Article article = articleMapper.selectById(like.getTargetId());
-                if(article!=null) {
-                    Long authorId = article.getAuthorId();
-                    notificationService.sendLike(authorId, like.getTargetId(), "点赞了你的文章");
-                }
-            }else if(like.getTargetType().equals("评论"))
-            {
-                Comment comment = commentMapper.selectById(like.getTargetId());
-                if(comment!=null) {
-                    Long userId1 = comment.getUserId();
-                    notificationService.sendLike(userId1, like.getTargetId(), "点赞了你的评论");
-                }
-            }else if(like.getTargetType().equals("心理知识")) {
-                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(like.getTargetId());
-                if (psychologicalKnowledge != null) {
-                    Long authorId = psychologicalKnowledge.getAuthorId();
-                    notificationService.sendLike(authorId, like.getTargetId(), "点赞了你的心理知识");
-                }
             }
         }
 
@@ -511,19 +470,6 @@ public class UserServiceImpl implements UserService {
                 if (update != 1) {
                     throw new RuntimeException("恢复收藏记录失败");
                 }
-                if(existingCollection.getTargetType().equals("文章")) {
-                    Article article = articleMapper.selectById(existingCollection.getTargetId());
-                    if (article != null) {
-                        Long authorId = article.getAuthorId();
-                        notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的文章");
-                    }
-                }else if(existingCollection.getTargetType().equals("心理知识"))
-                {
-                    PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(existingCollection.getTargetId());
-                    if(psychologicalKnowledge!=null) {
-                        Long authorId = psychologicalKnowledge.getAuthorId();
-                        notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的心理知识");
-                    }}
             }
         }
         // 3. 完全不存在记录，新增收藏
@@ -537,21 +483,6 @@ public class UserServiceImpl implements UserService {
             int insert = collectionMapper.insert(collection);
             if (insert != 1) {
                 throw new RuntimeException("收藏记录插入失败");
-            }
-            if(collection.getTargetType().equals("文章"))
-            {
-                Article article = articleMapper.selectById(collection.getTargetId());
-                if(article!=null) {
-                    Long authorId = article.getAuthorId();
-                    notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的文章");
-
-                }}else if(collection.getTargetType().equals("心理知识"))
-            {
-                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(collection.getTargetId());
-                if(psychologicalKnowledge!=null) {
-                    Long authorId = psychologicalKnowledge.getAuthorId();
-                    notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的心理知识");
-                }
             }
         }
 
@@ -710,6 +641,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Result joinClass(StudentClassAuthenticationDTO dto) {
+        //校验是否已经有班级
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<UserClass> userClassQuery = new LambdaQueryWrapper<>();
+        userClassQuery.eq(UserClass::getUserId, studentId);
+        UserClass userClass = userClassMapper.selectOne(userClassQuery);
+        if (userClass != null) {
+            return Result.fail("只能加入一个班级");
+        }
         // 1. 判断班级是否存在
         LambdaQueryWrapper<StudentClass> classQuery = new LambdaQueryWrapper<>();
         classQuery.eq(StudentClass::getClassName, dto.getClassName());
@@ -725,7 +664,7 @@ public class UserServiceImpl implements UserService {
         }
 
         // 3. 校验是否已申请过该班级
-        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
                 .eq(StudentClassAuthentication::getClassId, studentClass.getId());
@@ -745,4 +684,24 @@ public class UserServiceImpl implements UserService {
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 
+    @Override
+    public Result getStudentClass(Integer pageNum, Integer pageSize) {
+        // 参数校验
+        if (pageNum == null || pageNum < 1) pageNum = 1;
+        if (pageSize == null || pageSize < 1) pageSize = 10;
+
+        // 获取当前登录用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+
+        // 启动分页查询
+        PageHelper.startPage(pageNum, pageSize);
+
+        // 执行查询
+        List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
+
+        // 封装分页结果
+        PageInfo<StudentClassVO> pageInfo = new PageInfo<>(list);
+
+        return Result.ok(pageInfo);
+    }
 }
