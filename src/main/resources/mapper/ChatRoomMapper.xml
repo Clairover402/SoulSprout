@@ -45,4 +45,9 @@
         where
         teacher_id=#{teacherId}
     </select>
+    <select id="selectClassName" resultType="java.lang.String">
+        select class_name from class
+        where
+        id=#{classId}
+    </select>
 </mapper>

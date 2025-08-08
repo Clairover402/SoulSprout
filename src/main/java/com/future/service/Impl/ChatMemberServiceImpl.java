@@ -1,15 +1,19 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.MembersDTO;
+import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.ChatRoomMapper;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.UserMapper;
 import com.future.service.ChatMemberService;
+import io.swagger.models.auth.In;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -223,7 +227,38 @@ public class ChatMemberServiceImpl implements ChatMemberService {
         ChatRoomMember member=roomMemberMapper.selectOne(queryWrapper);
         return member!=null;
     }
-
+    /**
+     * 未加入聊天室用户列表
+     */
+    public Result unJoinChatRoom(Long roomId, Integer pageNum, Integer pageSize) {
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
+        //加入聊天室的列表
+        QueryWrapper<ChatRoomMember> memberQueryWrapper = new QueryWrapper<>();
+        memberQueryWrapper.eq("chat_room_id", roomId)
+                .select("user_id");
+        List<Long> joinUserIds = roomMemberMapper.selectList(memberQueryWrapper)
+                .stream()
+                .map(ChatRoomMember::getUserId)
+                .collect(Collectors.toList());
+        //未加入聊天室的列表
+        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
+        userQueryWrapper.eq("role", 1);
+        Page<User> userPage = new Page<>(pageNum, pageSize);
+        //排除已加入的
+        if (!joinUserIds.isEmpty()) {
+            userQueryWrapper.notIn("id", joinUserIds);
+        }
+        userQueryWrapper.select("id", "username", "avatar", "bio");
+        Page<User> resultPage = userMapper.selectPage(userPage,userQueryWrapper);
+        PageDTO<PeopleDTO> pageDTO = PageDTO.of(resultPage, user -> new PeopleDTO(
+                user.getAvatar(),   // PeopleDTO.avatar
+                user.getId(),       // PeopleDTO.userId
+                user.getUsername(), // PeopleDTO.username
+                user.getBio()       // PeopleDTO.bio
+        ));
+        return Result.ok(pageDTO);
+    }
 
     }
 

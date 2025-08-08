@@ -2,6 +2,7 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.SecurityUtils;
@@ -15,8 +16,10 @@ import com.future.mapper.AdminMapper;
 import com.future.mapper.StudentClassMapper;
 import com.future.mapper.UserClassMapper;
 import com.future.service.AdminService;
+import com.future.service.ChatRoomService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
 import java.time.LocalDateTime;
@@ -30,7 +33,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private UserClassMapper userClassMapper;
     @Autowired
     private StudentClassMapper  studentClassMapper;
-
+    @Autowired
+    private ChatRoomService chatRoomService;
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */
@@ -168,6 +172,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Result contributeClass(StudentClassDTO dto) {
         // 校验参数是否为空
         if (dto.getStudentClassName() == null ||dto.getGrade() == null) {
@@ -197,7 +202,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         studentClass1.setCreatedAt(LocalDateTime.now());
         studentClass1.setUpdatedAt(LocalDateTime.now());
         studentClassMapper.insert(studentClass1);
-
-        return Result.ok("创建班级成功");
+        //创建班级群聊
+        Long classId = studentClass1.getId();
+        Result result = chatRoomService.creatChatRoom(classId);
+        return Result.ok(result);
     }
 }

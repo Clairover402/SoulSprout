@@ -23,4 +23,5 @@ public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
     Long getPrivateChatRoomBymember(@Param("userIdA")Long userIdA, @Param("userIdB")Long userIdB);
     List<ChatListDTO> selectAllChatList(@Param("currentUserId") Long currentUserId);
     List<Class> classListByteacherId(@Param("teacherId")Long teacherId);
+    String selectClassName(@Param("classId")Long classId);
 }

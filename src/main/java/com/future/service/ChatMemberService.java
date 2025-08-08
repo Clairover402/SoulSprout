@@ -37,4 +37,5 @@ public interface ChatMemberService {
      */
     Result selectByusername(String username);
     boolean checkUserInRoom(Long userId,Long roomId);
+    Result unJoinChatRoom(Long roomId, Integer pageNum, Integer pageSize);
 }
