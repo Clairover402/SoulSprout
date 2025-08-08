@@ -42,7 +42,7 @@ public class PsychologicalKnowledgeController {
     /**
      *  分页查询心理知识
      */
-    @GetMapping("/list")
+    @PostMapping("/list")
     @ApiOperation("获取心理知识列表")
     public Result list(@RequestBody PsyKnowledgeQuery query) {
         return psychologicalKnowledgeService.listByPage(query);
@@ -50,12 +50,12 @@ public class PsychologicalKnowledgeController {
 
     @GetMapping("/random")
     @ApiOperation("常驻心里知识")
-    public Result random(String type) {
+    public Result random(@RequestParam("type") String type) {
         return psychologicalKnowledgeService.PsyKnowledge(type);
    }
 
 
-    @GetMapping("/update/{id}")
+    @PutMapping("/update/{id}")
     @ApiOperation("更新心理知识")
     public Result update(@RequestBody PsychologicalKnowledgeDTO knowledgeDTO,@PathVariable("id") Long id) {
         return psychologicalKnowledgeService.updateKnowledge(knowledgeDTO,id);

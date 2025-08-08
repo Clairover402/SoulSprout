@@ -28,9 +28,11 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 
 import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_PREFIX;
@@ -150,6 +152,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         }
         return Result.fail("更新失败");
     }
+    static final String[] KNOWLEDGE_COLUMN = {"created_at","updated_at","views"};
 
     @Override
     public Result listByPage(PsyKnowledgeQuery query) {
@@ -157,28 +160,44 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String title = query.getTitle();
         String content = query.getContent();
         Long authorId = query.getAuthorId();
+        String sortBy = query.getSortBy();
+        if (sortBy != null && !sortBy.isEmpty()) {
+            if (Arrays.asList(KNOWLEDGE_COLUMN).contains(sortBy)) {
+                query.setSortBy(sortBy);
+            }else {
+                return Result.fail("排序字段错误");
+            }
+        }
+
 
         Page<PsychologicalKnowledge> page = query.toMpPage();
+
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(type!= null,PsychologicalKnowledge::getKnowledgeType,type)
-                .in(title!= null,PsychologicalKnowledge::getTitle,title)
-                .in(content!= null,PsychologicalKnowledge::getContent,content)
-                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId);
+        wrapper.in(type!= null && !type.isEmpty(),PsychologicalKnowledge::getKnowledgeType,type)
+                .like(title!= null && !title.isEmpty(),PsychologicalKnowledge::getTitle,title)
+                .like(content!= null && !content.isEmpty(),PsychologicalKnowledge::getContent,content)
+                .eq(authorId!= null  ,PsychologicalKnowledge::getAuthorId,authorId);
 
 
         // 2.查询
         page(page,wrapper);
         // 3.数据非空校验
         List<PsychologicalKnowledge> records = page.getRecords();
-        if (records == null || records.size() <= 0) {
+        if (records.size() <= 0) {
             // 无数据，返回空结果
             return  Result.ok("没有更多的数据");
         }
+        List<PsychologicalKnowledge> collect = records.stream().map(knowledge -> {
+            knowledge.setContent(Base64.decodeStr(knowledge.getContent()));
+            return knowledge;
+        }).collect(Collectors.toList());
+        page.setRecords(collect);
+
+        log.info("kowledge :{}", records);
         // 4.有数据，转换
-        return Result.ok(PageDTO.of(page, knowledge -> {
-            // 拷贝属性到VO
-            return BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
-        }));
+
+        return Result.ok(PageDTO.pageConvert(page));
+
     }
 
     public Result PsyKnowledge(String type){

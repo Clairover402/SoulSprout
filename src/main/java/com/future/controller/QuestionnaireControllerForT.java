@@ -69,7 +69,7 @@ public class QuestionnaireControllerForT {
 
     @GetMapping("/getQuestionnaireByLink")
     @ApiOperation("访问问卷")
-    public Result getQuestionnaireByLink(String link) throws UnsupportedEncodingException {
+    public Result getQuestionnaireByLink(@RequestParam("link") String link) throws UnsupportedEncodingException {
         return questionnaireService.getByLink(link);
     }
 
