@@ -37,15 +37,13 @@
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
-        -- 关键：别名改为 content，与 DTO 的 content 字段匹配
-        nfc.content as content,
+        nfc.content as content,  -- 通知内容（如"XX回复了你的评论"）
+        -- 评论ID：评论文章时取当前评论ID，回复评论时也取当前回复的评论ID
+        c.id as commentId,
+        -- 评论内容：评论文章时取当前评论内容，回复评论时取父评论内容
         case
-        when c.parent_id = 0 then c.id
-        else parent_c.id
-        end as commentId,
-        case
-        when c.parent_id = 0 then c.content
-        else parent_c.content
+        when c.parent_id = 0 then c.content  -- 评论文章（顶级评论）：当前评论内容
+        else parent_c.content                -- 回复评论（子评论）：父评论内容
         end as commentContent,
         c.article_id as articleId,
         a.title as title,
@@ -54,10 +52,10 @@
         nfc.id as notificationId,
         nfc.created_at as createdAt
         from notification as nfc
-        inner join user as u on nfc.operator = u.id
-        left join comment as c on nfc.related_id = c.id
-        left join comment as parent_c on c.parent_id = parent_c.id
-        left join article as a on c.article_id = a.id
+        inner join user as u on nfc.operator = u.id  -- 关联操作人（评论者）
+        left join comment as c on nfc.related_id = c.id  -- 关联当前评论（related_id对应评论ID）
+        left join comment as parent_c on c.parent_id = parent_c.id  -- 关联父评论（用于获取父评论内容）
+        left join article as a on c.article_id = a.id  -- 关联文章
         where nfc.notification_type = '评论'
         and nfc.user_id = #{receiverId}
         order by nfc.created_at desc
