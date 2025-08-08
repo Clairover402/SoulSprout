@@ -8,4 +8,5 @@ public class StudentClassAuthenticationDTO {
     private String className;
     private String applicationReason;    // 申请理由
 
+
 }

@@ -21,7 +21,7 @@ public class PermissionController {
      * @return 统一响应结果，包含权限列表
      */
     @GetMapping("/list")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result list() {
         return permissionService.listPermissions();
     }
@@ -32,7 +32,7 @@ public class PermissionController {
      * @return 统一响应结果，包含权限信息
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result getById(@PathVariable Long id) {
         return permissionService.getPermissionById(id);
     }
@@ -43,7 +43,7 @@ public class PermissionController {
      * @return 统一响应结果，包含操作结果
      */
     @PostMapping("/save")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyAuthority('超级管理员')")
     public Result save(@RequestBody PermissionDTO permissionDTO) {
         return permissionService.savePermission(permissionDTO);
     }
@@ -54,7 +54,7 @@ public class PermissionController {
      * @return 统一响应结果，包含操作结果
      */
     @PutMapping("/update")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyAuthority('超级管理员')")
     public Result update(@RequestBody PermissionDTO permissionDTO) {
         return permissionService.updatePermission(permissionDTO);
     }
@@ -65,7 +65,7 @@ public class PermissionController {
      * @return 统一响应结果，包含操作结果
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyAuthority('超级管理员')")
     public Result delete(@PathVariable Long id) {
         return permissionService.deletePermission(id);
     }
@@ -77,7 +77,7 @@ public class PermissionController {
      * @return 统一响应结果，包含分页权限信息
      */
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result page(@RequestParam(defaultValue = "1") Integer pageNum,
                        @RequestParam(defaultValue = "10") Integer pageSize) {
         return permissionService.pagePermissions(pageNum, pageSize);
@@ -89,7 +89,7 @@ public class PermissionController {
      * @return 统一响应结果，包含权限列表
      */
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','PSYCHOLOGIST')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result search(@RequestParam String permissionName) {
         return permissionService.searchPermissions(permissionName);
     }
