@@ -24,7 +24,8 @@
                 cm.sender_id AS senderId,
                 u.username AS senderName,
                 u.avatar AS senderAvatar,
-                cm.chat_room_id AS chatRoomId  <!-- 补充聊天室ID，前端需要 -->
+                cm.chat_room_id AS chatRoomId,<!-- 补充聊天室ID，前端需要 -->
+                cm.message_type as messageType
                 FROM
                 chat_message as cm
                 INNER JOIN user as u  <!-- 补充INNER JOIN关键字，修正连接语法 -->

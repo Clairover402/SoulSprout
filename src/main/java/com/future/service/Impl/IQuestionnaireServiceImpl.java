@@ -81,8 +81,10 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private UserClassMapper userClassMapper;
     @Resource
     private HealthDetailMapper healthDetailMapper;
-
-
+    @Autowired
+    private NotificationService notificationService;
+    @Autowired
+    private ChatRoomMemberMapper chatRoomMemberMapper;
     /**
      * 发布问卷
      * @param questionnaireDTO问卷信息
@@ -137,6 +139,24 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     questionnaireResponse.setTotalNum(userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue());
                 }
                 questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()));
+                List<Long> userIds = chatRoomMemberMapper.selectUserIdByclassName(className);
+                if(className == null || "".equals(className)){
+                    //如果班级名为空的话,通知所有用户填写调查问卷
+                    QueryWrapper<UserClass> queryWrapper=new QueryWrapper<>();
+                    List<UserClass> userClasses = userClassMapper.selectList(queryWrapper);
+                   userIds= userClasses.stream()
+                            .map(UserClass::getUserId)
+                            .collect(Collectors.toList());
+                }else{
+                    String[] split = className.split(",");
+                    for(String s:split) {
+                        userIds= chatRoomMemberMapper.selectUserIdByclassName(s);
+                    }
+                }
+                if(userIds!=null&&!userIds.isEmpty())
+                    notificationService.sendQuestionnaire(userIds,questionnaire.getId(),
+                            "《"+questionnaire.getTitle()+"》："+questionnaire.getDescription());
+
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);

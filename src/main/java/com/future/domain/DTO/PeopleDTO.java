@@ -11,4 +11,5 @@ public class PeopleDTO {
     private String avatar;
     private Long userId;
     private String username;
+    private String bio;
 }

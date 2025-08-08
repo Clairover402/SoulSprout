@@ -58,7 +58,7 @@ public class CommentServiceImpl implements CommentService {
                 notificationService.sendComment(comment1.getUserId(),comment.getParentId(),"回复了你的评论");
             }else{
                 Article article = articleMapper.selectById(comment.getArticleId());
-                notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论的你的文章");
+                notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论了你的文章");
             }
         }
         return result > 0 ? Result.ok("评论添加成功") : Result.fail("评论添加失败");

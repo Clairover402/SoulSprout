@@ -226,7 +226,8 @@ public class ChatRoomImpl implements ChatRoomService {
                 .map(user -> new PeopleDTO(
                         user.getAvatar(),   // 映射 avatar
                         user.getId(),       // 映射 id -> userId
-                        user.getUsername()  // 映射 username
+                        user.getUsername(),  // 映射 username
+                        user.getBio()
                 ))
                 .collect(Collectors.toList());
         return Result.ok(peoples);
