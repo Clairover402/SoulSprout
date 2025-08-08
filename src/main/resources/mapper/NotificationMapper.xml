@@ -60,6 +60,7 @@
         and nfc.user_id = #{receiverId}
         order by nfc.created_at desc
         limit #{offset}, #{pageSize}
+
     </select>
     <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
