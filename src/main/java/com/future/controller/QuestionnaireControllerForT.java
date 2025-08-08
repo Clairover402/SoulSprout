@@ -3,11 +3,11 @@ package com.future.controller;
 
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
-import com.future.domain.vo.QuestionnaireVO;
 import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
@@ -27,7 +27,7 @@ public class QuestionnaireControllerForT {
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
 
-   // @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
+    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }

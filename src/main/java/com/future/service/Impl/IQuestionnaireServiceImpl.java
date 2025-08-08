@@ -106,12 +106,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             return Result.fail(msg);
         }
         //获取用户角色
-        String role=SecurityUtils.getCurrentUser().getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.joining(","));
-        role = role.contains("teacher") ? "教师" : "心理医生";
+        Integer role1 = currentUser.getUser().getRole();
+        String roleName = RoleEnum.getByRoleId(role1).getRoleName();
+        log.info("roleName:{}",roleName);
         //设置问卷的基本参数
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
-        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole(role);
+        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole(roleName);
         try {
             //存储问卷
             this.save(questionnaire);
@@ -126,7 +127,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 //存问卷回答详情表
                 QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
                 String className = questionnaireDTO.getClassName();
-
+                 //根据班级查询班级人数 : 应该作答人数
                 if(className == null || "".equals(className)) {
                     Long l = userClassMapper.selectCount(null);
                     log.info("l:{}",l);
@@ -290,9 +291,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
          if (questionnaireDTO.getStartAt().isAfter(questionnaireDTO.getExpiredAt())) {
              return "问卷开始时间不能晚于问卷截止时间";
          }
-         if (questionnaireDTO.getExpiredAt().isBefore(LocalDateTime.now())) {
-             return "问卷截止时间不能早于当前时间";
-         }
          if (questionnaireDTO.getQuestions().size() < 1) {
              return "请添加问题";
          }
@@ -302,6 +300,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                  if (questionDTO.getOptions().size() < 2) {
                      return "单选题必须有两个选项";
                  }
+             }
+             if (questionDTO.getQuestionType().equals(QuestionType.MULTIPLE)) {
+                 if (questionDTO.getOptions().size() < 3) {
+                     return "多选题必须有三个选项";
+                 }
+             }
+             Set<Integer> set =new HashSet<>();
+             questionDTO.getOptions().forEach(optionDTO -> {
+                 set.add(optionDTO.getSortOrder().getValue());
+             });
+             if(set.size() != questionDTO.getOptions().size()){
+                 return "选项排序不能重复";
              }
          }
          return "ok";
@@ -316,9 +326,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if (questionnaireDTO.getStartAt().isAfter(questionnaireDTO.getExpiredAt())) {
             return "问卷开始时间不能晚于问卷截止时间";
         }
-        if (questionnaireDTO.getExpiredAt().isBefore(LocalDateTime.now())) {
-            return "问卷截止时间不能早于当前时间";
-        }
         if (questionnaireDTO.getQuestions().size() < 1) {
             return "请添加问题";
         }
@@ -328,6 +335,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 if (questionDTO.getOptions().size() < 2) {
                     return "单选题必须有两个选项";
                 }
+            }
+            if (questionDTO.getQuestionType().equals(QuestionType.MULTIPLE)) {
+                if (questionDTO.getOptions().size() < 3) {
+                    return "多选题必须有三个选项";
+                }
+            }
+            Set<Integer> set =new HashSet<>();
+            questionDTO.getOptions().forEach(optionDTO -> {
+                set.add(optionDTO.getSortOrder().getValue());
+            });
+            if(set.size() != questionDTO.getOptions().size()){
+                return "选项排序不能重复";
             }
         }
         return "ok";
@@ -341,14 +360,16 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId) throws Exception {
 
         log.info("answerList:{}",answerList);
-        //获取当前用户的id
+        //1.获取当前用户
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
         Long currentUserId = currentUser.getUser().getId();
+        //2.获取用户的班级，为后面的问卷表添加班级字段
         String className="";
         if(currentUser.getUser().getRole().equals(RoleEnum.STUDENT)){
             className = userMapper.getClassName(currentUserId);
         }
-        Boolean member = stringRedisTemplate.opsForSet().isMember(OPTION_SCORE_KEY + currentUserId, questionnaireId.toString());
+        //检查用户是否已经提交过了
+        Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
         if(member){
             GetAnswerSheetVO  answersheet = (GetAnswerSheetVO)stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString());
             answersheet.setAnswerList(answerList);
@@ -382,11 +403,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                         .setTotalScore(total.intValue())
                         .setUserId(currentUserId)
         );
+        //redis 缓存
         GetAnswerSheetVO answerSheetVO = new GetAnswerSheetVO();
         answerSheetVO
                 .setAnswerList(answerList)
                 .setCompletedAt(LocalDateTime.now())
-                .setRealName(currentUser.getUser().getUsername())
+                .setRealName(currentUser.getUser().getRealName())
                 .setSuggestion(judgeUtil.judgeSuggestion(total.intValue()))
                 .setTotalScore(total.intValue())
                 .setAnswerSheetId(answerSheet.getId())
@@ -491,14 +513,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 if(StrUtil.isNotBlank(jsonStr)){
                     GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
                     map.put("answerSheetVO",answerSheetVO);
-                    map.put("msg","已提交");
                 }else{
                     AnswerSheet answerSheet = answerSheetMapper.selectOne(new LambdaQueryWrapper<AnswerSheet>().eq(AnswerSheet::getQuestionnaireId, questionnaireId).eq(AnswerSheet::getUserId, currentUserId));
                     GetAnswerSheetVO getAnswerSheetVO = BeanUtil.copyProperties(answerSheet, GetAnswerSheetVO.class);
                     map.put("answerSheetVO",getAnswerSheetVO);
-                    map.put("msg","已提交");
                 }
-
+                map.put("msg","已提交");
             }
         }
         if(questionnaireVO == null){

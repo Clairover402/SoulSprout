@@ -1,6 +1,7 @@
 package com.future.domain;
 
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -20,4 +21,6 @@ public class QuestionnaireResponse {
     private String creatorName;
     private Integer score;
     private LocalDateTime startAt;
+    @TableField(exist = false)
+    private double averageScore;
 }

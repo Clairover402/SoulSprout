@@ -11,7 +11,8 @@
             qr.score,
             qr.questionnaire_id,
             q.start_at,
-            u.real_name as creatorName
+            u.real_name as creatorName,
+            qr.score /qr.answered_num as averageScore
         from questionnaire_response qr
         left join questionnaire q on qr.questionnaire_id = q.id
         left join user u on q.creator_id = u.id
