@@ -23,7 +23,7 @@ public class QuestionnaireControllerForS {
     @ApiOperation("提交问卷，进行评分")
 
     // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
-    public Result judge(@RequestBody List<AnswerDetailDTO> answerList, @PathVariable Long questionnaireId) {
+    public Result judge(@RequestBody List<AnswerDetailDTO> answerList, @PathVariable Long questionnaireId) throws Exception {
         return questionnaireService.judge(answerList,questionnaireId);
     }
 

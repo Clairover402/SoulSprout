@@ -16,7 +16,7 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
 
     Result updateQuestionnaire(QuestionnaireDTO questionnaireDTO, Long questionnaireId);
 
-    Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId);
+    Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId) throws Exception;
 
     Result getQuestionnaire(Long questionnaireId);
 
@@ -33,5 +33,7 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result getDraftOrPublish(Integer pageNum ,Integer pageSize);
 
     Result getPublished(Integer pageNum, Integer pageSize,String title);
+
+    Result deleteById(Long id);
 
 }
