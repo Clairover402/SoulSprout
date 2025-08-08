@@ -101,6 +101,7 @@
             ans.completed_at,
             ans.total_score as score,
             user.real_name as creatorName,
+            qn.total_score as totalScore,
             ans.suggestion
         from answer_sheet ans
         left join questionnaire qn on  ans.questionnaire_id = qn.id

@@ -63,9 +63,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/accountLogin",
                         "/emailLogin",
                         "/register",
-                        "/sendCode",
-                        "/permission/**",
-                        "/role/**"
+                        "/sendCode"
+//                        "/permission/**",
+//                        "/role/**"
                 ).anonymous()
 
                 .antMatchers(

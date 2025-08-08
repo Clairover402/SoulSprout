@@ -20,13 +20,13 @@
         where nfc.notification_type='点赞'
         and nfc.user_id=#{receiverId}
         ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{offset}, #{pageSize}
     </select>
     <select id="selectCommentNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
-        u.username as userName,
         u.avatar as avatar,
+        u.username as userName,
         nfc.content as content,
         nfc.related_id as relatedId,
         nfc.notification_type as type,
@@ -39,7 +39,7 @@
         where nfc.notification_type='评论'
         and nfc.user_id=#{receiverId}
         ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{offset}, #{pageSize}
     </select>
     <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
@@ -58,7 +58,7 @@
         where nfc.notification_type='收藏'
         and nfc.user_id=#{receiverId}
         ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{offset}, #{pageSize}
     </select>
     <select id="selectAllNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
@@ -76,7 +76,33 @@
         on nfc.operator=u.id
         where nfc.user_id=#{receiverId}
         ORDER BY nfc.created_at DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{offset}, #{pageSize}
+    </select>
+    <select id="selectQuestionNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.avatar as avatar,
+        u.username as userName,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt
+        from user as u
+        inner join notification as nfc
+        on nfc.operator=u.id
+        where nfc.notification_type='问卷系统'
+        and nfc.user_id=#{receiverId}
+        ORDER BY nfc.created_at DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+    <!-- 查询总条数 -->
+    <select id="countNotification" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM notification
+        WHERE user_id = #{receiverId}
+        AND notification_type =#{type}
     </select>
     <select id="countunreadNotification" resultType="java.lang.Integer">
         select count(*) from

@@ -53,11 +53,62 @@ public class AdminController {
         // 实现修改用户状态（启用/禁用）逻辑
             return adminService.updateUserStatus(userId, status);
     }
-
+ /**
+ * 管理员审核用户认证
+ * @param certificationId 认证ID
+ * @param status 审核状态（0：拒绝，1：通过）
+ * @param rejectReason 拒绝原因（可选）
+ * @return 操作结果
+ */
+ @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+ @PostMapping("/certifications/{certificationId}/audit")
+ public Result auditCertification(
+         @PathVariable Long certificationId,
+         @RequestParam Integer status,
+         @RequestParam(required = false) String rejectReason) {
+     return adminService.auditCertification(certificationId, status, rejectReason);
+ }
+ /**
+     * 管理员查询待审核认证申请列表
+     */
+    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @GetMapping("/certifications/pending")
+    @ApiOperation("查询待审核认证申请")
+    public Result getPendingCertifications(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return adminService.getPendingCertifications(pageNum, pageSize);
+    }
+    /**
+     * 审核学生加入班级申请
+     * @param applyId 申请记录ID
+     * @param status 审核状态：0-拒绝 ，1-通过
+     * @param rejectReason 拒绝原因（状态为拒绝时必填）
+     * @return 操作结果
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PostMapping("/class/apply/audit")
+    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
+        return adminService.auditStudentClassApply(applyId, status, rejectReason);
+    }
+    /**
+     * 查询待审核加入班级申请列表
+     * @param pageNum 页码
+     * @param pageSize 每页数量
+     * @return 待审核加入班级申请列表
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @GetMapping("/class/apply/pending")
+    @ApiOperation("查询待审核加入班级申请")
+    public Result getPendingStudentClassApplications(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return adminService.getPendingStudentClassApplications(pageNum, pageSize);
+    }
     @ApiOperation(value = "创建班级")
     @PostMapping("/contributeClass")
     public Result contributeClass (StudentClassDTO dto){
-            return adminService.contributeClass(dto);
+        return adminService.contributeClass(dto);
     }
 
 }

@@ -17,4 +17,7 @@ public class StudentClassAuthentication {
     private Long reviewerId;             // 审核人ID（关联user表，通常为班主任）
     private LocalDateTime appliedAt;     // 申请时间
     private LocalDateTime reviewedAt;    // 审核时间
+
+
+
 }

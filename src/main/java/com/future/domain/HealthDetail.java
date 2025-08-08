@@ -20,4 +20,5 @@ public class HealthDetail {
     private Integer score;
     private LocalDateTime completedAt;
     private String avatar;
+    private int totalSize;
 }

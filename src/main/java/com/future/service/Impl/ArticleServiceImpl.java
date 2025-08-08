@@ -1,9 +1,9 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.CacheClient;
@@ -17,7 +17,6 @@ import com.future.service.TagService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.PostMapping;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -85,7 +84,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 }
 
                 // 3. 查询有效标签对应的ID
-                tagIds = tagService.selectTagIdsByName(validTags);
+                tagIds = tagService.selectTagIdsByNames(validTags);
 
                 // 4. 校验所有有效标签必须存在（查询到的ID数量需与有效标签数量一致）
                 if (tagIds.size() != validTags.size()) {
@@ -402,6 +401,74 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         return Result.ok(likeCount);
     }
 
+    @Override
+    public Result getArticleByAuthorId(Long authorId, Integer pageNum, Integer pageSize) {
+        // 1. 校验参数有效性
+        if (authorId == null || authorId <= 0) {
+            return Result.fail("作者ID无效，请提供有效的作者ID");
+        }
+        // 设置分页默认值（参考其他分页方法）
+        pageNum = pageNum == null ? 1 : pageNum;
+        pageSize = pageSize == null ? 10 : pageSize;
+
+        try {
+            // 2. 创建分页对象
+            Page<Article> page = new Page<>(pageNum, pageSize);
+
+            // 3. 构建查询条件：按作者ID筛选，按创建时间倒序
+            LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(Article::getAuthorId, authorId)
+                    .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
+
+            // 4. 执行分页查询
+            IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
+            List<Article> articles = resultPage.getRecords();
+
+            // 5. 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+            if (!articles.isEmpty()) {
+                List<Long> articleIds = articles.stream()
+                        .map(Article::getId)
+                        .collect(Collectors.toList());
+
+                // 批量查询文章-标签关联
+                List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+                // 构建标签ID映射
+                Map<Long, List<Long>> articleTagMap = new HashMap<>();
+                for (ArticleTagVO vo : articleTagVOs) {
+                    Long tagId = vo.getTagId();
+                    if (tagId != null) {
+                        articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                                .add(tagId);
+                    }
+                }
+
+                // 为文章设置标签ID列表
+                for (Article article : articles) {
+                    List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                    article.setTagIds(tagIds);
+                }
+            }
+
+            return Result.ok(resultPage);
+        } catch (Exception e) {
+            log.error("查询作者文章失败", e);  // 添加日志记录异常
+            return Result.fail("查询文章失败");
+        }
+    }
+
+    @Override
+    public Result getSelfArticle(Integer pageNum, Integer pageSize) {
+        try {
+            Long currentUserId = SecurityUtils.getCurrentUserId();
+            pageNum = pageNum == null ? 1 : pageNum;
+            pageSize = pageSize == null ? 10 : pageSize;
+            return getArticleByAuthorId(currentUserId, pageNum, pageSize);
+        } catch (Exception e) {
+            return  Result.fail("请先登录");
+        }
+
+    }
 
     @Override
     public Result getArticlesByTitle(IPage<Article> page, String title) {

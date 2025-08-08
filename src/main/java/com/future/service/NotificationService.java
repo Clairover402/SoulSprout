@@ -23,7 +23,7 @@ public interface NotificationService {
     /**
      * 通知心理调查问卷
      */
-    void sendQuestionnaire(Long receiverId,Long relatedId,String content);
+    void sendQuestionnaire(List<Long> receiverId,Long relatedId,String content);
 
     /**
      * 公告
@@ -32,13 +32,15 @@ public interface NotificationService {
     /**
      * 获取点赞通知
      */
-     Result getLikeNotification(int offset, int limit);
-     Result getCommentNotification(int offset, int limit);
-     Result getMarkNotification(int offset, int limit);
+     Result getLikeNotification(Integer pageNum, Integer pageSize);
+     Result getCommentNotification(Integer pageNum, Integer pageSize);
+     Result getMarkNotification(Integer pageNum, Integer pageSize);
+    Result getQuestionNotification(Integer pageNum, Integer pageSize);
     /**
      * 获取系统未读通知总数
      */
     Result getUnreadLike();
     Result getUnreadComment();
     Result getUnreadMark();
+    Result getUnreadQuestion();
 }

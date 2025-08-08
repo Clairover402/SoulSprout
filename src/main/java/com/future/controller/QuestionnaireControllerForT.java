@@ -95,6 +95,15 @@ public class QuestionnaireControllerForT {
         return answerSheetService.updateByT(id,suggestion);
     }
 
+    @DeleteMapping("/delete/{id}")
+    @ApiOperation("删除问卷")
+    public Result delete(@PathVariable("id") Long id) {
+        return questionnaireService.deleteById(id);
+    }
+
+
+
+
 
 
 

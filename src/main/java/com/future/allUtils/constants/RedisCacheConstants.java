@@ -207,6 +207,10 @@ public class RedisCacheConstants {
      * 格式：knowledge:info:{knowledgeId} → 存储心理知识表（psychological_knowledge）的JSON数据
      */
     public static final String PSYCHOLOGICAL_KNOWLEDGE_PREFIX = "knowledge:info" + KEY_SEPARATOR;
+    /**
+     *  浏览心里知识的缓存key前置
+     */
+    public static final String PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX = "knowledge:views" + KEY_SEPARATOR;
 
     /**
      * 公告缓存Key前缀（置顶公告长期缓存）

@@ -18,4 +18,8 @@ public interface ArticleService extends IService<Article> {
     Result getArticlesByCategoryId(IPage<Article> page, Long categoryId);
 
     Result getArticleLikeCount(Long articleId);
+
+    Result getArticleByAuthorId(Long authorId, Integer pageNum, Integer pageSize);
+
+    Result getSelfArticle(Integer pageNum, Integer pageSize);
 }

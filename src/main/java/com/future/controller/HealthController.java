@@ -23,6 +23,13 @@ public class HealthController {
         return answerSheetService.getMyHistoryScore(pageNum,pageSize);
     }
 
+    @GetMapping("/suggestion/{pageNum}/{pageSize}")
+    @ApiOperation("重点关注学生")
+    public Result getNotedStudent(@PathVariable("pageNum") Integer pageNum,
+                                @PathVariable("pageSize")Integer pageSize) {
+        return answerSheetService.getNoted(pageNum,pageSize);
+    }
+
     @GetMapping("/average")
     @ApiOperation("获取每天的平均分数")
     public Result getAverageScore() {
@@ -41,6 +48,13 @@ public class HealthController {
                           @PathVariable("pageSize") Integer pageSize,
                           @RequestParam(required = false) String realName) {
         return answerSheetService.getHealthTable(pageNum,pageSize,realName);
+    }
+
+    @GetMapping("/getS/{pageNum}/{pageSize}")
+    @ApiOperation("获取建议")
+    public Result getSuggestion(@PathVariable("pageNum") Long pageNum,
+                                @PathVariable("pageSize")Long pageSize) {
+        return answerSheetService.getSuggestion(pageNum,pageSize);
     }
 
 

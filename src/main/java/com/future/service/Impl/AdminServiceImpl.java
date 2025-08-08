@@ -4,19 +4,16 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.*;
 import com.future.domain.DTO.StudentClassDTO;
-import com.future.domain.Result;
-import com.future.domain.Role;
-import com.future.domain.StudentClass;
-import com.future.domain.User;
-import com.future.mapper.RoleMapper;
-import com.future.mapper.AdminMapper;
-import com.future.mapper.StudentClassMapper;
-import com.future.mapper.UserClassMapper;
+import com.future.mapper.*;
 import com.future.service.AdminService;
+import com.future.service.ChatRoomService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
 import java.time.LocalDateTime;
@@ -27,10 +24,17 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Autowired
     private RoleMapper roleMapper;
     @Autowired
+    private CertificationMapper certificationMapper;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private StudentClassMapper studentClassMapper;
+    @Autowired
     private UserClassMapper userClassMapper;
     @Autowired
-    private StudentClassMapper  studentClassMapper;
-
+    private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
+    @Autowired
+    private ChatRoomService chatRoomService;
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */
@@ -57,7 +61,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     /**
      * 教师更新本班学生状态（仅能管理自己班级的学生）
      * @param studentId 学生ID
-     * @param status 状态值（0：禁用，1：正常）
+     * @param status 状态值（0：禁言，1：正常）
      */
     public Result updateClassStudentStatus(Long studentId, Integer status) {
         // 1. 校验状态合法性（与updateUserStatus保持一致）
@@ -134,7 +138,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     public Result updateUserStatus(Long userId, Integer status) {
         // 1. 校验状态合法性
         if (status != 0 && status != 1) {
-            return Result.fail("状态值必须为0（禁用）或1（正常）");
+            return Result.fail("状态值必须为0（禁言）或1（正常）");
         }
 
         // 2. 校验用户存在性
@@ -167,7 +171,177 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         return baseMapper.getClassIdByUserId(userId);
     }
 
+    /**
+     * 审核用户角色认证申请
+     * @param certificationId 认证记录ID
+     * @param status 审核状态：1-通过，2-拒绝
+     * @param rejectReason 拒绝原因（状态为拒绝时必填）
+     */
     @Override
+    @Transactional
+    public Result auditCertification(Long certificationId, Integer status, String rejectReason) {
+        // 1. 校验审核状态参数合法性
+        if (status == null || (status != 0 && status != 1)) {
+            return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
+        }
+
+        // 2. 拒绝时必须提供原因
+        if (status == 0 && (rejectReason == null || rejectReason.trim().isEmpty())) {
+            return Result.fail("拒绝审核时必须提供拒绝原因");
+        }
+
+        // 3. 查询认证记录是否存在
+        Certification certification = certificationMapper.selectById(certificationId);
+        if (certification == null) {
+            return Result.fail("认证申请不存在或已被删除");
+        }
+
+        // 4. 检查是否处于待审核状态
+        if (!"待审核".equals(certification.getStatus())) {
+            return Result.fail("该申请已审核，无法重复操作");
+        }
+
+        // 5. 更新认证记录状态
+        certification.setStatus(status == 0 ? "已拒绝" : "已通过");
+        certification.setRejectReason(status == 0 ? rejectReason.trim() : "");
+        int updateRows = certificationMapper.updateById(certification);
+
+        if (updateRows > 0) {
+            // 6. 审核通过时同步更新用户信息
+            if (status == 1) {
+                User user = userMapper.selectById(certification.getUserId());
+                if (user == null) {
+                    throw new RuntimeException("关联用户不存在，审核失败");
+                }
+
+                // 将角色名称转换为角色ID（需与RoleEnum匹配）
+                RoleEnum roleEnum = RoleEnum.getByRoleName(certification.getRole());
+                if (roleEnum == null) {
+                    throw new RuntimeException("角色信息异常，审核失败");
+                }
+
+                user.setRole(roleEnum.getRoleId());
+                user.setIsCertified(1); // 标记为已认证
+                user.setUpdatedAt(LocalDateTime.now());
+                userMapper.updateById(user);
+            }
+            return Result.ok("审核成功");
+        } else {
+            return Result.fail("审核失败，请重试");
+        }
+    }
+    @Override
+    public Result getPendingCertifications(Integer pageNum, Integer pageSize) {
+        try {
+            Page<Certification> page = new Page<>(pageNum, pageSize);
+            LambdaQueryWrapper<Certification> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(Certification::getStatus, "待审核")
+                    .orderByDesc(Certification::getAppliedAt);
+
+            Page<Certification> certificationPage = certificationMapper.selectPage(page, queryWrapper);
+            return Result.ok(certificationPage);
+        } catch (Exception e) {
+            return Result.fail("查询认证申请失败");
+        }
+    }
+
+    @Override
+    public Result getPendingStudentClassApplications(Integer pageNum, Integer pageSize) {
+        try {
+            // 创建分页对象
+            Page<StudentClassAuthentication> page = new Page<>(pageNum, pageSize);
+
+            // 构建查询条件：状态为"待审核"，按申请时间降序排序
+            LambdaQueryWrapper<StudentClassAuthentication> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(StudentClassAuthentication::getStatus, "待审核")
+                    .orderByDesc(StudentClassAuthentication::getAppliedAt);  // 假设存在 appliedAt 字段记录申请时间
+
+            // 执行分页查询
+            Page<StudentClassAuthentication> applicationPage = studentClassAuthenticationMapper.selectPage(page, queryWrapper);
+
+            return Result.ok(applicationPage);
+        } catch (Exception e) {
+            log.error("查询班级申请失败", e);  // 建议添加日志记录异常
+            return Result.fail("查询班级申请失败");
+        }
+    }
+
+    @Override
+    @Transactional
+    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
+        // 1. 校验审核状态参数合法性
+        if (status == null || (status != 0 && status != 1)) {
+            return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
+        }
+
+        // 2. 拒绝时必须提供原因
+        if (status == 0 && (rejectReason == null || rejectReason.trim().isEmpty())) {
+            return Result.fail("拒绝申请时必须提供拒绝原因");
+        }
+
+        // 3. 查询申请记录是否存在
+        StudentClassAuthentication apply = studentClassAuthenticationMapper.selectById(applyId);
+        if (apply == null) {
+            return Result.fail("加入班级申请不存在或已被删除");
+        }
+
+        // 4. 检查是否处于待审核状态
+        if (!"待审核".equals(apply.getStatus())) {
+            return Result.fail("该申请已审核，无法重复操作");
+        }
+
+        // 5. 获取当前审核人ID和角色
+        Long reviewerId = SecurityUtils.getCurrentUserId();
+        List<Role> reviewerRoles = roleMapper.selectUserRolesByUserId(reviewerId);
+        boolean isAdmin = reviewerRoles.stream().anyMatch(role -> "超级管理员".equals(role.getRoleName()));
+        boolean isTeacher = reviewerRoles.stream().anyMatch(role -> "教师".equals(role.getRoleName()));
+
+        if (!isAdmin && !isTeacher) {
+            return Result.fail("无权限审核班级申请，仅管理员和教师可操作");
+        }
+
+        // 6. 教师只能审核自己班级的申请
+        if (isTeacher) {
+            Long teacherClassId = getClassIdByUserId(reviewerId);
+            if (!teacherClassId.equals(apply.getClassId())) {
+                return Result.fail("无权审核其他班级的申请");
+            }
+        }
+
+        // 7. 更新申请记录状态
+        apply.setStatus(status == 1 ? "已通过" : "已拒绝");
+        apply.setRejectReason(status == 0 ? rejectReason.trim() : null);
+        apply.setReviewerId(reviewerId);
+        apply.setReviewedAt(LocalDateTime.now());
+        int updateRows = studentClassAuthenticationMapper.updateById(apply);
+
+        if (updateRows > 0) {
+            // 8. 审核通过时添加学生到班级
+            if (status == 1) {
+                // 检查是否已在班级中
+                LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
+                userClassWrapper.eq(UserClass::getUserId, apply.getStudentId())
+                        .eq(UserClass::getClassId, apply.getClassId());
+
+                if (userClassMapper.selectCount(userClassWrapper) > 0) {
+                    return Result.fail("该学生已在班级中，无需重复添加");
+                }
+
+                // 添加到班级
+                UserClass userClass = new UserClass();
+                userClass.setUserId(apply.getStudentId());
+                userClass.setClassId(apply.getClassId());
+                userClass.setJoinedAt(LocalDateTime.now());
+                userClassMapper.insert(userClass);
+            }
+            return Result.ok("审核成功");
+        } else {
+            return Result.fail("审核失败，请重试");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public Result contributeClass(StudentClassDTO dto) {
         // 校验参数是否为空
         if (dto.getStudentClassName() == null ||dto.getGrade() == null) {
@@ -177,9 +351,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         // 截取className的前两个字符
         String firstTwoChars = dto.getStudentClassName().substring(0, 2);
         // 比较截取的结果与grade是否相同
-         if (!firstTwoChars.equals(dto.getGrade())){
-             return Result.fail("班级与年级不匹配");
-         }
+        if (!firstTwoChars.equals(dto.getGrade())){
+            return Result.fail("班级与年级不匹配");
+        }
 
         //查询班级是否存在
         LambdaQueryWrapper<StudentClass> lqw = new LambdaQueryWrapper<>();
@@ -198,6 +372,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         studentClass1.setUpdatedAt(LocalDateTime.now());
         studentClassMapper.insert(studentClass1);
 
-        return Result.ok("创建班级成功");
+        //创建班级群聊
+        Long classId = studentClass1.getId();
+        Result result = chatRoomService.creatChatRoom(classId);
+        return Result.ok(result);
     }
+
+
 }
