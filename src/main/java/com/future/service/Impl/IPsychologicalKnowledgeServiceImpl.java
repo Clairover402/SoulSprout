@@ -13,23 +13,20 @@ import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
-import com.future.domain.LoginUserDetails;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
 import com.future.service.IPsychologicalKnowledgeService;
+
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 import java.util.List;
 import java.util.Random;

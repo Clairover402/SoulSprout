@@ -3,7 +3,7 @@ package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.json.JSONUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -15,7 +15,6 @@ import com.future.domain.HealthDetail;
 import com.future.domain.QuestionnaireResponse;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
-import com.future.domain.query.PageQuery;
 import com.future.domain.vo.AnswerSheetVO;
 import com.future.domain.vo.HealthDetailVO;
 import com.future.domain.vo.QuestionnaireResponseVO;
@@ -26,18 +25,19 @@ import com.future.mapper.QuestionnaireResponseMapper;
 import com.future.service.IAnswerSheetService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
@@ -227,19 +227,17 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         if(!accessPage(pageNum, pageSize)){
             return Result .fail("参数传递错误");
         }
-        //  分页查询(计算起始索引)
+
         int startIndex = (pageNum - 1) * pageSize;
-        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(new HashMap<String, Object>() {
-            {
-                put("page_size", pageSize);
-                put("start_index", startIndex);
-            }
-        });
+        List<HealthDetail> bySocre = healthDetailMapper.getBySocre(startIndex,pageSize);
+        Long l = healthDetailMapper.selectCount(new QueryWrapper<HealthDetail>().ge("score/total_size", 45));
+        //  分页查询(计算起始索引)
+
         //  封装分页结果
-        PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
-        pageDTO.setRows(healthDetailByPage);
-        pageDTO.setTotal((long) healthDetailByPage.size());
-        pageDTO.setTotalPage((long) Math.ceil((double) healthDetailByPage.size() / pageSize));
+        PageDTO<HealthDetail> pageDTO = new PageDTO<>();
+        pageDTO.setRows(bySocre);
+        pageDTO.setTotal(l);
+        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
         return Result.ok(pageDTO);
 
 
