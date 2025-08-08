@@ -12,8 +12,11 @@ import com.future.domain.DTO.*;
 import com.future.domain.StudentClassAuthentication;
 import com.future.domain.vo.CollectionTargetVO;
 import com.future.domain.vo.LikeTargetVO;
+import com.future.domain.vo.StudentClassVO;
 import com.future.mapper.*;
 import com.future.service.UserService;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -23,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
@@ -57,6 +61,8 @@ public class UserServiceImpl implements UserService {
     private StudentClassMapper studentClassMapper;
     @Autowired
     private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
+    @Autowired
+    private UserClassMapper userClassMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -635,6 +641,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Result joinClass(StudentClassAuthenticationDTO dto) {
+        //校验是否已经有班级
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<UserClass> userClassQuery = new LambdaQueryWrapper<>();
+        userClassQuery.eq(UserClass::getUserId, studentId);
+        UserClass userClass = userClassMapper.selectOne(userClassQuery);
+        if (userClass != null) {
+            return Result.fail("只能加入一个班级");
+        }
         // 1. 判断班级是否存在
         LambdaQueryWrapper<StudentClass> classQuery = new LambdaQueryWrapper<>();
         classQuery.eq(StudentClass::getClassName, dto.getClassName());
@@ -650,7 +664,7 @@ public class UserServiceImpl implements UserService {
         }
 
         // 3. 校验是否已申请过该班级
-        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
                 .eq(StudentClassAuthentication::getClassId, studentClass.getId());
@@ -670,4 +684,24 @@ public class UserServiceImpl implements UserService {
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 
+    @Override
+    public Result getStudentClass(Integer pageNum, Integer pageSize) {
+        // 参数校验
+        if (pageNum == null || pageNum < 1) pageNum = 1;
+        if (pageSize == null || pageSize < 1) pageSize = 10;
+
+        // 获取当前登录用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+
+        // 启动分页查询
+        PageHelper.startPage(pageNum, pageSize);
+
+        // 执行查询
+        List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
+
+        // 封装分页结果
+        PageInfo<StudentClassVO> pageInfo = new PageInfo<>(list);
+
+        return Result.ok(pageInfo);
+    }
 }

@@ -1,10 +1,13 @@
 package com.future.domain;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
 public class StudentClassAuthentication {
+    @TableId(type= IdType.AUTO)
     private Long id;                     // 申请记录ID
     private Long studentId;              // 学生ID（关联user表，需为学生角色）
     private Long classId;                // 申请加入的班级ID（关联class表）
