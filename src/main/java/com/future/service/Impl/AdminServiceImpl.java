@@ -271,7 +271,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
     @Override
     @Transactional
-    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
+    public Result auditStudentJoinClassApply(Long applyId, Integer status, String rejectReason) {
         // 1. 校验审核状态参数合法性
         if (status == null || (status != 0 && status != 1)) {
             return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
@@ -282,10 +282,13 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("拒绝申请时必须提供拒绝原因");
         }
 
-        // 3. 查询申请记录是否存在
+        // 3. 查询申请记录是否存在且为"加入班级"类型
         StudentClassAuthentication apply = studentClassAuthenticationMapper.selectById(applyId);
         if (apply == null) {
             return Result.fail("加入班级申请不存在或已被删除");
+        }
+        if (!"加入".equals(apply.getApplyType())) {
+            return Result.fail("该申请非加入班级类型，无法审核");
         }
 
         // 4. 检查是否处于待审核状态
@@ -293,7 +296,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("该申请已审核，无法重复操作");
         }
 
-        // 5. 获取当前审核人ID和角色
+        // 5. 获取当前审核人ID和角色（复用现有权限逻辑）
         Long reviewerId = SecurityUtils.getCurrentUserId();
         List<Role> reviewerRoles = roleMapper.selectUserRolesByUserId(reviewerId);
         boolean isAdmin = reviewerRoles.stream().anyMatch(role -> "超级管理员".equals(role.getRoleName()));
@@ -319,7 +322,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         int updateRows = studentClassAuthenticationMapper.updateById(apply);
 
         if (updateRows > 0) {
-            // 8. 审核通过时添加学生到班级
+            // 8. 审核通过时添加学生到班级（加入班级的核心逻辑）
             if (status == 1) {
                 // 检查是否已在班级中
                 LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
@@ -336,10 +339,81 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 userClass.setClassId(apply.getClassId());
                 userClass.setJoinedAt(LocalDateTime.now());
                 userClassMapper.insert(userClass);
-                //添加到班级聊天室
+
                 Long classId = apply.getClassId();
-                LambdaQueryWrapper<ChatRoom> lambdaQueryWrapper=new LambdaQueryWrapper<>();
-                lambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
+                LambdaQueryWrapper<ChatRoom> lambdaQueryWrapper = new LambdaQueryWrapper<>();
+                lambdaQueryWrapper.eq(ChatRoom::getClassId, classId);
+            }
+            return Result.ok("审核成功");
+        } else {
+            return Result.fail("审核失败，请重试");
+        }
+    }
+
+    @Override
+    @Transactional
+    public Result auditStudentQuitClassApply(Long applyId, Integer status, String rejectReason) {
+        // 1. 校验审核状态参数合法性（复用加入班级的校验逻辑）
+        if (status == null || (status != 0 && status != 1)) {
+            return Result.fail("审核状态无效，必须是0（拒绝）或1（通过）");
+        }
+
+        // 2. 拒绝时必须提供原因
+        if (status == 0 && (rejectReason == null || rejectReason.trim().isEmpty())) {
+            return Result.fail("拒绝申请时必须提供拒绝原因");
+        }
+
+        // 3. 查询申请记录是否存在且为"退出班级"类型
+        StudentClassAuthentication apply = studentClassAuthenticationMapper.selectById(applyId);
+        if (apply == null) {
+            return Result.fail("退出班级申请不存在或已被删除");
+        }
+        if (!"退出".equals(apply.getApplyType())) {
+            return Result.fail("该申请非退出班级类型，无法审核");
+        }
+
+        // 4. 检查是否处于待审核状态（复用现有逻辑）
+        if (!"待审核".equals(apply.getStatus())) {
+            return Result.fail("该申请已审核，无法重复操作");
+        }
+
+        // 5. 权限校验（与加入班级共用同一套权限逻辑）
+        Long reviewerId = SecurityUtils.getCurrentUserId();
+        List<Role> reviewerRoles = roleMapper.selectUserRolesByUserId(reviewerId);
+        boolean isAdmin = reviewerRoles.stream().anyMatch(role -> "超级管理员".equals(role.getRoleName()));
+        boolean isTeacher = reviewerRoles.stream().anyMatch(role -> "教师".equals(role.getRoleName()));
+
+        if (!isAdmin && !isTeacher) {
+            return Result.fail("无权限审核班级申请，仅管理员和教师可操作");
+        }
+
+        // 6. 教师只能审核自己班级的申请
+        if (isTeacher) {
+            Long teacherClassId = getClassIdByUserId(reviewerId);
+            if (!teacherClassId.equals(apply.getClassId())) {
+                return Result.fail("无权审核其他班级的申请");
+            }
+        }
+
+        // 7. 更新申请记录状态
+        apply.setStatus(status == 1 ? "已通过" : "已拒绝");
+        apply.setRejectReason(status == 0 ? rejectReason.trim() : null);
+        apply.setReviewerId(reviewerId);
+        apply.setReviewedAt(LocalDateTime.now());
+        int updateRows = studentClassAuthenticationMapper.updateById(apply);
+
+        if (updateRows > 0) {
+            // 8. 审核通过时从班级中移除学生（退出班级的核心逻辑）
+            if (status == 1) {
+                // 从用户班级关联表中删除记录
+                LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
+                userClassWrapper.eq(UserClass::getUserId, apply.getStudentId())
+                        .eq(UserClass::getClassId, apply.getClassId());
+
+                userClassMapper.delete(userClassWrapper);
+
+                // 从班级聊天室移除（根据业务需求补充）
+                // ... 聊天室移除逻辑
             }
             return Result.ok("审核成功");
         } else {

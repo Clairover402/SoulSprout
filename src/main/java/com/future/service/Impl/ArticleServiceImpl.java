@@ -471,6 +471,49 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     @Override
+    public Result deleteSelfArticle(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+        // 2. 校验文章是否存在
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            return Result.fail("文章不存在");
+        }
+        // 3. 校验文章是否为当前用户的
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (!currentUserId.equals(article.getAuthorId())) {
+            return Result.fail("您没有权限删除他人的文章");
+        }
+        // 4. 删除文章
+        int rows = articleMapper.deleteById(articleId);
+        if (rows <= 0) {
+            return Result.fail("删除文章失败");
+        }
+        return Result.ok("删除文章成功");
+    }
+
+    @Override
+    public Result deleteArticle(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+        // 2. 校验文章是否存在
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            return Result.fail("文章不存在");
+        }
+        // 3. 删除文章
+        int rows = articleMapper.deleteById(articleId);
+        if (rows <= 0) {
+            return Result.fail("删除文章失败");
+        }
+        return Result.ok("删除文章成功");
+    }
+
+    @Override
     public Result getArticlesByTitle(IPage<Article> page, String title) {
         // 校验标题参数
         if (StringUtils.isEmpty(title)) {

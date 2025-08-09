@@ -99,7 +99,21 @@ public class ArticleController {
                                   @RequestParam(defaultValue = "10") Integer pageSize){
         return articleService.getSelfArticle(pageNum, pageSize);
     }
-
+    /**
+     * 删除本人文章
+     */
+    @DeleteMapping("/self/{articleId}")
+    public Result deleteSelfArticle(@PathVariable Long articleId) {
+        return articleService.deleteSelfArticle(articleId);
+    }
+    /**
+     * 管理员删除文章
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
+    @DeleteMapping("/admin/{articleId}")
+    public Result deleteArticle(@PathVariable Long articleId) {
+        return articleService.deleteArticle(articleId);
+    }
     /**
      * 文章点赞接口
      */
