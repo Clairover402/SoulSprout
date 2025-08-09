@@ -93,4 +93,16 @@ public class RoleController {
         List<Role> roles = roleService.selectUserRolesByUserId(userId);
         return Result.ok(roles);
     }
+
+//    /**
+//     * 为用户分配角色
+//     * @param userId 用户 ID
+//     * @param roleIds 角色 ID 列表
+//     * @return 分配结果
+//     */
+//    @PostMapping("/user/{userId}/roles")
+//    @PreAuthorize("hasAuthority('超级管理员')")
+//    public Result assignRolesToUser(@PathVariable Long userId, @RequestBody List<Long> roleIds) {
+//        return roleService.assignRolesToUser(userId, roleIds);
+//    }
 }
