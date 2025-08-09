@@ -2,17 +2,21 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.domain.LoginUserDetails;
+import com.future.domain.Role;
 import com.future.domain.User;
 import com.future.mapper.PermissionMapper;
 import com.future.mapper.AdminMapper;
+import com.future.mapper.RoleMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
@@ -20,6 +24,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     AdminMapper userMapper;
     @Autowired
     private PermissionMapper permissionMapper;
+    @Autowired
+    private RoleMapper roleMapper;
 
     /**
      *
@@ -64,10 +70,19 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         }
 
         // 查询用户的权限信息
-        List<String> list = permissionMapper.selectPermsByUserId(user.getId());
-
+        List<String> permissions = permissionMapper.selectPermsByUserId(user.getId());
+        List<Role> roles = roleMapper.selectUserRolesByUserId(user.getId());
         //把数据封装成UserDetails类型返回
-        return new LoginUserDetails(user,list);
+        // 1. 将角色列表转换为角色名称字符串列表
+        List<String> roleNames = roles.stream()
+                .map(Role::getRoleName)  // 假设Role类有getRoleName()方法获取角色名称
+                .collect(Collectors.toList());
+
+        // 2. 合并权限和角色名称为统一权限列表
+        List<String> authorities = new ArrayList<>();
+        authorities.addAll(permissions);  // 添加权限字符串
+        authorities.addAll(roleNames);    // 添加角色名称字符串
+        return new LoginUserDetails(user,authorities);
     }
 }
 

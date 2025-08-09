@@ -82,7 +82,38 @@ public class ArticleController {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getArticlesByCategoryId(page, categoryId);
     }
-
+    /**
+     * 根据作者ID获取文章详情
+     */
+    @GetMapping("/{authorId}")
+    public Result getArticleByAuthorId( @RequestParam(defaultValue = "1") Integer pageNum,
+                                        @RequestParam(defaultValue = "10") Integer pageSize,
+                                        @PathVariable Long authorId){
+        return articleService.getArticleByAuthorId(authorId, pageNum, pageSize);
+    }
+    /**
+     * 获取本人文章详情
+     */
+    @GetMapping("/self")
+    public Result getSelfArticle( @RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize){
+        return articleService.getSelfArticle(pageNum, pageSize);
+    }
+    /**
+     * 删除本人文章
+     */
+    @DeleteMapping("/self/{articleId}")
+    public Result deleteSelfArticle(@PathVariable Long articleId) {
+        return articleService.deleteSelfArticle(articleId);
+    }
+    /**
+     * 管理员删除文章
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
+    @DeleteMapping("/admin/{articleId}")
+    public Result deleteArticle(@PathVariable Long articleId) {
+        return articleService.deleteArticle(articleId);
+    }
     /**
      * 文章点赞接口
      */

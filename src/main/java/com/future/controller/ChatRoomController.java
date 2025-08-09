@@ -27,14 +27,6 @@ public class ChatRoomController {
         return roomService.getOrCreatePrivateChatRoom(userId);
     }
     /**
-     * 老师创建群聊
-     * @return
-     */
-    @PostMapping("/creatChatRoom")
-    Result creatChatRoom( @RequestParam("classId") Long classId) {
-        return roomService.creatChatRoom(classId);
-    }
-    /**
      * 获取用户加入的所有聊天室
      * @return 聊天室列表
      */

@@ -13,5 +13,4 @@ public class StudentClassDTO {
     @TableId(type= IdType.AUTO)
     private String studentClassName;
     private String grade;
-
 }

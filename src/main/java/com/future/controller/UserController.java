@@ -9,6 +9,7 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 @Api(tags = "用户模块")
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
     @Autowired
     private UserService userService;
+    @Autowired
+    private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     @GetMapping("getUserInfo")
     @ApiOperation("前端获取当前用户信息")
@@ -99,5 +102,26 @@ public class UserController {
     @PostMapping("/joinClass")
     public Result joinClass(@RequestBody StudentClassAuthenticationDTO dto) {
         return userService.joinClass(dto);
+    }
+
+    @ApiOperation("学生查询班级加入列表")
+    @GetMapping("/getStudentClass")
+    public Result getStudentClass(@RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+        return userService.getStudentClass(pageNum,pageSize);
+    }
+
+
+    @ApiOperation("学生取消加入班级申请")
+    @DeleteMapping("/cancelJoinClass")
+    public Result cancelJoinClass() {
+        return userService.cancelJoinClass();
+    }
+
+
+    @ApiOperation("学生申请退出班级")
+    @PostMapping("/quitClass")
+    public Result quitClass(@RequestBody StudentClassAuthenticationDTO dto) {
+        return userService.quitClass(dto);
     }
 }

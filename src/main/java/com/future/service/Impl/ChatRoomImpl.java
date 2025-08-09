@@ -9,10 +9,7 @@ import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
 import com.future.domain.DTO.MembersDTO;
 import com.future.domain.DTO.PeopleDTO;
-import com.future.mapper.ChatMessageMapper;
-import com.future.mapper.ChatRoomMapper;
-import com.future.mapper.ChatRoomMemberMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.*;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatMessageService;
 import com.future.service.ChatRoomService;
@@ -118,44 +115,54 @@ public class ChatRoomImpl implements ChatRoomService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Result creatChatRoom( Long classId) {
         try {
             Long userId=SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(userId);
             if(user==null)
             {
-                return Result.fail("用户不存在");
+                return Result.fail("请先登录");
             }
             Integer role = user.getRole();
             if(role!=2)
             {
-                return Result.fail("仅老师可以创建班级群聊");
+                return Result.fail("仅老师创建群聊");
             }
             if(classId==null)
             {
-                return Result.fail("请先选择班级");
+                return Result.fail("班级创建失败");
+            }
+            LambdaQueryWrapper<ChatRoom> chatRoomLambdaQueryWrapper=new LambdaQueryWrapper<>();
+            chatRoomLambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
+            ChatRoom chatRoom1 = chatRoomMapper.selectById(chatRoomLambdaQueryWrapper);
+            if(chatRoom1!=null)
+            {
+                Long roomId=chatRoom1.getId();
+                Map<String,Long> resultMap=new ConcurrentHashMap<>();
+                resultMap.put("classId",classId);
+                resultMap.put("roomId",roomId);
+                return Result.ok(resultMap);
             }
             List<Long> usersId = roomMemberMapper.selectUserIdByClassId(classId);
-            if(usersId==null||usersId.isEmpty()){
-                return Result.fail("班级无成员，无法创建群聊");
-            }
+            String className = chatRoomMapper.selectClassName(classId);
             if(!usersId.contains(userId))
             {
                 usersId.add(userId);
             }
-                ChatRoom chatRoom = new ChatRoom(null, "班级群聊", "群聊", classId, userId, new Date());
-                chatRoomMapper.insert(chatRoom);
+            ChatRoom chatRoom = new ChatRoom(null,className, "群聊", classId, userId, new Date());
+            chatRoomMapper.insert(chatRoom);
             Long roomId = chatRoom.getId();
             //更新缓存
             saveChatRoom(chatRoom);
             memberService.saveChatRoomMember(roomId,usersId);
             Map<String,Long> resultMap=new ConcurrentHashMap<>();
+            resultMap.put("classId",classId);
             resultMap.put("roomId",roomId);
             return Result.ok(resultMap);
         }catch (Exception e)
         {
-            return Result.fail("创建群聊失败");
+            return Result.fail("创建班级及班级群聊失败");
         }
     }
     @Override
@@ -226,7 +233,8 @@ public class ChatRoomImpl implements ChatRoomService {
                 .map(user -> new PeopleDTO(
                         user.getAvatar(),   // 映射 avatar
                         user.getId(),       // 映射 id -> userId
-                        user.getUsername()  // 映射 username
+                        user.getUsername(),  // 映射 username
+                        user.getBio()
                 ))
                 .collect(Collectors.toList());
         return Result.ok(peoples);

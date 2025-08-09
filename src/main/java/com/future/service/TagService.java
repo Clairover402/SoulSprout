@@ -9,5 +9,7 @@ import java.util.List;
 public interface TagService extends IService<Tag> {
     Result saveTag(String name);
     Long selectTagIdByName(String name);
-    List<Long> selectTagIdsByName(List<String> tagNames);
+    List<Long> selectTagIdsByNames(List<String> tagNames);
+
+    Result selectByPage(Integer pageNum, Integer pageSize);
 }

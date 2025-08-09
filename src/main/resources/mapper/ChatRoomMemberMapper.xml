@@ -93,7 +93,8 @@
     <select id="selectUserByuserName" resultType="com.future.domain.DTO.PeopleDTO">
         select  u.avatar,
         u.username,
-        u.id as userId
+        u.id as userId,
+        u.bio
         from user as u
         WHERE username LIKE concat('%', #{userName}, '%')
     </select>

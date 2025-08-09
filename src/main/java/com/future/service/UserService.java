@@ -22,4 +22,10 @@ public interface UserService {
     Result getUserCollectionList(CollectionDTO dto, Integer pageNum, Integer pageSize);
 
     Result joinClass(StudentClassAuthenticationDTO dto);
+
+    Result getStudentClass( Integer pageNum, Integer pageSize);
+
+    Result cancelJoinClass();
+
+    Result quitClass(StudentClassAuthenticationDTO dto);
 }

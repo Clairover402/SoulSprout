@@ -4,6 +4,7 @@ import com.future.domain.Result;
 import com.future.service.NotificationService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,26 +18,32 @@ public class NotificationController {
     private NotificationService notificationService;
     @GetMapping("/getLikeNotification")
     @ApiOperation("获取点赞的通知")
-    public Result getLikeNotification(@RequestParam(defaultValue = "0") int offset,
-                                      @RequestParam(defaultValue = "5") int limit)
+    public Result getLikeNotification(@RequestParam Integer pageNum,
+                                      @RequestParam Integer pageSize)
     {
-        return notificationService.getLikeNotification(offset,limit);
+        return notificationService.getLikeNotification(pageNum,pageSize);
     }
     @GetMapping("/getCommentNotification")
     @ApiOperation("获取评论的通知")
-    public Result getCommentNotification(@RequestParam(defaultValue = "0") int offset,
-                                         @RequestParam(defaultValue = "5") int limit)
+    public Result getCommentNotification(@RequestParam Integer pageNum,
+                                         @RequestParam Integer pageSize)
     {
-        return notificationService.getCommentNotification(offset,limit);
+        return notificationService.getCommentNotification(pageNum,pageSize);
     }
     @GetMapping("/getMarkNotification")
     @ApiOperation("获取收藏的通知")
-    public Result getMarkNotification(@RequestParam(defaultValue = "0") int offset,
-                                      @RequestParam(defaultValue = "5") int limit)
+    public Result getMarkNotification(@RequestParam Integer pageNum,
+                                      @RequestParam Integer pageSize)
     {
-        return notificationService.getMarkNotification(offset,limit);
+        return notificationService.getMarkNotification(pageNum,pageSize);
     }
-
+    @GetMapping("/getQuestionNotification")
+    @ApiOperation("获取问卷系统通知")
+    public Result getQuestionNotification(@RequestParam Integer pageNum,
+                                          @RequestParam Integer pageSize)
+    {
+        return notificationService.getQuestionNotification(pageNum, pageSize);
+    }
     @GetMapping("/getUnreadLike")
     @ApiOperation("获取点赞通知的未读消息数")
     public Result  getLikCount()
@@ -54,5 +61,11 @@ public class NotificationController {
     public Result  getMarkCount()
     {
         return notificationService.getUnreadMark();
+    }
+    @GetMapping("/getUnreadQuestion")
+    @ApiOperation("获取测试问卷未读通知数")
+    public Result getQuestionCount()
+    {
+        return notificationService.getUnreadQuestion();
     }
 }
