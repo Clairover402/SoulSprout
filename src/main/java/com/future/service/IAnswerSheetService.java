@@ -21,4 +21,6 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
 
     Result getNoted(Integer pageNum, Integer pageSize);
 
+    Result selectOne(Long id);
+
 }

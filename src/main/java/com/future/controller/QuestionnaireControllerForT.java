@@ -30,6 +30,7 @@ public class QuestionnaireControllerForT {
     @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
+
     }
 
     @PutMapping("/update/{questionnaireId}")
@@ -82,10 +83,16 @@ public class QuestionnaireControllerForT {
     }
 
 
-    @GetMapping("/single/{id}/{pageNum}/{pageSize}")
+    @GetMapping("/single/{questionnaireId}/{pageNum}/{pageSize}")
     @ApiOperation("单个问卷 ：学生作答详情")
-    public Result single(@PathVariable("id") Long id,@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
+    public Result single(@PathVariable("questionnaireId") Long id,@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
         return answerSheetService.getSingle(pageNum,pageSize,id);
+    }
+
+    @GetMapping("/detail/{questionnaireId}")
+    @ApiOperation("单个问卷 ：学生作答详情")
+    public Result detail(@PathVariable("questionnaireId") Long id) {
+        return answerSheetService.selectOne(id);
     }
 
     @PutMapping("/suggest/{answerSheetId}")

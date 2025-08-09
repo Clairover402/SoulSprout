@@ -16,10 +16,7 @@ import com.future.domain.HealthDetail;
 import com.future.domain.QuestionnaireResponse;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
-import com.future.domain.vo.AnswerSheetVO;
-import com.future.domain.vo.HealthDetailVO;
-import com.future.domain.vo.QuestionnaireResponseVO;
-import com.future.domain.vo.SAnswerSheetVo;
+import com.future.domain.vo.*;
 import com.future.mapper.AnswerSheetMapper;
 import com.future.mapper.HealthDetailMapper;
 import com.future.mapper.QuestionnaireResponseMapper;
@@ -189,6 +186,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 put("questionnaire_id",id);
             }
         });
+
         Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("questionnaire_id", id));
         Long num = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().lt("total_score", 45));
         PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
@@ -273,6 +271,15 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         return Result.ok(pageDTO);
 
 
+    }
+
+    @Override
+    public Result selectOne(Long id) {
+        QuestionnaireResponseVO questionnaireResponseVO = questionnaireResponseMapper.selectOne(id);
+        if(questionnaireResponseVO == null){
+            return Result.fail("未找到");
+        }
+        return Result.ok(questionnaireResponseVO);
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

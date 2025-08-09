@@ -14,4 +14,6 @@ public interface QuestionnaireResponseMapper extends BaseMapper<QuestionnaireRes
     List<QuestionnaireResponse> selectByPage(@Param("start_index")Integer start_index, @Param("page_size")Integer page_size);
     //已发布的问卷详情
     List<QuestionnaireResponseVOForT> selectForT(@Param("start_index")Integer start_index, @Param("page_size")Integer page_size,@Param("user_id") Long user_id,@Param("title")String title);
+
+    QuestionnaireResponseVO selectOne(Long id);
 }

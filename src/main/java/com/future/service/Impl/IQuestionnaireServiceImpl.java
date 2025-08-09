@@ -371,8 +371,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //检查用户是否已经提交过了
         Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
         if(member){
-            GetAnswerSheetVO  answersheet = (GetAnswerSheetVO)stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString());
-            answersheet.setAnswerList(answerList);
+            Object o = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString());
+             // 2. 使用JSON工具反序列化为对象（需确保引入FastJSON等依赖）
+            GetAnswerSheetVO answersheet = JSONUtil.toBean(JSONUtil.toJsonStr(o), GetAnswerSheetVO.class);
             return Result.fail("已经提交过了").setData(answersheet);
         }
 
@@ -385,7 +386,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(questionnaire==null){
             questionnaire = questionnaireMapper.selectQuestionnaireById(questionnaireId);
         }
-        log.info("total:{}",total);
+        log.info("total:{}",(int) ((total.doubleValue()/questionnaire.getTotalScore())*100));
         UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("questionnaire_id",questionnaireId)
                 .setSql("score = score+"+total.doubleValue())
@@ -439,7 +440,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 }else{
                     healthDetailMapper.insert(new HealthDetail().
                             setAvatar(currentUser.getUser().getAvatar())
-                            .setScore(total.intValue())
+                            .setScore((int) ((total.doubleValue()/questionnaire.getTotalScore())*100))
                             .setUserId(currentUserId)
                             .setRealName(currentUser.getUser().getRealName())
                             .setCompletedAt(LocalDateTime.now())
@@ -654,12 +655,17 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(total==0){
             pageDTO.setRows(Collections.emptyList()).setTotal(0l).setTotalPage(Long.valueOf(0));
         }else{
-            int totalPages = (int) Math.ceil(total / pageSize);
-            pageDTO.setRows(byPage).setTotal(total).setTotalPage(Long.valueOf(totalPages));
+            pageDTO.setRows(byPage).setTotal(total).setTotalPage(Math.round(Math.ceil((double)total / pageSize)));
         }
         return Result.ok(pageDTO);
     }
-
+    /**
+     *  教师端： 查寻已发布的问卷的列表
+     * @param pageNum
+     * @param pageSize
+     * @param title
+     * @return
+     */
     @Override
     public Result getPublished(Integer pageNum, Integer pageSize,String title) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
@@ -674,7 +680,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 .eq("is_published", 1)
                 .like(title!=null|| title != " ","title", title));
         PageDTO<QuestionnaireResponseVOForT> pageDTO = new PageDTO<>();
-        pageDTO.setRows(questionnaireResponseVOForTS).setTotal(total).setTotalPage(Long.valueOf(total)/pageSize);
+        pageDTO.setRows(questionnaireResponseVOForTS).setTotal(total).setTotalPage(Math.round(Math.ceil((double)total / pageSize)));
         return Result.ok(pageDTO);
     }
 
