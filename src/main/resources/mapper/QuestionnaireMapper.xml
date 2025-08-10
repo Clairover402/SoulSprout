@@ -142,6 +142,7 @@
             qn.expired_at,
             qn.created_at,
             qn.updated_at,
+            qn.total_score,
             u.username as creatorName,
             u.avatar as creatorAvatar,
             qn.class_name

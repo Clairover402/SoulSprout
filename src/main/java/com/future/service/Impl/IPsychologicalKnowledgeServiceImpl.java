@@ -13,27 +13,26 @@ import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
-import com.future.domain.LoginUserDetails;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
 import com.future.service.IPsychologicalKnowledgeService;
+
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 
 import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_PREFIX;
@@ -53,6 +52,12 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
     public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
         //1.获取当前用户id
         Long currentUserId = SecurityUtils.getCurrentUserId();
+        //1.参数校验
+        String checkParam = checkParam(knowledgeDTO);
+        if(!checkParam.equals("success")){
+            return Result.fail(checkParam);
+        }
+
 
         //2.对文章内容进行base64编码
         String encodeUrlSafe = Base64.encodeUrlSafe(knowledgeDTO.getContent());
@@ -143,16 +148,24 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
     @Override
     public Result updateKnowledge(PsychologicalKnowledgeDTO knowledge, Long id) {
+        //1.检查参数
+        String checkParam = checkParam(knowledge);
+        if(!checkParam.equals("success")){
+            return Result.fail(checkParam);
+        }
+        //2.类型转换
         PsychologicalKnowledge psychologicalKnowledge = BeanUtil.copyProperties(knowledge, PsychologicalKnowledge.class);
+        //3.更新
         psychologicalKnowledge.setId(id);
         boolean update = updateById(psychologicalKnowledge);
         if (update) {
-            //删除缓存
+            //4.删除缓存
             stringRedisTemplate.delete(PSYCHOLOGICAL_KNOWLEDGE_PREFIX + id);
             return Result.ok("更新成功");
         }
         return Result.fail("更新失败");
     }
+    static final String[] KNOWLEDGE_COLUMN = {"created_at","updated_at","views"};
 
     @Override
     public Result listByPage(PsyKnowledgeQuery query) {
@@ -160,48 +173,83 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         String title = query.getTitle();
         String content = query.getContent();
         Long authorId = query.getAuthorId();
+        String sortBy = query.getSortBy();
+        if (sortBy != null && !sortBy.isEmpty()) {
+            if (Arrays.asList(KNOWLEDGE_COLUMN).contains(sortBy)) {
+                query.setSortBy(sortBy);
+            }else {
+                return Result.fail("排序字段错误");
+            }
+        }
+
 
         Page<PsychologicalKnowledge> page = query.toMpPage();
-        LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(type!= null,PsychologicalKnowledge::getKnowledgeType,type)
-                .in(title!= null,PsychologicalKnowledge::getTitle,title)
-                .in(content!= null,PsychologicalKnowledge::getContent,content)
-                .eq(authorId!= null,PsychologicalKnowledge::getAuthorId,authorId);
 
+        LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(type!= null && !type.isEmpty(),PsychologicalKnowledge::getKnowledgeType,type)
+                .like(title!= null && !title.isEmpty(),PsychologicalKnowledge::getTitle,title)
+                .like(content!= null && !content.isEmpty(),PsychologicalKnowledge::getContent,content)
+                .eq(authorId!= null  ,PsychologicalKnowledge::getAuthorId,authorId);
 
         // 2.查询
         page(page,wrapper);
         // 3.数据非空校验
         List<PsychologicalKnowledge> records = page.getRecords();
-        if (records == null || records.size() <= 0) {
+        if (records.size() <= 0) {
             // 无数据，返回空结果
             return  Result.ok("没有更多的数据");
         }
+        List<PsychologicalKnowledge> collect = records.stream().map(knowledge -> {
+            knowledge.setContent(Base64.decodeStr(knowledge.getContent()));
+            return knowledge;
+        }).collect(Collectors.toList());
+        page.setRecords(collect);
+        log.info("kowledge :{}", records);
         // 4.有数据，转换
-        return Result.ok(PageDTO.of(page, knowledge -> {
-            // 拷贝属性到VO
-            return BeanUtil.copyProperties(knowledge, PsyKnowledgeVO.class);
-        }));
-    }
+        return Result.ok(PageDTO.pageConvert(page));
 
+    }
+    /**
+     *  随机获取一个心理知识
+     *  @param type 类型
+     *  @return 心理知识
+     */
     public Result PsyKnowledge(String type){
+        if(type == null || type.isEmpty()){
+            return Result.fail("类型不能为空");
+        }
         LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(PsychologicalKnowledge::getKnowledgeType,type);
         // 查询符合条件的所有心理知识
         List<PsychologicalKnowledge> knowledgeList = list(wrapper);
         log.info(knowledgeList.toString());
-
-
         // 检查列表是否为空
         if (knowledgeList.isEmpty()) {
             return Result.ok(null);
         }
-
         // 生成随机索引
         int randomIndex = new Random().nextInt(knowledgeList.size());
         log.info(randomIndex+"");
         PsychologicalKnowledge randomKnowledge = knowledgeList.get(randomIndex);
 
-        return Result.ok(randomKnowledge);
+        return Result.ok(randomKnowledge.setContent(Base64.decodeStr(randomKnowledge.getContent())));
+    }
+    private String checkParam(PsychologicalKnowledgeDTO knowledgeDTO){
+        if(knowledgeDTO.getKnowledgeType()== null|| knowledgeDTO.getKnowledgeType().isEmpty() ){
+             return "类型不能为空";
+        }
+        if(knowledgeDTO.getTitle()== null|| knowledgeDTO.getTitle().isEmpty()){
+            return "标题不能为空";
+        }
+        if(knowledgeDTO.getContent()== null|| knowledgeDTO.getContent().isEmpty()){
+            return "内容不能为空";
+        }
+        if(knowledgeDTO.getTag()== null || knowledgeDTO.getTag().isEmpty()){
+            return "标签不能为空";
+        }
+        if(knowledgeDTO.getSource()== null || knowledgeDTO.getSource().isEmpty()){
+            return "来源不能为空";
+        }
+        return "success";
     }
 }
