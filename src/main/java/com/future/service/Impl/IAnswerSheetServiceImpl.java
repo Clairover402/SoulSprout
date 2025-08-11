@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.AnswerSheet;
 import com.future.domain.DTO.PageDTO;
@@ -35,8 +36,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static com.future.allUtils.constants.RedisCacheConstants.PERSONAL_HEALTH_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
 @Service
@@ -53,6 +56,9 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Resource
     private QuestionnaireResponseMapper questionnaireResponseMapper;
+
+    @Resource
+    private CacheClient cacheClient;
 
 
     /**
@@ -123,10 +129,22 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 //重建缓存
                 stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
             }
+            //获取个人的健康详情
+            HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectById(currentUserId), 7L, TimeUnit.DAYS);
+
+            if(healthDetail == null) {
+                return Result.fail("这人的健康数据不存在");
+            }
+
+
+            //计算总页数
             Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
 
             PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
             pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
+            Map<String ,Object> map = new HashMap<>();
+            map.put("pageDTO",pageDTO);
+            map.put("healthDetail",healthDetail);
             return Result.ok(pageDTO);
     }
 

@@ -24,4 +24,8 @@ public class HealthDetail {
     private int totalSize;
     @TableField(exist = false)
     private Double averageScore;
+
+    public Double getAverageScore() {
+        return totalSize > 0 ? averageScore/totalSize : 0;
+    }
 }

@@ -134,7 +134,11 @@ public class RedisCacheConstants {
      * 格式：class:health:stats:{classId} → 存储统计结果（JSON），教师端展示用
      */
     public static final String CLASS_HEALTH_STATS_PREFIX = "class:health:stats" + KEY_SEPARATOR;
-
+    /**
+     * 个人健康详情 (health 表)
+     * 格式：class:health:
+     */
+    public static final String  PERSONAL_HEALTH_PREFIX="personal:health" + KEY_SEPARATOR;
     /**
      * 全校健康数据统计缓存Key前缀
      * 格式：school:health:stats → 存储全校统计结果（JSON），心理医生/管理员端展示用
