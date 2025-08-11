@@ -836,7 +836,6 @@ public class UserServiceImpl implements UserService {
 
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
-                .eq(StudentClassAuthentication::getClassId, studentClass.getId())
                 .eq(StudentClassAuthentication::getStatus, "待审核")
                 .eq(StudentClassAuthentication::getApplyType,"加入");
         StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
