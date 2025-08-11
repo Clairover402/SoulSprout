@@ -833,14 +833,13 @@ public class UserServiceImpl implements UserService {
         }
 
         // 3. 校验是否已申请过该班级
-
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
                 .eq(StudentClassAuthentication::getStatus, "待审核")
                 .eq(StudentClassAuthentication::getApplyType,"加入");
         StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
         if (existingAuth != null) {
-            return Result.fail("您已申请加入该班级，请勿重复提交");
+            return Result.fail("您已申请加入过班级，请勿重复提交");
         }
 
         // 4. 创建新的申请记录
@@ -852,6 +851,8 @@ public class UserServiceImpl implements UserService {
         authentication.setApplyType("加入");
 
         int insert = studentClassAuthenticationMapper.insert(authentication);
+        //删除redis缓存
+        cacheClient.deleteByPattern("user:class:list:" + studentId+":*");
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 
@@ -909,7 +910,8 @@ public class UserServiceImpl implements UserService {
             return Result.fail("没有申请加入的班级");
         }
         int delete = studentClassAuthenticationMapper.delete(lqw);
-
+        //删除redis缓存
+        cacheClient.deleteByPattern("user:class:list:" + studentId+":*");
         return delete==1?Result.ok("取消成功"):Result.fail("取消失败");
     }
 
