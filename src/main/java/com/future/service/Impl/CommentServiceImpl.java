@@ -55,7 +55,7 @@ public class CommentServiceImpl implements CommentService {
             if(comment.getParentId()!=0)
             {
                 Comment comment1 = commentMapper.selectById(comment.getParentId());
-                notificationService.sendComment(comment1.getUserId(),comment.getParentId(),"回复了你的评论");
+                notificationService.sendComment(comment1.getUserId(),comment.getId(),"回复了你的评论");
             }else{
                 Article article = articleMapper.selectById(comment.getArticleId());
                 notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论了你的文章");

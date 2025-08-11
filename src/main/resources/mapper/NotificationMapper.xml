@@ -8,54 +8,85 @@
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
-        nfc.content as content,            -- 通知内容，如“用户A点赞了你的评论”
+        nfc.content as content,            -- 通知内容，如“用户A点赞了你的评论” 或 “用户A点赞了你的文章”
+
+        -- 根据 content 判断是点赞文章还是评论
         case
-        when c.id is not null then c.article_id  -- 点赞评论时，取评论所属文章ID
-        else a.id                               -- 点赞文章时，取文章ID
+        when nfc.content like '%评论%' then c.article_id  -- 如果内容包含"评论"，认为是点赞评论，取该评论所属文章ID
+        when nfc.content like '%文章%' then a.id           -- 如果内容包含"文章"，认为是点赞文章，取文章ID
+        else null                                        -- 兜底（理论上不应该发生）
         end as articleId,
-        c.id as commentId,
-        a.title as title,
-        c.content as commentContent,       -- 新增：评论的具体内容
+
+        -- 评论ID：仅当点赞的是评论时有效
+        case
+        when nfc.content like '%评论%' then c.id
+        else null
+        end as commentId,
+
+        -- 文章标题：如果是点赞文章，取文章标题；如果是评论，也取文章标题（评论所属文章）
+        case
+        when nfc.content like '%文章%' then a.title
+        when nfc.content like '%评论%' then a.title
+        else null
+        end as title,
+
+        -- parentContent：仅当点赞的是评论时，取该评论的内容
+        case
+        when nfc.content like '%评论%' then c.content
+        else null
+        end as parentContent,
+
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
         nfc.created_at as createdAt
+
         from notification as nfc
         inner join user as u on nfc.operator = u.id
+
+        -- 左连接评论表（可能为null）
         left join comment as c on nfc.related_id = c.id
+
+        -- 左连接文章表
+        -- 如果点赞的是评论，则关联该评论所属文章；如果点赞的是文章，则直接关联文章
         left join article as a on
-        (c.id is not null and a.id = c.article_id)  -- 点赞评论时，关联评论所属文章
+        (nfc.content like '%评论%' and c.id is not null and a.id = c.article_id) -- 点赞评论，取评论所属文章
         or
-        (c.id is null and a.id = nfc.related_id)    -- 点赞文章时，关联 related_id（文章ID）
+        (nfc.content like '%文章%' and a.id = nfc.related_id)                     -- 点赞文章，直接关联文章ID
+        or
+        (nfc.content like '%评论%' and a.id = c.article_id)                       -- 另一种写法兜底：如果 content 含评论，也走这个逻辑
+
         where nfc.notification_type = '点赞'
         and nfc.user_id = #{receiverId}
         order by nfc.created_at desc
         limit #{offset}, #{pageSize}
+
     </select>
     <select id="selectCommentNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
-        nfc.content as content,  -- 通知内容（如"XX回复了你的评论"）
-        -- 评论ID：评论文章时取当前评论ID，回复评论时也取当前回复的评论ID
+        nfc.content as content,
         c.id as commentId,
-        -- 评论内容：评论文章时取当前评论内容，回复评论时取父评论内容
-        case
-        when c.parent_id = 0 then c.content  -- 评论文章（顶级评论）：当前评论内容
-        else parent_c.content                -- 回复评论（子评论）：父评论内容
-        end as commentContent,
         c.article_id as articleId,
         a.title as title,
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
-        nfc.created_at as createdAt
+        nfc.created_at as createdAt,
+        -- 父评论内容：只有当 parentId != 0 时才有（即子评论才有父评论）
+        case
+        when c.parent_id != 0 then parent_c.content
+        else null
+        end as parentContent,
+        -- 当前评论内容（无论是顶级还是子评论，都是 c.content）
+        c.content as sonContent
         from notification as nfc
-        inner join user as u on nfc.operator = u.id  -- 关联操作人（评论者）
-        left join comment as c on nfc.related_id = c.id  -- 关联当前评论（related_id对应评论ID）
-        left join comment as parent_c on c.parent_id = parent_c.id  -- 关联父评论（用于获取父评论内容）
-        left join article as a on c.article_id = a.id  -- 关联文章
+        inner join user as u on nfc.operator = u.id
+        left join comment as c on nfc.related_id = c.id
+        left join comment as parent_c on c.parent_id = parent_c.id
+        left join article as a on c.article_id = a.id
         where nfc.notification_type = '评论'
         and nfc.user_id = #{receiverId}
         order by nfc.created_at desc
@@ -64,21 +95,52 @@
     <select id="selectMarkNotificationDto" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
-        u.avatar as avatar,
         u.username as userName,
+        u.avatar as avatar,
         nfc.content as content,
         nfc.related_id as relatedId,
-        a.id as articleId,             -- 文章ID
-        a.title as title,              -- 文章标题
+
+        -- 核心逻辑：根据 content 判断目标是文章还是心理知识
+        case
+        when nfc.content like '%文章%' then a.id            -- 如果内容包含"文章"，认为是文章，取文章ID
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then pk.id  -- 如果内容包含"心理知识"，认为是心理知识，取心理知识ID
+        else null                                           -- 兜底，理论上不应该发生
+        end as articleId,
+
+        -- 标题：文章标题 或 心理知识标题
+        case
+        when nfc.content like '%文章%' then a.title         -- 如果是文章，取文章标题
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then pk.title  -- 如果是心理知识，取心理知识标题
+        else null                                           -- 兜底
+        end as title,
+
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
-        nfc.created_at as createdAt
+        nfc.created_at as createdAt,
+
+        -- 可选：如果你想进一步区分类型，可以加一个字段
+        case
+        when nfc.content like '%文章%' then 'article'
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then 'psychological_knowledge'
+        else 'unknown'
+        end as targetType
+
         from notification as nfc
         inner join user as u on nfc.operator = u.id
-        left join article as a on nfc.related_id = a.id  -- 关联文章表，通过 related_id 找到文章
+
+        -- 左连接文章表：仅当目标是文章时才关联成功
+        left join article as a on
+        nfc.content like '%文章%' and a.id = nfc.related_id
+
+        -- 左连接心理知识表：仅当目标是心理知识时才关联成功
+        left join psychological_knowledge as pk on
+        (nfc.content like '%心理知识%' or nfc.content like '%知识%') and pk.id = nfc.related_id
+
+        --  重点：只查询 type = '收藏' 的通知
         where nfc.notification_type = '收藏'
         and nfc.user_id = #{receiverId}
+
         order by nfc.created_at desc
         limit #{offset}, #{pageSize}
     </select>
@@ -118,6 +180,179 @@
         and nfc.user_id=#{receiverId}
         ORDER BY nfc.created_at DESC
         LIMIT #{offset}, #{pageSize}
+    </select>
+    <select id="selectLikeNotificationDtoById" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.avatar as avatar,
+        u.username as userName,
+        nfc.content as content,            -- 通知内容，如“用户A点赞了你的评论” 或 “用户A点赞了你的文章”
+
+        -- 根据 content 判断是点赞文章还是评论
+        case
+        when nfc.content like '%评论%' then c.article_id  -- 如果内容包含"评论"，认为是点赞评论，取该评论所属文章ID
+        when nfc.content like '%文章%' then a.id           -- 如果内容包含"文章"，认为是点赞文章，取文章ID
+        else null                                        -- 兜底（理论上不应该发生）
+        end as articleId,
+
+        -- 评论ID：仅当点赞的是评论时有效
+        case
+        when nfc.content like '%评论%' then c.id
+        else null
+        end as commentId,
+
+        -- 文章标题：如果是点赞文章，取文章标题；如果是评论，也取文章标题（评论所属文章）
+        case
+        when nfc.content like '%文章%' then a.title
+        when nfc.content like '%评论%' then a.title
+        else null
+        end as title,
+
+        -- parentContent：仅当点赞的是评论时，取该评论的内容
+        case
+        when nfc.content like '%评论%' then c.content
+        else null
+        end as parentContent,
+
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt
+
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+
+        -- 左连接评论表（可能为null）
+        left join comment as c on nfc.related_id = c.id
+
+        -- 左连接文章表
+        -- 如果点赞的是评论，则关联该评论所属文章；如果点赞的是文章，则直接关联文章
+        left join article as a on
+        (nfc.content like '%评论%' and c.id is not null and a.id = c.article_id) -- 点赞评论，取评论所属文章
+        or
+        (nfc.content like '%文章%' and a.id = nfc.related_id)                     -- 点赞文章，直接关联文章ID
+        or
+        (nfc.content like '%评论%' and a.id = c.article_id)                       -- 另一种写法兜底：如果 content 含评论，也走这个逻辑
+
+        where nfc.notification_type = '点赞'
+        and nfc.id = #{notificationId}
+    </select>
+    <select id="selectComentNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.avatar as avatar,
+        u.username as userName,
+        nfc.content as content,
+        c.id as commentId,
+        c.article_id as articleId,
+        a.title as title,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt,
+        -- 父评论内容：只有当 parentId != 0 时才有（即子评论才有父评论）
+        case
+        when c.parent_id != 0 then parent_c.content
+        else null
+        end as parentContent,
+        -- 当前评论内容（无论是顶级还是子评论，都是 c.content）
+        c.content as sonContent
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+        left join comment as c on nfc.related_id = c.id
+        left join comment as parent_c on c.parent_id = parent_c.id
+        left join article as a on c.article_id = a.id
+        where nfc.notification_type = '评论'
+        and nfc.id = #{notificationId}
+    </select>
+    <select id="selectMarkNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.username as userName,
+        u.avatar as avatar,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+
+        -- 核心逻辑：根据 content 判断目标是文章还是心理知识
+        case
+        when nfc.content like '%文章%' then a.id            -- 如果内容包含"文章"，认为是文章，取文章ID
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then pk.id  -- 如果内容包含"心理知识"，认为是心理知识，取心理知识ID
+        else null                                           -- 兜底，理论上不应该发生
+        end as articleId,
+
+        -- 标题：文章标题 或 心理知识标题
+        case
+        when nfc.content like '%文章%' then a.title         -- 如果是文章，取文章标题
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then pk.title  -- 如果是心理知识，取心理知识标题
+        else null                                           -- 兜底
+        end as title,
+
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt,
+
+        -- 可选：如果你想进一步区分类型，可以加一个字段
+        case
+        when nfc.content like '%文章%' then 'article'
+        when nfc.content like '%心理知识%' or nfc.content like '%知识%' then 'psychological_knowledge'
+        else 'unknown'
+        end as targetType
+
+        from notification as nfc
+        inner join user as u on nfc.operator = u.id
+
+        -- 左连接文章表：仅当目标是文章时才关联成功
+        left join article as a on
+        nfc.content like '%文章%' and a.id = nfc.related_id
+
+        -- 左连接心理知识表：仅当目标是心理知识时才关联成功
+        left join psychological_knowledge as pk on
+        (nfc.content like '%心理知识%' or nfc.content like '%知识%') and pk.id = nfc.related_id
+
+        --  重点：只查询 type = '收藏' 的通知
+        where nfc.notification_type = '收藏'
+        and nfc.id = #{notificationId}
+    </select>
+    <select id="selectQuestionNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        u.id as userId,
+        u.avatar as avatar,
+        u.username as userName,
+        nfc.content as content,
+        nfc.related_id as relatedId,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt
+        from user as u
+        inner join notification as nfc
+        on nfc.operator=u.id
+        where nfc.notification_type='问卷系统'
+        and nfc.id=#{notificationId}
+    </select>
+    <select id="selectAnnouncementNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
+        select
+        nfc.user_id as userId,
+        op.username as userName,
+        op.avatar as avatar,
+        nfc.content as content,
+        nfc.related_id as articleId,
+        a.title as title,
+        nfc.notification_type as type,
+        nfc.user_id as receiverId,
+        nfc.id as notificationId,
+        nfc.created_at as createdAt,
+        null as commentId,
+        null as parentContent,
+        null as sonContent,
+        nfc.notification_type as Type,
+        0 as UnreadCount
+        from notification as nfc
+        inner join user as op on nfc.operator = op.id
+        left join announcement as a on nfc.related_id = a.id
+        where nfc.notification_type = '公告'
+        and nfc.notification_id = #{notificationId}
     </select>
     <!-- 查询总条数 -->
     <select id="countNotification" resultType="java.lang.Long">

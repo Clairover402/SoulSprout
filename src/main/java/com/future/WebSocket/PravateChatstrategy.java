@@ -1,12 +1,17 @@
 package com.future.WebSocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.MessageDTO;
+import com.future.domain.LoginUserDetails;
+import com.future.domain.User;
 import com.future.mapper.ChatMessageMapper;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatMessageService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
@@ -35,6 +40,8 @@ public class PravateChatstrategy implements Chatstrategy{
         Long roomId=message.getChatRoomId();
         Long senderId=message.getSenderId();
         Long receiverId= getReceiverIdFromChatRoom(roomId, senderId);
+        LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
+        User user = currentUser.getUser();
         if(receiverId==null||senderId==null)
         {
             log.error("消息参数不完整");
@@ -48,10 +55,15 @@ public class PravateChatstrategy implements Chatstrategy{
         try {
             // 保存到数据库和缓存
             messageService.saveChatMessage(message);
+            MessageDTO messageDTO=new MessageDTO();
+            BeanUtils.copyProperties(message, messageDTO);
+            messageDTO.setId(message.getId());
+            messageDTO.setSenderName(user.getUsername());
+            messageDTO.setSenderAvatar(user.getAvatar());
             // 尝试实时发送消息给接收者
             WebSocketSession receiverSession = webSocketSessionManager.getSession(receiverId);
             if (receiverSession != null && receiverSession.isOpen()) {
-                String messageJson = objectMapper.writeValueAsString(message);
+                String messageJson = objectMapper.writeValueAsString(messageDTO);
                 receiverSession.sendMessage(new TextMessage(messageJson));
                 log.info("单聊消息实时转发成功，sender:{} -> receiver:{}", senderId, receiverId);
             } else {
