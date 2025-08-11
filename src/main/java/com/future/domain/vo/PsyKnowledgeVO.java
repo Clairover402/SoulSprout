@@ -25,11 +25,4 @@ public class PsyKnowledgeVO {
     private String knowledgeType;
     private LocalDateTime createAt;
     private LocalDateTime updateAt;
-
-    public String getCreateAt() {
-        return DateUtil.dateFormat(createAt);
-    }
-    public String getUpdateAt() {
-        return DateUtil.dateFormat(updateAt);
-    }
 }

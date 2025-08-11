@@ -64,8 +64,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/emailLogin",
                         "/register",
                         "/sendCode"
-//                        "/permission/**",
-//                        "/role/**"
+
                 ).anonymous()
 
                 .antMatchers(
@@ -73,7 +72,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/swagger-ui.html",
                         "/v2/api-docs",
                         "/webjars/**",
-                        "/swagger-ui/**"
+                        "/swagger-ui/**",
+                        "/article/**",
+                        "/tag/**"
                 ).permitAll()
                 //.anonymous()未登录可以访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)

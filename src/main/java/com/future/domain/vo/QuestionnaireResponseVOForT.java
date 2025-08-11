@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -17,11 +19,13 @@ public class QuestionnaireResponseVOForT {
     private Integer answeredNum;
     private Integer totalScore;
     private Integer averageScore;
-    public Integer getAverageScore(){
+    private LocalDateTime startAt;
+    private LocalDateTime expiredAt;
+    public double getAverageScore(){
         if(answeredNum == 0){
             return 0;
         }else{
-            return totalScore / answeredNum;
+            return (double) totalScore / answeredNum;
         }
     }
 }

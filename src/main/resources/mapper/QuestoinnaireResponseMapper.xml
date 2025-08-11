@@ -11,7 +11,8 @@
             qr.score,
             qr.questionnaire_id,
             q.start_at,
-            u.real_name as creatorName
+            u.real_name as creatorName,
+            qr.score /qr.answered_num as averageScore
         from questionnaire_response qr
         left join questionnaire q on qr.questionnaire_id = q.id
         left join user u on q.creator_id = u.id
@@ -25,8 +26,9 @@
             q.description,
             qr.total_num,
             qr.answered_num,
-            qr.score,
-            q.start_at
+            qr.score as totalScore,
+            q.start_at,
+            q.expired_at
         from questionnaire_response qr
         left join questionnaire q on qr.questionnaire_id = q.id
         left join user u on q.creator_id = u.id
@@ -37,6 +39,21 @@
         </if>
         order by q.start_at desc
         limit #{start_index}, #{page_size}
+    </select>
+    <select id="selectOne" resultType="com.future.domain.vo.QuestionnaireResponseVO">
+        select
+            qr.questionnaire_id,
+            q.title,
+            q.description,
+            qr.total_num,
+            qr.answered_num,
+            qr.score as totalScore,
+            q.start_at,
+            q.expired_at
+        from questionnaire_response qr
+        left join questionnaire q on qr.questionnaire_id = q.id
+        left join user u on q.creator_id = u.id
+        where qr.id = #{id}
     </select>
 
 </mapper>

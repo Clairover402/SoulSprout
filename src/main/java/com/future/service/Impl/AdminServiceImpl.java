@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -27,6 +26,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private CertificationMapper certificationMapper;
     @Autowired
     private UserMapper userMapper;
+    @Autowired
+    private UserRoleMapper userRoleMapper;
     @Autowired
     private StudentClassMapper studentClassMapper;
     @Autowired
@@ -228,6 +229,32 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 user.setIsCertified(1); // 标记为已认证
                 user.setUpdatedAt(LocalDateTime.now());
                 userMapper.updateById(user);
+//                // 7. 同步更新用户角色（支持新增/更新）
+//                LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
+//                queryWrapper.eq(UserRole::getUserId, user.getId());
+//                UserRole existingUserRole = userRoleMapper.selectOne(queryWrapper);
+//
+//                if (existingUserRole != null) {
+//                    // 若已存在角色记录，则更新角色ID和更新时间
+//                    existingUserRole.setRoleId(roleEnum.getRoleId());
+//                    existingUserRole.setCreatedAt(LocalDateTime.now());
+//                    userRoleMapper.updateById(existingUserRole);
+//                } else {
+//                    // 若不存在角色记录，则新增
+//                    UserRole userRole = new UserRole();
+//                    userRole.setUserId(user.getId());
+//                    userRole.setRoleId(roleEnum.getRoleId());
+//                    userRole.setCreatedAt(LocalDateTime.now());
+//                    userRoleMapper.insert(userRole);
+//                }
+//
+//                  8. 仅插入新的用户角色记录
+                UserRole userRole = new UserRole();
+                userRole.setUserId(user.getId());
+                userRole.setRoleId(roleEnum.getRoleId());
+                userRole.setCreatedAt(LocalDateTime.now());
+                userRoleMapper.insert(userRole);
+
             }
             return Result.ok("审核成功");
         } else {
@@ -325,6 +352,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (updateRows > 0) {
             // 8. 审核通过时添加学生到班级（加入班级的核心逻辑）
             if (status == 1) {
+                Long studentId = apply.getStudentId();
+                Long existingClassId = getClassIdByUserId(studentId); // 复用查询用户班级的方法
+                if (existingClassId != null) {
+                    return Result.fail("该学生已加入其他班级，无法重复加入");
+                }
                 // 检查是否已在班级中
                 LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
                 userClassWrapper.eq(UserClass::getUserId, apply.getStudentId())
@@ -340,17 +372,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 userClass.setClassId(apply.getClassId());
                 userClass.setJoinedAt(LocalDateTime.now());
                 userClassMapper.insert(userClass);
-                //添加到班级群聊
+
                 Long classId = apply.getClassId();
-                LambdaQueryWrapper<ChatRoom> chatQueryWrapper = new LambdaQueryWrapper<>();
-                chatQueryWrapper.eq(ChatRoom::getClassId, classId);
-                ChatRoom chatRoom = chatRoomMapper.selectOne(chatQueryWrapper);
-                if(chatRoom!=null)
-                {
-                    Long roomId=chatRoom.getId();
-                    List<Long> userList= Collections.singletonList(apply.getStudentId());
-                    chatRoomMemberMapper.batchInsert(roomId,userList);
-                }
+                LambdaQueryWrapper<ChatRoom> lambdaQueryWrapper = new LambdaQueryWrapper<>();
+                lambdaQueryWrapper.eq(ChatRoom::getClassId, classId);
             }
             return Result.ok("审核成功");
         } else {
@@ -419,26 +444,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                         .eq(UserClass::getClassId, apply.getClassId());
 
                 userClassMapper.delete(userClassWrapper);
-                // 从班级聊天室移除（根据业务需求补充）
-                // ... 聊天室移除逻辑
-                Long classId = apply.getClassId();
-                LambdaQueryWrapper<ChatRoom> chatQueryWrapper = new LambdaQueryWrapper<>();
-                chatQueryWrapper.eq(ChatRoom::getClassId, classId);
-                ChatRoom chatRoom = chatRoomMapper.selectOne(chatQueryWrapper);
-                if(chatRoom!=null)
-                {
-                    Long roomId=chatRoom.getId();
-                    Long userId=apply.getStudentId();
-                    //判断用户是否在群聊里面
-                    LambdaQueryWrapper<ChatRoomMember> chatRoomMemberQueryWrapper=new LambdaQueryWrapper<>();
-                   chatRoomMemberQueryWrapper.eq(ChatRoomMember::getChatRoomId, roomId)
-                            .eq(ChatRoomMember::getUserId, userId);
-                    ChatRoomMember chatRoomMember = chatRoomMemberMapper.selectOne(chatRoomMemberQueryWrapper);
-                    if(chatRoomMember!=null)
-                    {
-                        chatRoomMemberMapper.delete(chatRoomMemberQueryWrapper);
-                    }
-                }
 
             }
             return Result.ok("审核成功");
