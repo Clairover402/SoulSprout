@@ -18,6 +18,7 @@ import com.future.mapper.*;
 import com.future.service.UserService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import kotlin.jvm.internal.Lambda;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -124,6 +125,12 @@ public class UserServiceImpl implements UserService {
         if (roleEnum != null) {
             userDTO.setRole(roleEnum.getRoleName());
         }
+        LambdaQueryWrapper<UserClass> lqw=new LambdaQueryWrapper<>();
+        lqw.eq(UserClass::getUserId, user.getId());
+
+
+        UserDTO userDTO1 = studentClassMapper.selectStudentClass(user.getId());
+        userDTO.setStudentClass(userDTO1.getStudentClass());
         userDTO.setAvatar(user.getAvatar());
         userDTO.setUsername(user.getUsername());
         userDTO.setGender(user.getGender());
