@@ -45,7 +45,6 @@ public class PsychologicalKnowledge {
     /**
      * 来源
      */
-
     private String source;
     /**
      * 创建时间

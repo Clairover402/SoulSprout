@@ -98,7 +98,7 @@
     <!--学生端获取历史问卷得分-->
     <select id="getHistory" resultType="com.future.domain.vo.SAnswerSheetVo">
         select
-            ans.completed_at ,
+            ans.completed_at as completedAt,
             ans.total_score as score,
             user.real_name as creatorName,
             qn.total_score as totalScore,

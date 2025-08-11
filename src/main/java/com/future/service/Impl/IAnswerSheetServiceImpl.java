@@ -130,7 +130,8 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
             }
             //获取个人的健康详情
-            HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectById(currentUserId), 7L, TimeUnit.DAYS);
+            HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectOne(new LambdaQueryWrapper<HealthDetail>().eq(HealthDetail::getUserId,currentUserId)), 7L, TimeUnit.DAYS);
+
 
             if(healthDetail == null) {
                 return Result.fail("这人的健康数据不存在");
@@ -145,7 +146,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             Map<String ,Object> map = new HashMap<>();
             map.put("pageDTO",pageDTO);
             map.put("healthDetail",healthDetail);
-            return Result.ok(pageDTO);
+            return Result.ok(map);
     }
 
     /**

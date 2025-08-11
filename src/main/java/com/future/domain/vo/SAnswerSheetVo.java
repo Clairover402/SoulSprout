@@ -36,7 +36,4 @@ public class SAnswerSheetVo {
      * 建议
      */
     private String suggestion;
-    private String getCompletedAt() {
-        return completedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-    }
 }
