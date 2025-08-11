@@ -1,16 +1,19 @@
 package com.future.domain.DTO;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.web.socket.WebSocketMessage;
+
 
 import java.util.Date;
+import java.util.Map;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class NotificationDTO{
+    private Long notificationId;
     private Long userId;//点赞/评论/收藏的用户id
     private String userName;
     private String avatar;
@@ -18,9 +21,11 @@ public class NotificationDTO{
     private Long articleId;
     private Long commentId;
     private String title;
-    private String type;
     private Long receiverId;
     private Date createdAt;
-    private Long notificationId;
-    private String commentContent;
+    private String parentContent;
+    private String sonContent;
+    private String type;
+    private Integer UnreadCount;
 }
+

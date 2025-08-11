@@ -127,7 +127,7 @@ public class ChatRoomImpl implements ChatRoomService {
             Integer role = user.getRole();
             if(role!=2)
             {
-                return Result.fail("仅老师创建群聊");
+                return Result.fail("仅老师创建班级");
             }
             if(classId==null)
             {

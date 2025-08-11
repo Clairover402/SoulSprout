@@ -44,28 +44,10 @@ public class NotificationController {
     {
         return notificationService.getQuestionNotification(pageNum, pageSize);
     }
-    @GetMapping("/getUnreadLike")
-    @ApiOperation("获取点赞通知的未读消息数")
-    public Result  getLikCount()
+    @GetMapping("/getUnreadCountByType")
+    @ApiOperation("根据通知类型获取未读通知数")
+    public Result  getLikCount(@RequestParam String notificationType)
     {
-        return notificationService.getUnreadLike();
-    }
-    @GetMapping("/getUnreadComment")
-    @ApiOperation("获取评论通知的未读消息数")
-    public Result  getCommentCount()
-    {
-        return notificationService.getUnreadComment();
-    }
-    @GetMapping("/getUnreadMark")
-    @ApiOperation("获取收藏通知的未读消息数")
-    public Result  getMarkCount()
-    {
-        return notificationService.getUnreadMark();
-    }
-    @GetMapping("/getUnreadQuestion")
-    @ApiOperation("获取测试问卷未读通知数")
-    public Result getQuestionCount()
-    {
-        return notificationService.getUnreadQuestion();
+        return notificationService.getUnreadCountByType(notificationType);
     }
 }
