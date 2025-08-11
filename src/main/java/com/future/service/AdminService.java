@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface AdminService extends IService<User> {
 
@@ -32,7 +33,10 @@ public interface AdminService extends IService<User> {
 
     Result getPendingStudentClassApplications(Integer pageNum, Integer pageSize);
 
-    Result auditStudentClassApply(Long applyId, Integer status, String rejectReason);
+    Result auditStudentJoinClassApply(Long applyId, Integer status, String rejectReason);
+
+    @Transactional
+    Result auditStudentQuitClassApply(Long applyId, Integer status, String rejectReason);
 
     Result contributeClass(StudentClassDTO dto);
 

@@ -6,7 +6,6 @@ import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
 
 public interface IAnswerSheetService extends IService<AnswerSheet> {
-    Result getByConditionAndPage(AnswerSheetQuery query);
 
     Result getEveryAverage(Integer pageNum, Integer pageSize);
 
@@ -21,5 +20,7 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
     Result getSuggestion(Long pageNum, Long pageSize);
 
     Result getNoted(Integer pageNum, Integer pageSize);
+
+    Result selectOne(Long id);
 
 }

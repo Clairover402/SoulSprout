@@ -1,6 +1,7 @@
 package com.future.domain;
 
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,4 +22,6 @@ public class HealthDetail {
     private LocalDateTime completedAt;
     private String avatar;
     private int totalSize;
+    @TableField(exist = false)
+    private Double averageScore;
 }

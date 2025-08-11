@@ -5,6 +5,7 @@ import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.service.IPsychologicalKnowledgeService;
+
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParams;
 import io.swagger.annotations.ApiOperation;
@@ -42,20 +43,29 @@ public class PsychologicalKnowledgeController {
     /**
      *  分页查询心理知识
      */
-    @GetMapping("/list")
+    @PostMapping("/list")
     @ApiOperation("获取心理知识列表")
     public Result list(@RequestBody PsyKnowledgeQuery query) {
         return psychologicalKnowledgeService.listByPage(query);
     }
-
+    /**
+     *  随机获取一个心理知识
+     *  @param type 类型
+     *  @return 心理知识
+     */
     @GetMapping("/random")
     @ApiOperation("常驻心里知识")
-    public Result random(String type) {
+    public Result random(@RequestParam("type") String type) {
         return psychologicalKnowledgeService.PsyKnowledge(type);
    }
 
-
-    @GetMapping("/update/{id}")
+    /**
+     *  更新心理知识
+     *  @param knowledgeDTO 心理知识
+     *  @param id 心理知识id
+     *  @return 心理知识
+     */
+    @PutMapping("/update/{id}")
     @ApiOperation("更新心理知识")
     public Result update(@RequestBody PsychologicalKnowledgeDTO knowledgeDTO,@PathVariable("id") Long id) {
         return psychologicalKnowledgeService.updateKnowledge(knowledgeDTO,id);

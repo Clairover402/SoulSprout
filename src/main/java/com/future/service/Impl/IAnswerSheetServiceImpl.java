@@ -3,6 +3,7 @@ package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.json.JSONUtil;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -15,29 +16,26 @@ import com.future.domain.HealthDetail;
 import com.future.domain.QuestionnaireResponse;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
-import com.future.domain.query.PageQuery;
-import com.future.domain.vo.AnswerSheetVO;
-import com.future.domain.vo.HealthDetailVO;
-import com.future.domain.vo.QuestionnaireResponseVO;
-import com.future.domain.vo.SAnswerSheetVo;
+import com.future.domain.vo.*;
 import com.future.mapper.AnswerSheetMapper;
 import com.future.mapper.HealthDetailMapper;
 import com.future.mapper.QuestionnaireResponseMapper;
 import com.future.service.IAnswerSheetService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
@@ -56,31 +54,24 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     @Resource
     private QuestionnaireResponseMapper questionnaireResponseMapper;
 
-    @Override
-    public Result getByConditionAndPage(AnswerSheetQuery query) {
-        List<AnswerSheetVO> byCondition = answerSheetMapper.getByCondition(query);
-        Long totalCount = answerSheetMapper.countByCondition(query);
-        if(totalCount == 0){
-            return Result.ok(PageDTO.empty(new Page<AnswerSheetVO>()));
-        }
-        Long totalPage = totalCount / query.getPageSize();
-        return Result.ok(new PageDTO<AnswerSheetVO>()
-               .setTotalPage(totalPage)
-               .setRows(byCondition)
-               .setTotal(totalCount) );
-    }
 
+    /**
+     *  分页查询所有问卷的平均得分
+     *  @param pageNum  页码
+     *  @param pageSize 每页条数
+     *  @return
+     */
     @Override
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("页码传递错误");
         }
-         Integer startIndex = (pageNum - 1) * pageSize;
+        Integer startIndex = (pageNum - 1) * pageSize;
         List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize);
         Long total = questionnaireResponseMapper.selectCount(null);
         double pages = Math.ceil((double) total / pageSize);
 
-        List<QuestionnaireResponseVO> collect = questionnaireResponses.stream().map(questionnaireResponse -> {
+        /*List<QuestionnaireResponseVO> collect = questionnaireResponses.stream().map(questionnaireResponse -> {
             QuestionnaireResponseVO questionnaireResponseVO = BeanUtil.copyProperties(questionnaireResponse, QuestionnaireResponseVO.class);
             if(questionnaireResponse.getAnsweredNum()  ==0){
                 questionnaireResponseVO.setAverageScore(0);
@@ -88,46 +79,60 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 questionnaireResponseVO.setAverageScore(questionnaireResponse.getScore() / questionnaireResponse.getAnsweredNum());
             }
             return questionnaireResponseVO;
-        }).collect(Collectors.toList());
-        PageDTO<QuestionnaireResponseVO> pageDTO = new PageDTO<>();
+        }).collect(Collectors.toList());*/
+        PageDTO<QuestionnaireResponse> pageDTO = new PageDTO<>();
         pageDTO.setTotal(total);
-        pageDTO.setRows(collect);
+        pageDTO.setRows(questionnaireResponses);
         pageDTO.setTotalPage(Math.round(pages));
         return Result.ok(pageDTO);
 
     }
     /**
-     *  获取历史问卷得分
+     *  获取个人的历史问卷得分
+     * @param pageNum
+     * @param pageSize
+     * @return
      */
     @Override
     public Result getMyHistoryScore(Integer pageNum, Integer pageSize) {
+             //获取当前用户的id
             Long currentUserId = SecurityUtils.getCurrentUserId();
-            if(pageNum <1  || pageSize < 1 ){
+            //处理参数
+            if(!accessPage(pageNum,pageSize) ){
                 return Result.fail("参数传递错误");
             }
             //  分页查询(计算起始索引)
             int startIndex = (pageNum - 1) * pageSize;
-            Map<String ,Object> mp =new HashMap<>();
-            mp.put("start_index",startIndex);
-            mp.put("page_size",pageSize);
-            mp.put("user_id",currentUserId);
-            List<SAnswerSheetVo> healthDetailList = answerSheetMapper.getHistory(mp);
+
+            List<SAnswerSheetVo> healthDetailList = answerSheetMapper.getHistory(new HashMap<String,Object>(){
+                {
+                    put("start_index",startIndex);
+                    put("page_size",pageSize);
+                    put("user_id",currentUserId);
+                }
+            });
+
             //总次数
             Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-            int totalCount = 0;
+            Long totalCount;
             if (members != null) {
-               totalCount = members.size();
+               totalCount = (long) members.size();
+            }else{
+                totalCount = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
             }
-            int totalPages = (int) Math.ceil((double) totalCount / pageSize);
+            Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
 
-
-            Map<String,Object> map = new HashMap<>();
-            map.put("healthDetailList",healthDetailList);
-            map.put("totalCount",totalCount);
-            map.put("totalPages",totalPages);
-        return Result.ok(map);
+            PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
+            pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
+            return Result.ok(pageDTO);
     }
 
+    /**
+     *  分页查询所有用户的健康详情
+     *  @param pageNum  页码
+     *  @param pageSize 每页条数
+     *  @return
+     */
     @Override
     public Result getHealthTable(Integer pageNum, Integer pageSize,String realName) {
         // 启动分页查询
@@ -160,30 +165,47 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         log.info(JSONUtil.toJsonStr(pageInfo));
         return Result.ok(pageInfo);
     }
-
+    /**
+     *  获得单个问卷的学生作答详情
+     *  @param pageNum  页码
+     *  @param pageSize 每页条数
+     *  @param id 问卷id
+     *  @return
+     */
     @Override
     public Result getSingle(Integer pageNum,Integer pageSize,Long id) {
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("参数传递错误");
         }
         int startIndex = (pageNum - 1) * pageSize;
-        Map<String ,Object> mp =new HashMap<>();
-        mp.put("start_index",startIndex);
-        mp.put("page_size",pageSize);
-        mp.put("questionnaire_id",id);
-        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(mp);
+
+        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(new HashMap<String,Object>(){
+            {
+                put("start_index",startIndex);
+                put("page_size",pageSize);
+                put("questionnaire_id",id);
+            }
+        });
+
         Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("questionnaire_id", id));
         Long num = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().lt("total_score", 45));
         PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
-        pageDTO.setRows(healthDetailByPage);
-        pageDTO.setTotal(l);
-        pageDTO.setTotalPage((long) Math.ceil((double) l /healthDetailByPage.size()));
-        mp.clear();
-        mp.put("pageDTO",pageDTO);
-        mp.put("warning",num);
-        return Result.ok(mp);
+        pageDTO.setRows(healthDetailByPage)
+                .setTotalPage(Math.round(Math.ceil((double) l /healthDetailByPage.size())))
+                .setTotal(l);
+        return Result.ok(new HashMap<String,Object>(){
+            {
+                put("pageDTO",pageDTO);
+                put("warning",num);
+            }
+        });
     }
-
+    /**
+     *  更新建议
+     *  @param id
+     *  @param suggestion
+     *  @return
+     */
     @Override
     public Result updateByT(Long id,String suggestion) {
         if(suggestion != null && !suggestion.isEmpty()){
@@ -198,23 +220,32 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         }
         return Result.fail("建议不能为空");
     }
-
+    /**
+     *  获取建议
+     *  @param pageNum  页码
+     *  @param pageSize 每页条数
+     *  @return
+     */
     @Override
     public Result getSuggestion(Long pageNum, Long pageSize) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
         if(!accessPage(pageNum.intValue(),pageSize.intValue())){
             return Result.fail("参数传递错误");
         }
-        Long currentUserId = SecurityUtils.getCurrentUserId();
-        Long startIndex = (pageNum - 1) * pageSize;
-       Map<String ,Object> mp =new HashMap<>();
-       mp.put("user_id",currentUserId);
-       mp.put("start_index",startIndex);
-       mp.put("page_size",pageSize);
-       List<SAnswerSheetVo> history = answerSheetMapper.getHistory(mp);
-       Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+        Page<AnswerSheet> answerSheetPage = answerSheetMapper.selectPage(
+                new Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<AnswerSheet>()
+                        .eq(AnswerSheet::getUserId, currentUserId)
+                        .select(AnswerSheet::getSuggestion)
+                        .orderByDesc(AnswerSheet::getCreatedAt)
+        );
+        List<String> collect = answerSheetPage.getRecords().stream().map(AnswerSheet::getSuggestion).collect(Collectors.toList());
+
+
+        Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
 
         PageDTO<String> pageDTO = new PageDTO<>();
-        List<String> collect = history.stream().map(SAnswerSheetVo::getSuggestion).collect(Collectors.toList());
+
         pageDTO.setRows(collect);
         pageDTO.setTotal(l);
         pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
@@ -227,22 +258,28 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         if(!accessPage(pageNum, pageSize)){
             return Result .fail("参数传递错误");
         }
-        //  分页查询(计算起始索引)
+
         int startIndex = (pageNum - 1) * pageSize;
-        List<AnswerSheetVO> healthDetailByPage = answerSheetMapper.getHealthDetailByPage(new HashMap<String, Object>() {
-            {
-                put("page_size", pageSize);
-                put("start_index", startIndex);
-            }
-        });
+        List<HealthDetail> bySocre = healthDetailMapper.getBySocre(startIndex,pageSize);
+        Long l = healthDetailMapper.selectCount(new QueryWrapper<HealthDetail>().ge("score/total_size", 45));
+
         //  封装分页结果
-        PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
-        pageDTO.setRows(healthDetailByPage);
-        pageDTO.setTotal((long) healthDetailByPage.size());
-        pageDTO.setTotalPage((long) Math.ceil((double) healthDetailByPage.size() / pageSize));
+        PageDTO<HealthDetail> pageDTO = new PageDTO<>();
+        pageDTO.setRows(bySocre);
+        pageDTO.setTotal(l);
+        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
         return Result.ok(pageDTO);
 
 
+    }
+
+    @Override
+    public Result selectOne(Long id) {
+        QuestionnaireResponseVO questionnaireResponseVO = questionnaireResponseMapper.selectOne(id);
+        if(questionnaireResponseVO == null){
+            return Result.fail("未找到");
+        }
+        return Result.ok(questionnaireResponseVO);
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

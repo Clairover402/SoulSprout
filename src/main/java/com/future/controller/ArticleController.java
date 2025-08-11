@@ -30,19 +30,24 @@ public class ArticleController {
         return articleService.publishArticle(articleDTO);
     }
     /**
-     * 文章审核是否通过
+     * 审核文章接口
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_ARTICLE_REVIEW + "', '" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
     @PostMapping("/audit/{articleId}")
     public Result auditArticle(@PathVariable Long articleId, @RequestParam Integer isApproved) {
         return articleService.auditArticle(articleId, isApproved);
     }
-
+    /**
+     * 根据文章ID获取文章详情
+     */
+    @GetMapping("/{articleId}")
+    public Result getArticleByArticleId(@PathVariable Long articleId) {
+        return articleService.getArticleByArticleId(articleId);
+    }
     /**
      * 获取已审核文章列表（分页）
      */
     @GetMapping("/approved")
-    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.STUDENT_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_PUBLISH + "', '" + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_REVIEW + "', '" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
     public Result getApprovedArticles(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
@@ -85,7 +90,7 @@ public class ArticleController {
     /**
      * 根据作者ID获取文章详情
      */
-    @GetMapping("/{authorId}")
+    @GetMapping("/author/{authorId}")
     public Result getArticleByAuthorId( @RequestParam(defaultValue = "1") Integer pageNum,
                                         @RequestParam(defaultValue = "10") Integer pageSize,
                                         @PathVariable Long authorId){
@@ -99,7 +104,21 @@ public class ArticleController {
                                   @RequestParam(defaultValue = "10") Integer pageSize){
         return articleService.getSelfArticle(pageNum, pageSize);
     }
-
+    /**
+     * 删除本人文章
+     */
+    @DeleteMapping("/self/{articleId}")
+    public Result deleteSelfArticle(@PathVariable Long articleId) {
+        return articleService.deleteSelfArticle(articleId);
+    }
+    /**
+     * 管理员删除文章
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ARTICLE_REVIEW + "')")
+    @DeleteMapping("/admin/{articleId}")
+    public Result deleteArticle(@PathVariable Long articleId) {
+        return articleService.deleteArticle(articleId);
+    }
     /**
      * 文章点赞接口
      */

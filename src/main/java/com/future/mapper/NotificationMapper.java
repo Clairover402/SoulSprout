@@ -34,4 +34,10 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     Integer selectCounts(@Param("type")String type,@Param("receiverId")Long receiverId);
     Long countNotification(@Param("receiverId")Long receiverId,
                            @Param("type")String type);
+    NotificationDTO selectLikeNotificationDtoById(Long notificationId);
+    NotificationDTO selectComentNotificationDTOById(Long notificationId);
+    NotificationDTO selectMarkNotificationDTOById(Long notificationId);
+    NotificationDTO selectQuestionNotificationDTOById(Long notificationId);
+    NotificationDTO selectAnnouncementNotificationDTOById(Long notificationId);
+
 }

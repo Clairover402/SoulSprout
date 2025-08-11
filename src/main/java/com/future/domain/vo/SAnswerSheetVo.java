@@ -1,10 +1,12 @@
 package com.future.domain.vo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 
 @Data
@@ -19,10 +21,6 @@ public class SAnswerSheetVo {
      */
     private String creatorName;
     /**
-     * 建议
-     */
-    private String suggestion;
-    /**
      * 总分
      */
     private Integer score;
@@ -34,4 +32,11 @@ public class SAnswerSheetVo {
      * 总分
      */
     private Integer totalScore;
+    /**
+     * 建议
+     */
+    private String suggestion;
+    private String getCompletedAt() {
+        return completedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    }
 }

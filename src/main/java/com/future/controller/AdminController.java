@@ -20,7 +20,7 @@ public class AdminController {
      * 教师查询班级学生信息
      * 只能查询/管理自己班级的学生
      */
-    @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/class/{classId}")
     public Result getClassStudents(@PathVariable Long classId) {
         // 实现获取班级学生列表逻辑
@@ -88,18 +88,30 @@ public class AdminController {
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @PostMapping("/class/apply/audit")
-    public Result auditStudentClassApply(Long applyId, Integer status, String rejectReason) {
-        return adminService.auditStudentClassApply(applyId, status, rejectReason);
+    public Result auditStudentJoinClassApply(Long applyId, Integer status, String rejectReason) {
+        return adminService.auditStudentJoinClassApply(applyId, status, rejectReason);
     }
     /**
-     * 查询待审核加入班级申请列表
+     * 审核学生退出班级申请
+     * @param applyId 申请记录ID
+     * @param status 审核状态：0-拒绝 ，1-通过
+     * @param rejectReason 拒绝原因（状态为拒绝时必填）
+     * @return 操作结果
+     */
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PostMapping("/class/apply/quit/audit")
+    public Result auditStudentQuitClassApply(Long applyId, Integer status, String rejectReason) {
+        return adminService.auditStudentQuitClassApply(applyId, status, rejectReason);
+    }
+    /**
+     * 查询待审核班级申请列表
      * @param pageNum 页码
      * @param pageSize 每页数量
      * @return 待审核加入班级申请列表
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @GetMapping("/class/apply/pending")
-    @ApiOperation("查询待审核加入班级申请")
+    @ApiOperation("查询待审核班级申请")
     public Result getPendingStudentClassApplications(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {

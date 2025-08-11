@@ -471,6 +471,122 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     @Override
+    public Result deleteSelfArticle(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+        // 2. 校验文章是否存在
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            return Result.fail("文章不存在");
+        }
+        // 3. 校验文章是否为当前用户的
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (!currentUserId.equals(article.getAuthorId())) {
+            return Result.fail("您没有权限删除他人的文章");
+        }
+        // 4. 删除文章
+        int rows = articleMapper.deleteById(articleId);
+        if (rows <= 0) {
+            return Result.fail("删除文章失败");
+        }
+        return Result.ok("删除文章成功");
+    }
+
+    @Override
+    public Result deleteArticle(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+        // 2. 校验文章是否存在
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            return Result.fail("文章不存在");
+        }
+        // 3. 删除文章
+        int rows = articleMapper.deleteById(articleId);
+        if (rows <= 0) {
+            return Result.fail("删除文章失败");
+        }
+        return Result.ok("删除文章成功");
+    }
+
+    @Override
+    public Result getArticleByArticleId(Long articleId) {
+        // 1. 校验文章ID有效性
+        if (articleId == null || articleId <= 0) {
+            return Result.fail("文章ID无效，请提供有效的文章ID");
+        }
+
+        // 缓存前缀（用于构建唯一key）
+        String keyPrefix = "article:detail:";
+        String cacheKey = keyPrefix + articleId; // 显式定义完整缓存key
+
+        try {
+            // 2. 查询缓存（逻辑过期策略）
+            Result cachedResult = cacheClient.queryWithLogicalExpire(
+                    keyPrefix,  // 缓存前缀
+                    articleId,  // ID参数
+                    Result.class,  // 返回类型
+                    // dbFallback：缓存过期时执行数据库查询逻辑
+                    id -> {
+                        // 查询文章
+                        Article article = articleMapper.selectById(id);
+                        if (article == null) {
+                            return null; // 文章不存在，返回null
+                        }
+                        // 查询并设置标签ID
+                        List<Long> articleIds = Collections.singletonList(id);
+                        List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+                        List<Long> tagIds = articleTagVOs.stream()
+                                .map(ArticleTagVO::getTagId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toList());
+                        article.setTagIds(tagIds);
+                        return Result.ok(article); // 返回封装后的文章结果
+                    },
+                    30L,  // 过期时间
+                    TimeUnit.MINUTES  // 时间单位
+            );
+
+            // 3. 缓存命中（包括未过期/已过期但自动更新的情况）
+            if (cachedResult != null) {
+                return cachedResult;
+            }
+
+            // 4. 缓存未命中：手动执行数据库查询
+            Result dbResult = dbFallback(articleId); // 复用dbFallback逻辑
+            if (dbResult == null) {
+                return Result.fail("文章不存在或已被删除");
+            }
+
+            // 5. 缓存未命中且文章存在：写入缓存
+            cacheClient.setWithLogicalExpire(cacheKey, dbResult, 30L, TimeUnit.MINUTES);
+            return dbResult;
+
+        } catch (Exception e) {
+            log.error("查询文章详情失败", e);
+            return Result.fail("查询文章详情失败，请重试");
+        }
+    }
+
+    private Result dbFallback(Long articleId) {
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            return null;
+        }
+        List<Long> articleIds = Collections.singletonList(articleId);
+        List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+        List<Long> tagIds = articleTagVOs.stream()
+                .map(ArticleTagVO::getTagId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        article.setTagIds(tagIds);
+        return Result.ok(article);
+    }
+    @Override
     public Result getArticlesByTitle(IPage<Article> page, String title) {
         // 校验标题参数
         if (StringUtils.isEmpty(title)) {

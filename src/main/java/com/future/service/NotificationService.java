@@ -37,10 +37,7 @@ public interface NotificationService {
      Result getMarkNotification(Integer pageNum, Integer pageSize);
     Result getQuestionNotification(Integer pageNum, Integer pageSize);
     /**
-     * 获取系统未读通知总数
+     * 根据类型获取系统未读通知数
      */
-    Result getUnreadLike();
-    Result getUnreadComment();
-    Result getUnreadMark();
-    Result getUnreadQuestion();
+    Result getUnreadCountByType(String notificationType);
 }
