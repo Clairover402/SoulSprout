@@ -20,7 +20,7 @@ public class AdminController {
      * 教师查询班级学生信息
      * 只能查询/管理自己班级的学生
      */
-    @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/class/{classId}")
     public Result getClassStudents(@PathVariable Long classId) {
         // 实现获取班级学生列表逻辑

@@ -26,4 +26,6 @@ public interface ArticleService extends IService<Article> {
     Result deleteSelfArticle(Long articleId);
 
     Result deleteArticle(Long articleId);
+
+    Result getArticleByArticleId(Long articleId);
 }

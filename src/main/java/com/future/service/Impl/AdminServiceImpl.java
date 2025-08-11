@@ -27,6 +27,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Autowired
     private UserMapper userMapper;
     @Autowired
+    private UserRoleMapper userRoleMapper;
+    @Autowired
     private StudentClassMapper studentClassMapper;
     @Autowired
     private UserClassMapper userClassMapper;
@@ -227,6 +229,32 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 user.setIsCertified(1); // 标记为已认证
                 user.setUpdatedAt(LocalDateTime.now());
                 userMapper.updateById(user);
+//                // 7. 同步更新用户角色（支持新增/更新）
+//                LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
+//                queryWrapper.eq(UserRole::getUserId, user.getId());
+//                UserRole existingUserRole = userRoleMapper.selectOne(queryWrapper);
+//
+//                if (existingUserRole != null) {
+//                    // 若已存在角色记录，则更新角色ID和更新时间
+//                    existingUserRole.setRoleId(roleEnum.getRoleId());
+//                    existingUserRole.setCreatedAt(LocalDateTime.now());
+//                    userRoleMapper.updateById(existingUserRole);
+//                } else {
+//                    // 若不存在角色记录，则新增
+//                    UserRole userRole = new UserRole();
+//                    userRole.setUserId(user.getId());
+//                    userRole.setRoleId(roleEnum.getRoleId());
+//                    userRole.setCreatedAt(LocalDateTime.now());
+//                    userRoleMapper.insert(userRole);
+//                }
+//
+//                  8. 仅插入新的用户角色记录
+                UserRole userRole = new UserRole();
+                userRole.setUserId(user.getId());
+                userRole.setRoleId(roleEnum.getRoleId());
+                userRole.setCreatedAt(LocalDateTime.now());
+                userRoleMapper.insert(userRole);
+
             }
             return Result.ok("审核成功");
         } else {
@@ -324,6 +352,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (updateRows > 0) {
             // 8. 审核通过时添加学生到班级（加入班级的核心逻辑）
             if (status == 1) {
+                Long studentId = apply.getStudentId();
+                Long existingClassId = getClassIdByUserId(studentId); // 复用查询用户班级的方法
+                if (existingClassId != null) {
+                    return Result.fail("该学生已加入其他班级，无法重复加入");
+                }
                 // 检查是否已在班级中
                 LambdaQueryWrapper<UserClass> userClassWrapper = new LambdaQueryWrapper<>();
                 userClassWrapper.eq(UserClass::getUserId, apply.getStudentId())
@@ -412,8 +445,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
                 userClassMapper.delete(userClassWrapper);
 
-                // 从班级聊天室移除（根据业务需求补充）
-                // ... 聊天室移除逻辑
             }
             return Result.ok("审核成功");
         } else {

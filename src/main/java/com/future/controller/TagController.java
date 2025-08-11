@@ -17,19 +17,40 @@ import java.util.List;
 public class TagController {
     @Autowired
     private TagService tagService;
+    /**
+     * 保存标签(教师、心理医生、管理员)
+     * @param name 标签名称
+     * @return 操作结果
+     */
     @RequestMapping("/save")
     @PreAuthorize("hasAnyAuthority('" +PermissionConstants.ROLE_TEACHER + "', '" + PermissionConstants.ROLE_PSYCHOLOGIST + "', '" + PermissionConstants.ROLE_ADMIN + "')")
     public Result saveTag(String name) {
         return tagService.saveTag(name);
     }
+    /**
+     * 根据名称查询标签ID
+     * @param name 标签名称
+     * @return 标签ID
+     */
     @RequestMapping("/select")
     public Long selectTagIdByName(String name) {
         return tagService.selectTagIdByName(name);
     }
+    /**
+     * 根据名称查询标签ID列表
+     * @param tagNames 标签名称列表
+     * @return 标签ID列表
+     */
     @RequestMapping("/selectIds")
     public List<Long> selectTagIdsByNames(@RequestParam List<String> tagNames) {
         return tagService.selectTagIdsByNames(tagNames);
     }
+    /**
+     * 查询所有标签
+     * @param pageNum 页码
+     * @param pageSize 每页数量
+     * @return 标签列表
+     */
     @GetMapping("/selectByPage")
     public Result selectByPage(@RequestParam(defaultValue = "1") Integer pageNum,
                                @RequestParam(defaultValue = "10") Integer pageSize) {

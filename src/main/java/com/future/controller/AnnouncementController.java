@@ -22,14 +22,20 @@ public class AnnouncementController {
     @Autowired
     private AnnouncementService announcementService;
 
+    /**
+     * 发布公告
+     * @param announcementDTO 公告DTO
+     * @return 操作结果
+     */
     @PostMapping("/publish")
-    // 临时添加管理员角色直接放行（测试用，生产环境需删除）
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
     public Result publishAnnouncement(@RequestBody AnnouncementDTO announcementDTO) {
-        Long userId = SecurityUtils.getCurrentUserId();
         return announcementService.publishAnnouncement(announcementDTO);
     }
-
+    /**
+     * 查询所有公告
+     * @return 公告列表
+     */
     @PostMapping("/get")
     public Result getAnnouncements(
             @RequestParam(defaultValue = "1") Integer pageNum,
@@ -37,10 +43,20 @@ public class AnnouncementController {
         IPage<Announcement> page = new Page<>(pageNum, pageSize);
         return announcementService.getAnnouncements(page);
     }
+    /**
+     * 根据ID查询公告
+     * @param id 公告ID
+     * @return 公告
+     */
     @PostMapping("/getById")
     public Result getAnnouncementById(Long id) {
         return announcementService.getAnnouncementById(id);
     }
+    /**
+     * 根据名称查询公告
+     * @param name 公告名称
+     * @return 公告
+     */
     @PostMapping("/getByName")
     public Result getAnnouncementsByName(
             @RequestParam(defaultValue = "1") Integer pageNum,
