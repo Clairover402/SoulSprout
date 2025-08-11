@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.ChatRoom;
 import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
+import com.future.domain.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -24,4 +25,6 @@ public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
     List<ChatListDTO> selectAllChatList(@Param("currentUserId") Long currentUserId);
     List<Class> classListByteacherId(@Param("teacherId")Long teacherId);
     String selectClassName(@Param("classId")Long classId);
+    List<Integer> selectUserRole(@Param("userId")Long userId);
+    List<User> selectpsychologistUsers();
 }

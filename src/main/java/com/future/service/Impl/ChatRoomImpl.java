@@ -124,8 +124,8 @@ public class ChatRoomImpl implements ChatRoomService {
             {
                 return Result.fail("请先登录");
             }
-            Integer role = user.getRole();
-            if(role!=2)
+            List<Integer> roles = chatRoomMapper.selectUserRole(userId);
+            if(!roles.contains(2))
             {
                 return Result.fail("仅老师创建班级");
             }
@@ -169,8 +169,9 @@ public class ChatRoomImpl implements ChatRoomService {
     public Result classList()
     {
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
-        Integer role = currentUser.getUser().getRole();
-        if(role!=2)
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        List<Integer> roles = chatRoomMapper.selectUserRole(currentUserId);
+        if(!roles.contains(2))
         {
             return Result.ok("非教师没有权限");
         }
@@ -186,11 +187,11 @@ public class ChatRoomImpl implements ChatRoomService {
         try {
             Long currentUserId = SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(userId);
-            int role=user.getRole();
+            List<Integer> roles = chatRoomMapper.selectUserRole(userId);
             if (user == null) {
                 return Result.fail("用户不存在");
             }
-            if (currentUserId.equals(userId)||role!=3) {
+            if (currentUserId.equals(userId)||!roles.contains(3)) {
                 return Result.fail("请选择心理医生");
             }
             Long existingRoomId = chatRoomMapper.getPrivateChatRoomBymember(currentUserId, userId);
@@ -224,11 +225,8 @@ public class ChatRoomImpl implements ChatRoomService {
 
     @Override
     public Result DoctorsList() {
-        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(User::getRole, 3); // 等值查询，筛选心理医生
 
-        List<User> psychologistUsers = userMapper.selectList(queryWrapper);
-
+        List<User> psychologistUsers = chatRoomMapper.selectpsychologistUsers();
         List<PeopleDTO> peoples= psychologistUsers.stream()
                 .map(user -> new PeopleDTO(
                         user.getAvatar(),   // 映射 avatar
