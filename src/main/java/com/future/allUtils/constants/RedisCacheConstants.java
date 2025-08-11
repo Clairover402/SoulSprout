@@ -73,6 +73,8 @@ public class RedisCacheConstants {
      */
     public static final String USER_INFO_PREFIX = "user:info" + KEY_SEPARATOR;
 
+    public static final String USER_INFO_KEY = "user:" + KEY_SEPARATOR;
+
     /**
      * 用户角色缓存Key前缀
      * 格式：user:roles:{userId} → 存储用户关联的角色列表（如["学生","管理员"]）

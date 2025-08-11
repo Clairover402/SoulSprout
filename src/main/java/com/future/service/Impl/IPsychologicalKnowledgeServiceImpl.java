@@ -10,19 +10,23 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 import com.future.allUtils.utils.CacheClient;
+
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
+import com.future.domain.User;
 import com.future.domain.query.PsyKnowledgeQuery;
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
+import com.future.mapper.UserMapper;
 import com.future.service.IPsychologicalKnowledgeService;
 
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -34,9 +38,7 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-
-import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_PREFIX;
-import static com.future.allUtils.constants.RedisCacheConstants.PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX;
+import static com.future.allUtils.constants.RedisCacheConstants.*;
 
 
 @Service
@@ -47,6 +49,8 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
      private StringRedisTemplate stringRedisTemplate;
      @Resource
      private CacheClient cacheClient;
+     @Resource
+     private UserMapper userMapper;
 
     @Override
     public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
@@ -100,6 +104,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
             knowledge = baseMapper.selectById(id);
             if (ObjectUtil.isNotNull(knowledge)) {
                 //缓存入数据库
+
                 cacheClient.setWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX + knowledge.getId(), knowledge, 7L, TimeUnit.DAYS);
             }
             if(ObjectUtil.isNull(knowledge)){
@@ -132,6 +137,10 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         if (score != null) {
             knowledge.setViews(score.intValue());
         }
+        Long authorId = knowledge.getAuthorId();
+        User user = cacheClient.queryWithPassThrough(USER_INFO_PREFIX, authorId, User.class, userMapper::selectById, 7L, TimeUnit.DAYS);
+
+
         log.info("kowledge :{}", Base64.decodeStr(knowledge.getContent()));
         return Result.ok( knowledge.setContent(Base64.decodeStr(knowledge.getContent())).setViews(knowledge.getViews()));
     }
@@ -189,7 +198,8 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         wrapper.in(type!= null && !type.isEmpty(),PsychologicalKnowledge::getKnowledgeType,type)
                 .like(title!= null && !title.isEmpty(),PsychologicalKnowledge::getTitle,title)
                 .like(content!= null && !content.isEmpty(),PsychologicalKnowledge::getContent,content)
-                .eq(authorId!= null  ,PsychologicalKnowledge::getAuthorId,authorId);
+                .eq(authorId!= null  ,PsychologicalKnowledge::getAuthorId,authorId)
+        ;
 
         // 2.查询
         page(page,wrapper);

@@ -2,6 +2,7 @@ package com.future.domain;
 
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
 public class PsychologicalKnowledge {
     @TableId(type = IdType.AUTO)
     private Long id;
-    /**
+    /**title
      * 标题
      */
     private String title;
@@ -41,6 +42,11 @@ public class PsychologicalKnowledge {
      * 浏览量
      */
     private Integer views;
+    /**
+     * 来源
+     */
+
+    private String source;
     /**
      * 创建时间
      */

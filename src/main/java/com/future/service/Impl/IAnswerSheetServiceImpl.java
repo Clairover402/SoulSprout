@@ -111,14 +111,17 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                     put("user_id",currentUserId);
                 }
             });
-
+            log.info("healthDetailList:{}",healthDetailList);
             //总次数
             Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
             Long totalCount;
-            if (members != null) {
+            if (members != null && !members.isEmpty()) {
                totalCount = (long) members.size();
             }else{
-                totalCount = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+                List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+                totalCount = (long) answerSheets.size();
+                //重建缓存
+                stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
             }
             Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
 
