@@ -129,8 +129,13 @@ public class UserServiceImpl implements UserService {
         lqw.eq(UserClass::getUserId, user.getId());
 
 
-        UserDTO userDTO1 = studentClassMapper.selectStudentClass(user.getId());
-        userDTO.setStudentClass(userDTO1.getStudentClass());
+       String studentClass1 = studentClassMapper.selectStudentClass(user.getId());
+        if (!StringUtils.hasText(studentClass1)){
+            userDTO.setStudentClass("尚未加入班级");
+        }else{
+            userDTO.setStudentClass(studentClass1);
+        }
+
         userDTO.setAvatar(user.getAvatar());
         userDTO.setUsername(user.getUsername());
         userDTO.setGender(user.getGender());
