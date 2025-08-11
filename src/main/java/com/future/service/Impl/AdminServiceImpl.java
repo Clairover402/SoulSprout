@@ -225,30 +225,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                     throw new RuntimeException("角色信息异常，审核失败");
                 }
 
-                user.setRole(roleEnum.getRoleId());
-                user.setIsCertified(1); // 标记为已认证
-                user.setUpdatedAt(LocalDateTime.now());
-                userMapper.updateById(user);
-//                // 7. 同步更新用户角色（支持新增/更新）
-//                LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
-//                queryWrapper.eq(UserRole::getUserId, user.getId());
-//                UserRole existingUserRole = userRoleMapper.selectOne(queryWrapper);
-//
-//                if (existingUserRole != null) {
-//                    // 若已存在角色记录，则更新角色ID和更新时间
-//                    existingUserRole.setRoleId(roleEnum.getRoleId());
-//                    existingUserRole.setCreatedAt(LocalDateTime.now());
-//                    userRoleMapper.updateById(existingUserRole);
-//                } else {
-//                    // 若不存在角色记录，则新增
-//                    UserRole userRole = new UserRole();
-//                    userRole.setUserId(user.getId());
-//                    userRole.setRoleId(roleEnum.getRoleId());
-//                    userRole.setCreatedAt(LocalDateTime.now());
-//                    userRoleMapper.insert(userRole);
-//                }
-//
-//                  8. 仅插入新的用户角色记录
                 UserRole userRole = new UserRole();
                 userRole.setUserId(user.getId());
                 userRole.setRoleId(roleEnum.getRoleId());

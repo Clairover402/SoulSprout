@@ -5,10 +5,7 @@ import com.future.domain.Result;
 import com.future.service.TagService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -22,7 +19,7 @@ public class TagController {
      * @param name 标签名称
      * @return 操作结果
      */
-    @RequestMapping("/save")
+    @PostMapping("/save")
     @PreAuthorize("hasAnyAuthority('" +PermissionConstants.ROLE_TEACHER + "', '" + PermissionConstants.ROLE_PSYCHOLOGIST + "', '" + PermissionConstants.ROLE_ADMIN + "')")
     public Result saveTag(String name) {
         return tagService.saveTag(name);
@@ -32,7 +29,7 @@ public class TagController {
      * @param name 标签名称
      * @return 标签ID
      */
-    @RequestMapping("/select")
+    @GetMapping("/select")
     public Long selectTagIdByName(String name) {
         return tagService.selectTagIdByName(name);
     }
@@ -41,7 +38,7 @@ public class TagController {
      * @param tagNames 标签名称列表
      * @return 标签ID列表
      */
-    @RequestMapping("/selectIds")
+    @GetMapping("/selectIds")
     public List<Long> selectTagIdsByNames(@RequestParam List<String> tagNames) {
         return tagService.selectTagIdsByNames(tagNames);
     }
