@@ -2,6 +2,7 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
@@ -36,15 +37,18 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
     @Autowired
     private ChatRoomService chatRoomService;
-    @Autowired
-    private ChatRoomMapper chatRoomMapper;
-    @Autowired
-    private ChatRoomMemberMapper chatRoomMemberMapper;
+
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
-     */
-    @Override
-    public Result getClassStudents(Long classId) {
+     */  @Override
+    public Result getClassStudents( Integer pageNum, Integer pageSize, Long classId) {
+
+         if (pageNum == null || pageNum <= 0 || pageSize == null || pageSize <= 0) {
+            return Result.fail("分页参数无效，请提供有效的页码和每页条数");
+        }
+        if (classId == null || classId <= 0) {
+            return Result.fail("班级ID无效，请提供有效的班级ID");
+        }
         // 1. 获取当前登录教师ID
         Long currentUserId = SecurityUtils.getCurrentUserId();
 
@@ -54,9 +58,20 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail( "无权访问其他班级学生信息");
         }
 
-        // 3. 查询班级学生
+        // 3. 执行分页查询（仿照getAllUsers实现）
+        // 3. 执行分页查询（连表user_role筛选学生角色）
         try {
-            return Result.ok(baseMapper.getClassStudents(classId));
+            Page<User> page = new Page<>(pageNum, pageSize);
+            // 查询指定班级中具有学生角色的用户（连表user_role和user_class）
+            Page<User> studentPage = userMapper.selectPage(page, new LambdaQueryWrapper<User>()
+                    .inSql(User::getId,
+                            "SELECT ur.user_id FROM user_role ur " +
+                                    "JOIN user_class uc ON ur.user_id = uc.user_id " +
+                                    "WHERE ur.role_id = " + RoleEnum.STUDENT.getRoleId() +  // 学生角色ID
+                                    " AND uc.class_id = " + classId)  // 指定班级ID
+                    .orderByAsc(User::getId));
+
+            return Result.ok(studentPage);
         } catch (Exception e) {
             log.error("查询班级学生失败", e);
             return Result.fail("查询学生信息失败");
@@ -68,6 +83,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
      * @param studentId 学生ID
      * @param status 状态值（0：禁言，1：正常）
      */
+    @Override
+    @Transactional
     public Result updateClassStudentStatus(Long studentId, Integer status) {
         // 1. 校验状态合法性（与updateUserStatus保持一致）
         if (status != 0 && status != 1) {
@@ -137,9 +154,12 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         }
     }
 
+
     /**
      * 超级管理员更新用户状态
      */
+    @Override
+    @Transactional
     public Result updateUserStatus(Long userId, Integer status) {
         // 1. 校验状态合法性
         if (status != 0 && status != 1) {
@@ -225,30 +245,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                     throw new RuntimeException("角色信息异常，审核失败");
                 }
 
-                user.setRole(roleEnum.getRoleId());
-                user.setIsCertified(1); // 标记为已认证
-                user.setUpdatedAt(LocalDateTime.now());
-                userMapper.updateById(user);
-//                // 7. 同步更新用户角色（支持新增/更新）
-//                LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
-//                queryWrapper.eq(UserRole::getUserId, user.getId());
-//                UserRole existingUserRole = userRoleMapper.selectOne(queryWrapper);
-//
-//                if (existingUserRole != null) {
-//                    // 若已存在角色记录，则更新角色ID和更新时间
-//                    existingUserRole.setRoleId(roleEnum.getRoleId());
-//                    existingUserRole.setCreatedAt(LocalDateTime.now());
-//                    userRoleMapper.updateById(existingUserRole);
-//                } else {
-//                    // 若不存在角色记录，则新增
-//                    UserRole userRole = new UserRole();
-//                    userRole.setUserId(user.getId());
-//                    userRole.setRoleId(roleEnum.getRoleId());
-//                    userRole.setCreatedAt(LocalDateTime.now());
-//                    userRoleMapper.insert(userRole);
-//                }
-//
-//                  8. 仅插入新的用户角色记录
                 UserRole userRole = new UserRole();
                 userRole.setUserId(user.getId());
                 userRole.setRoleId(roleEnum.getRoleId());

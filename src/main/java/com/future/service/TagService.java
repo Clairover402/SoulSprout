@@ -12,4 +12,8 @@ public interface TagService extends IService<Tag> {
     List<Long> selectTagIdsByNames(List<String> tagNames);
 
     Result selectByPage(Integer pageNum, Integer pageSize);
+    Result deleteTag(Long id);
+    Result updateTag(Tag tag);
+    Result selectTagById(Long tagId);
+    Result selectTagNameByIds(List<Long> tagIds);
 }
