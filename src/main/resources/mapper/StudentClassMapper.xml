@@ -16,9 +16,10 @@
         left join user_class uc on uc.class_id = c.id and uc.user_id = #{userId}
         left join student_class_authentication sca on sca.class_id = c.id and sca.student_id = #{userId}
     </select>
-    <select id="selectStudentClass" resultType="java.lang.String">
+    <select id="selectStudentClass" resultType="com.future.domain.vo.StudentClassVO">
         select
-            c.class_name as student_class
+            c.class_name as student_class,
+            c.id as class_id
         from user_class uc
                  inner join user u on u.id=uc.user_id
                  inner join class c on c.id=uc.class_id

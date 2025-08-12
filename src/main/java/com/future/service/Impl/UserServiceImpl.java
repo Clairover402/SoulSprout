@@ -146,8 +146,15 @@ public class UserServiceImpl implements UserService {
                     if (roleEnum != null) {
                         dto.setRole(roleEnum.getRoleName());
                     }
-                    String studentClass = studentClassMapper.selectStudentClass(user.getId());
-                    dto.setStudentClass(StringUtils.hasText(studentClass) ? studentClass : "尚未加入班级");
+
+                    StudentClassVO studentClass = studentClassMapper.selectStudentClass(user.getId());
+                    if (studentClass != null){
+                        dto.setStudentClass(studentClass.getStudentClass());
+                        dto.setStudentClassId(studentClass.getClassID());
+                    }else{
+                        dto.setStudentClass("未加入班级");
+                        dto.setStudentClassId(null);
+                    }
                     dto.setAvatar(user.getAvatar());
                     dto.setUsername(user.getUsername());
                     dto.setGender(user.getGender());
