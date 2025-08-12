@@ -151,6 +151,9 @@ public class UserServiceImpl implements UserService {
                     if (studentClass != null){
                         dto.setStudentClass(studentClass.getStudentClass());
                         dto.setStudentClassId(studentClass.getClassID());
+                    }else{
+                        dto.setStudentClass("未加入班级");
+                        dto.setStudentClassId(null);
                     }
                     dto.setAvatar(user.getAvatar());
                     dto.setUsername(user.getUsername());
