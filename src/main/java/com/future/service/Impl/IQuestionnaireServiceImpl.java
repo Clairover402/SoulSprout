@@ -88,6 +88,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private NotificationService notificationService;
     @Autowired
     private ChatRoomMemberMapper chatRoomMemberMapper;
+    @Autowired
+    private UserService userService;
     /**
      * 发布问卷
      * @param questionnaireDTO问卷信息
@@ -553,8 +555,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
         Long currentUserId = currentUser.getUser().getId();
         //  检查问卷是否填写过
-        Integer role = currentUser.getUser().getRole();
         Map<String,Object> map = new HashMap<>();
+        Integer role =1;
         //  从缓存中查询问卷信息
         QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
                 questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
