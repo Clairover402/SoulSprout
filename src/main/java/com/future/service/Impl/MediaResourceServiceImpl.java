@@ -1,0 +1,269 @@
+package com.future.service.Impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.utils.SecurityUtils;
+import com.future.allUtils.utils.UploadUtils;
+import com.future.domain.LoginUserDetails;
+import com.future.domain.MediaResource;
+import com.future.domain.vo.MediaResourceVO;
+import com.future.exception.ServiceException;
+import com.future.domain.Result;
+import com.future.mapper.MediaResourceMapper;
+import com.future.service.MediaResourceService;
+import io.minio.*;
+import io.minio.errors.ErrorResponseException;
+import io.minio.errors.InsufficientDataException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+
+
+@Slf4j
+@Service
+public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, MediaResource> implements MediaResourceService {
+    @Autowired
+    private UploadUtils uploadUtils;
+    @Autowired
+    private MinioClient minioClient;
+    @Autowired
+    private MediaResourceMapper mediaResourceMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result uploadMedia(MultipartFile file,int type) {
+        Long uploaderId = SecurityUtils.getCurrentUserId();
+        String bucketName = type == 1 ? "picture" : "video";
+        String originalFilename = file.getOriginalFilename();
+        String filePath = null;
+        String objectName = null;
+
+        try {
+            // 1. 准备上传参数
+            String fileExtension = getFileExtension(originalFilename);
+            objectName = generateObjectName(fileExtension);
+
+            // 2. 使用 putObject 进行上传（SDK 内部自动处理分片）
+            minioClient.putObject(
+                    PutObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .stream(file.getInputStream(), file.getSize(), -1)
+                            .contentType(file.getContentType())
+                            .build()
+            );
+
+            // 3. 构建访问路径
+            filePath = "http://47.110.147.12:19000/" + bucketName + "/" + objectName;
+
+            // 4. 保存到数据库
+            MediaResource media = new MediaResource();
+            media.setFileName(originalFilename);
+            media.setFilePath(filePath);
+            media.setFileType(type == 1 ? "图片" : "视频");
+            media.setFileSize(file.getSize());
+            media.setUploaderId(uploaderId);
+            media.setIsApproved(0);
+            media.setDownloadCount(0);
+            media.setCreatedAt(new Date());
+
+            this.save(media);
+
+            return Result.ok(convertToVO(media));
+
+        } catch (Exception e) {
+            // 统一异常处理
+            handleUploadException(e, bucketName, objectName);
+            throw new ServiceException("文件上传失败: " + e.getMessage());
+        }
+    }
+
+    // 异常处理方法
+    private void handleUploadException(Exception e, String bucketName, String objectName) {
+        // 1. 记录原始异常
+        log.error("文件上传失败: {}", e.getMessage());
+
+        // 2. 尝试清理已上传的部分
+        if (objectName != null) {
+            try {
+                minioClient.removeObject(
+                        RemoveObjectArgs.builder()
+                                .bucket(bucketName)
+                                .object(objectName)
+                                .build()
+                );
+                log.info("已清理未完成的上传: {}", objectName);
+            } catch (Exception cleanupEx) {
+                log.error("清理上传文件失败: {}", cleanupEx.getMessage());
+            }
+        }
+
+        // 3. 转换特定异常类型
+        if (e instanceof InsufficientDataException) {
+            throw new ServiceException("上传数据不完整，请重试");
+        } else if (e instanceof ErrorResponseException) {
+            ErrorResponseException ere = (ErrorResponseException) e;
+            switch (ere.errorResponse().code()) {
+                case "EntityTooLarge":
+                    throw new ServiceException("文件大小超过限制");
+                case "AccessDenied":
+                    throw new ServiceException("存储桶访问权限不足");
+                default:
+                    throw new ServiceException("存储服务错误: " + ere.getMessage());
+            }
+        } else if (e instanceof IOException) {
+            throw new ServiceException("文件读取失败: " + e.getMessage());
+        }
+    }
+
+    // 辅助方法：获取文件扩展名
+    private String getFileExtension(String filename) {
+        if (filename == null || filename.lastIndexOf('.') == -1) {
+            return "";
+        }
+        return filename.substring(filename.lastIndexOf('.') + 1);
+    }
+
+    // 辅助方法：生成唯一对象名
+    private String generateObjectName(String extension) {
+        String uuid = UUID.randomUUID().toString().replace("-", "");
+        return StringUtils.isNotBlank(extension) ?
+                uuid + "." + extension.toLowerCase() :
+                uuid;
+    }
+
+    @Override
+    @Transactional
+    public Result deleteMedia(Long id) {
+        // 1. 获取媒体信息
+        MediaResource media = this.getById(id);
+        if (media == null) return Result.fail("数据库未获取到媒体信息");
+        
+        // 2. 从MinIO删除文件
+        String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
+        String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
+        
+        try {
+            minioClient.removeObject(
+                RemoveObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(objectName)
+                    .build()
+            );
+        } catch (Exception e) {
+            throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
+        }
+        
+        // 3. 从数据库删除记录
+        boolean deleted = this.removeById(id);
+        return deleted ? Result.ok() : Result.fail("删除失败");
+    }
+
+    @Override
+    public Result getMediaInfo(Long id) {
+        MediaResource media = this.getById(id);
+        if (media == null) return Result.fail("数据库未获取到媒体信息");
+        return Result.ok(convertToVO(media));
+    }
+
+    @Override
+    public Result listByType(String fileType) {
+        QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
+        wrapper.eq("file_type", fileType);
+        List<MediaResourceVO> result = convertToVOList(this.list(wrapper));
+        return Result.ok(result);
+    }
+
+    @Override
+    public Result listByUser() {
+        QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
+        wrapper.eq("uploader_id", SecurityUtils.getCurrentUserId());
+        List<MediaResourceVO> result = convertToVOList(this.list(wrapper));
+        return Result.ok(result);
+    }
+
+    @Override
+    public Result downloadMedia(Long id) {
+        // 1. 获取媒体信息
+        MediaResource media = this.getById(id);
+        if (media == null) return Result.fail("数据库未获取到媒体信息");
+        
+        // 2. 更新下载次数
+        media.setDownloadCount(media.getDownloadCount() + 1);
+        this.updateById(media);
+        
+        // 3. 从MinIO下载文件
+        String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
+        String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
+        
+        try (InputStream stream = minioClient.getObject(
+            GetObjectArgs.builder()
+                .bucket(bucketName)
+                .object(objectName)
+                .build()
+        )) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            int nRead;
+            byte[] data = new byte[1024];
+            while ((nRead = stream.read(data, 0, data.length)) != -1) {
+                buffer.write(data, 0, nRead);
+            }
+            buffer.flush();
+            return Result.ok(buffer.toByteArray());
+        } catch (Exception e) {
+            throw new ServiceException("下载失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Result approveMedia(Long id) {
+        MediaResource media = this.getById(id);
+        if (media == null) return Result.fail("数据库未获取到媒体信息");
+        
+        media.setIsApproved(1);
+        boolean updated = this.updateById(media);
+        return updated ? Result.ok(true) : Result.fail("更新失败");
+    }
+
+    private MediaResourceVO convertToVO(MediaResource media) {
+        MediaResourceVO vo = new MediaResourceVO();
+        BeanUtils.copyProperties(media, vo);
+        return vo;
+    }
+
+    private List<MediaResourceVO> convertToVOList(List<MediaResource> mediaList) {
+        List<MediaResourceVO> voList = new ArrayList<>();
+        for (MediaResource media : mediaList) {
+            voList.add(convertToVO(media));
+        }
+        return voList;
+    }
+
+    @Override
+    public Result listByUserAndType(String fileType) {
+        LambdaQueryWrapper<MediaResource> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(MediaResource::getUploaderId, SecurityUtils.getCurrentUserId());
+        lqw.eq(MediaResource::getFileType, fileType);
+        List<MediaResource> mediaResources = mediaResourceMapper.selectList(lqw);
+        if (mediaResources.isEmpty()){
+            return Result.ok(new ArrayList<>());
+        }
+        System.out.println("mediaResources = " + mediaResources);
+        return Result.ok(convertToVOList(mediaResources));
+    }
+}

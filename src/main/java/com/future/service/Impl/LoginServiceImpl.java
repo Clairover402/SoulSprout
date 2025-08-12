@@ -51,8 +51,6 @@ public class LoginServiceImpl implements LoginService {
     @Autowired
     private AuthenticationManager authenticationManager;
 
-
-
     @Override
     public Result accountLogin(UserLoginDTO user) {
         // 使用账号进行认证
