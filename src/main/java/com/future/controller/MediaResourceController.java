@@ -1,6 +1,7 @@
 package com.future.controller;
 
 import com.future.domain.vo.MediaResourceVO;
+import com.future.domain.Result;
 import com.future.service.MediaResourceService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -10,8 +11,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
 
 @Api("媒体资源")
 @RestController
@@ -23,60 +22,69 @@ public class MediaResourceController {
 
     @ApiOperation("上传文件")
     @PostMapping("/upload")
-    public ResponseEntity<MediaResourceVO> uploadMedia(
+    public Result uploadMedia(
             @RequestParam("file") MultipartFile file,
             @RequestParam("title") String title,
             @RequestParam("type") int type) {
-        MediaResourceVO media = mediaResourceService.uploadMedia(file, title,  type);
-        return ResponseEntity.ok(media);
+        return mediaResourceService.uploadMedia(file, title,  type);
     }
 
     @ApiOperation("删除文件")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Boolean> deleteMedia(@PathVariable Long id) {
-        return ResponseEntity.ok(mediaResourceService.deleteMedia(id));
+    public Result deleteMedia(@PathVariable Long id) {
+        return mediaResourceService.deleteMedia(id);
     }
 
     @ApiOperation("获取文件信息")
     @GetMapping("/{id}")
-    public ResponseEntity<MediaResourceVO> getMediaInfo(@PathVariable Long id) {
-        MediaResourceVO media = mediaResourceService.getMediaInfo(id);
-        return media != null ? 
-            ResponseEntity.ok(media) : 
-            ResponseEntity.notFound().build();
+    public Result getMediaInfo(@PathVariable Long id) {
+        return mediaResourceService.getMediaInfo(id);
     }
 
-    @ApiOperation("根据文件类型获取文件列表")
-    @GetMapping("/type/{fileType}")
-    public ResponseEntity<List<MediaResourceVO>> getByType(@PathVariable String fileType) {
-        return ResponseEntity.ok(mediaResourceService.listByType(fileType));
+    @ApiOperation("获取所有用户的fileType")
+    @PostMapping("/type")
+    public Result getByType(@RequestParam String fileType) {
+        return mediaResourceService.listByType(fileType);
     }
 
-    @ApiOperation("根据用户ID获取文件列表")
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<MediaResourceVO>> getByUser(@PathVariable Long userId) {
-        return ResponseEntity.ok(mediaResourceService.listByUser(userId));
+    @ApiOperation("获取当前用户的所有文件类型")
+    @GetMapping("/user")
+    public Result getByUser() {
+        return mediaResourceService.listByUser();
+    }
+
+    @ApiOperation("获取当前用户的fileType")
+    @PostMapping("/userAndType")
+    public Result getByUserAndType(@RequestParam String fileType) {
+        return mediaResourceService.listByUserAndType(fileType);
     }
 
     @ApiOperation("下载文件")
     @GetMapping("/download/{id}")
+//    这里的响应体是 byte[] 类型，对应文件的二进制数据（通过 result.getData() 获取）。
+//    客户端收到后，会将这些二进制数据解析为实际的文件（图片、视频等）。
     public ResponseEntity<byte[]> downloadMedia(@PathVariable Long id) {
-        byte[] fileContent = mediaResourceService.downloadMedia(id);
-        if (fileContent == null) {
+        Result result = mediaResourceService.downloadMedia(id);
+        if (result == null || !result.getSuccess()) {
             return ResponseEntity.notFound().build();
         }
         
-        MediaResourceVO media = mediaResourceService.getMediaInfo(id);
+        Result mediaResult = mediaResourceService.getMediaInfo(id);
+        if (mediaResult == null || !mediaResult.getSuccess()) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaResourceVO media = (MediaResourceVO) mediaResult.getData();
+        //Content-Disposition头告诉浏览器 "这是一个需要下载的文件"
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, 
                     "attachment; filename=\"" + media.getFileName() + "\"")
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
-            .body(fileContent);
+            .body((byte[]) result.getData());
     }
 
-//    @ApiOperation("审核文件")
-//    @PutMapping("/approve/{id}")
-//    public ResponseEntity<Boolean> approveMedia(@PathVariable Long id) {
-//        return ResponseEntity.ok(mediaResourceService.approveMedia(id));
-//    }
+    @ApiOperation("审核文件")
+    @PutMapping("/approve/{id}")
+    public Result approveMedia(@PathVariable Long id) {
+        return mediaResourceService.approveMedia(id);
+    }
 }
