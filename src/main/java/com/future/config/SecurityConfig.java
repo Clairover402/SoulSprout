@@ -76,7 +76,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/article/**",
                         "/tag/**",
                         "/article/approved",
-                        "/knowledge/get/",
+                        "/knowledge/get/{id}",
                         "/knowledge/list",
                         "/knowledge/random"
                 ).permitAll()

@@ -14,6 +14,7 @@ import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
+import com.future.domain.LoginUserDetails;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
 import com.future.domain.User;
@@ -27,6 +28,7 @@ import com.future.service.IPsychologicalKnowledgeService;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -100,7 +102,13 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
     @Override
     public Result getKnowledge(Long id) {
-        Long currentUserId = SecurityUtils.getCurrentUserId();
+        //如果登录，获取登录的id
+        Long currentUserId =0L;
+        try {
+            currentUserId = SecurityUtils.getCurrentUserId();
+        } catch (Exception e) {
+            log.info("用户未登录");
+        }
         //1.查询缓存
         PsyKnowledgeVO knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsyKnowledgeVO.class, ID->this.getBaseMapper().selectKnowledge(id), 7L, TimeUnit.DAYS);
         int flag=0;
@@ -130,22 +138,23 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
 
         //UV逻辑 : 统一用户一天内多次访问只算做一次
         //1.判断用户是否访问过
-        String visit = stringRedisTemplate.opsForValue().get(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX +knowledge.getId()+"_"+currentUserId);
+        if(currentUserId != 0L){
+            String visit = stringRedisTemplate.opsForValue().get(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX +knowledge.getId()+"_"+currentUserId);
+            //24小时内没有访问过 ： 更新数据库
+            if(ObjectUtil.isNull(visit)){
+                //更新数据库
+                UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
+                updateWrapper.eq("id",id);
+                updateWrapper.setSql("views= views+1");
+                //记录一天
+                stringRedisTemplate.opsForValue().setIfAbsent(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX+knowledge.getId()+"_"+currentUserId,String.valueOf(true),1L, TimeUnit.DAYS);
 
-        //24小时内没有访问过 ： 更新数据库
-        if(ObjectUtil.isNull(visit)){
-            //更新数据库
-            UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
-            updateWrapper.eq("id",id);
-            updateWrapper.setSql("views= views+1");
-            //记录一天
-            stringRedisTemplate.opsForValue().setIfAbsent(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX+knowledge.getId()+"_"+currentUserId,String.valueOf(true),1L, TimeUnit.DAYS);
-
-            int update = baseMapper.update(new PsychologicalKnowledge().setViews(knowledge.getViews()).setId(knowledge.getId()), updateWrapper);
-            if(update<0){
-                return Result.fail("浏览量更新失败");
+                int update = baseMapper.update(new PsychologicalKnowledge().setViews(knowledge.getViews()).setId(knowledge.getId()), updateWrapper);
+                if(update<0){
+                    return Result.fail("浏览量更新失败");
+                }
+                stringRedisTemplate.opsForZSet().incrementScore(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(knowledge.getId()),1);
             }
-            stringRedisTemplate.opsForZSet().incrementScore(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(knowledge.getId()),1);
         }
         log.info("knowledge :{}",knowledge);
         return Result.ok(knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
