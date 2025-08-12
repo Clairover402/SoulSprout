@@ -2,6 +2,7 @@ package com.future.service.Impl;
 
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.lang.Snowflake;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -108,18 +109,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             return Result.fail(msg);
         }
         //获取用户角色
-        Integer role1 = currentUser.getUser().getRole();
-        String roleName = RoleEnum.getByRoleId(role1).getRoleName();
-        log.info("roleName:{}",roleName);
+
+
         //设置问卷的基本参数
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
-        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole(roleName);
+        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole("教师");
         try {
             //存储问卷
             this.save(questionnaire);
             //赋值问题列表和选项列表
             if(questionnaireDTO.getPublishStatus() ==1 ){
+
                 int totalScore= saveQuestion(questionnaireDTO, questionnaire.getId());
                 //存总分
                 UpdateWrapper<Questionnaire> updateWrapper = new UpdateWrapper<>();
@@ -130,18 +131,19 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
                 String className = questionnaireDTO.getClassName();
                  //根据班级查询班级人数 : 应该作答人数
+                int totalNum = 0;
                 if(className == null || "".equals(className)) {
-                    Long l = userClassMapper.selectCount(null);
-                    log.info("l:{}",l);
-                    questionnaireResponse.setTotalNum(l.intValue());
+                    totalNum = userClassMapper.selectCount(null).intValue();
+                    log.info("totalNum:{}",totalNum);
                 }else {
                     String[] split = className.split(",");
                     List<Integer> collect = Arrays.stream(split).map(s -> {
                         return ClassEnum.valueOf(s).getClassId();
                     }).collect(Collectors.toList());
-                    questionnaireResponse.setTotalNum(userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue());
+                   totalNum= userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue();
                 }
-                questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()));
+                questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()).setTotalNum(totalNum));
+
                 List<Long> userIds = chatRoomMemberMapper.selectUserIdByclassName(className);
                 if(className == null || "".equals(className)){
                     //如果班级名为空的话,通知所有用户填写调查问卷
@@ -186,74 +188,105 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         return Result.ok("更新成功");
     }
 
-  /*  @Transactional(rollbackFor = Exception.class)
-    public Result updateQuestionnaire(QuestionnaireVO questionnaireVO, Long questionnaireId) {
+    @Transactional(rollbackFor = Exception.class)
+    public Result updateQuestionnaire1(QuestionnaireVO questionnaireVO) {
+        Long questionnaireId = questionnaireVO.getQuestionnaireId();
         Long currentUserId = SecurityUtils.getCurrentUserId();
-        //检查参数
-        Questionnaire questionnaire = BeanUtil.copyProperties(questionnaireVO, Questionnaire.class);
-
-        QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("questionnaire_id", questionnaireId);
-        //原本的问题id
-        List<Long> questionIds = questionMapper.selectList(queryWrapper).stream().map(question -> {
-            return  question.getId();
-        }).collect(Collectors.toList());
-        //如今的问题id
-        List<Long> collect = questionnaireVO.getQuestions().stream().map(question -> {
-            return question.getId();
-        }).collect(Collectors.toList());
-        //删除已经不存在的问题
-        questionIds.removeAll(collect);
-        questionIds.forEach(id -> {
-            questionMapper.deleteById(id);
-        });
-        //删除已经不存在的选项
-
-
-        //原来的所有选项的id
-        List<Long> optionIds = optionService.getBaseMapper().selectList(new LambdaQueryWrapper<Option>().eq(Option::getQuestionId, questionIds)).stream().map(option -> {
-            return option.getId();
-        }).collect(Collectors.toList());
-        //如今的所有选项的id
-
-
-
-
-
-
-        updateById(questionnaire);
+        //1.检查参数
         String msg = checkQuestionnaireVO(questionnaireVO);
         if(!msg.equals("ok")) {
             return Result.fail(msg);
         }
-        List<CacheQuestionDTO> questions = questionnaireVO.getQuestions();
-        List<Question> questionList = BeanUtil.copyToList(questions, Question.class);
-        List<Option> options =new ArrayList<>();
-         questions.stream().map(question -> {
-            return question.getOptions().stream().map(option -> {
-                Option option1 = BeanUtil.copyProperties(option, Option.class);
-                options.add(option1);
-                return option1;
-            });
-        });
-        questionnaireVO.getQuestions().forEach(question -> {
-            question.getOptions().forEach(option -> {
-                stringRedisTemplate.opsForZSet()
-                        .add(OPTION_SCORE_KEY + questionnaireId,
-                                option.getId()+":"+ option.getSortOrder(),
-                                option.getScore());
-            });
-        });
-        boolean b = questionService.updateBatchById(questionList);
-        boolean b1 = optionService.updateBatchById(options);
-        if(!b || !b1) {
-
+        //2.更新问卷
+        Questionnaire questionnaire = BeanUtil.copyProperties(questionnaireVO, Questionnaire.class);
+        boolean b = updateById(questionnaire.setId(questionnaireId));
+        if(!b) {
             return Result.fail("更新失败");
+        }
+        //3.更新问题和选项
+        //原本的问题id
+        QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("questionnaire_id", questionnaireId);
+        List<Long> DBQIds = questionMapper.selectList(queryWrapper).stream().map(question -> {
+            return  question.getId();
+        }).collect(Collectors.toList());
+        //原本选项的id
+        QueryWrapper<Option> optionQueryWrapper = new QueryWrapper<>();
+        optionQueryWrapper.in(DBQIds!=null && !DBQIds.isEmpty(),"question_id",DBQIds);
+        List<Long> DBOIds = optionService.getBaseMapper().selectList(optionQueryWrapper).stream().map(option -> {
+            return  option.getId();
+        }).collect(Collectors.toList());
+        //如今的问题id
+        List<Long> Qids = questionnaireVO.getQuestions().stream().map(question->question.getId()).filter(id -> id != null).collect(Collectors.toList());
+        log.info("DBQIds:{}",DBQIds);
+        log.info("Qids:{}",Qids);
+        //删除已经不存在的问题和对应的选项
+        if(DBQIds!=null&&!DBQIds.isEmpty()) {
+            if (Qids.isEmpty()) {
+
+                questionMapper.deleteBatchIds(DBQIds);
+            }
+            List<Long> deleteIds = DBQIds.stream().filter(id -> !Qids.contains(id)).collect(Collectors.toList());
+            log.info("deleteIds:{}", deleteIds);
+            if (deleteIds != null && !deleteIds.isEmpty()) {
+                questionMapper.deleteBatchIds(deleteIds);
+            }
+        }
+        try {
+            List<Long> collectOIds = new ArrayList<>();
+            //添加 原先不存在的问题和选项  并更新存在的问题
+            questionnaireVO.getQuestions().forEach(question -> {
+                Question q = BeanUtil.copyProperties(question, Question.class);
+                 //添加 原先不存在的问题
+                if(question.getId() == null){
+                    long qID = IdUtil.getSnowflakeNextId();
+                    q.setId(qID);
+                    q.setQuestionnaireId(questionnaireId);
+                    questionMapper.insert(q);
+                    List<Option> collect1 = question.getOptions().stream().map(option -> {
+                         Option o = BeanUtil.copyProperties(option, Option.class);
+                         o.setQuestionId(qID);
+                         //存入redis
+                         stringRedisTemplate.opsForZSet().add(OPTION_SCORE_KEY+questionnaireId,qID+":"+option.getSortOrder().getDescription(), option.getScore());
+                         return o;
+                    }).collect(Collectors.toList());
+                    optionService.saveBatch(collect1);
+                }else {
+                    //存在的问题
+                    //更新存在的问题
+                    questionMapper.updateById(q);
+                    //更新存在的选项 存在的选项 、不存在的选项、需要删除的选项
+                    question.getOptions().forEach(option -> {
+                        Option o = BeanUtil.copyProperties(option, Option.class);
+                        if(option.getId() == null){
+                            //添加不存在的选项
+                            o.setQuestionId(question.getId());
+                            optionService.save(o);
+                        }else{
+                            //更新存在的选项
+                            optionService.updateById(o);
+                            //收集所有选项的id
+                            collectOIds.add(option.getId());
+                        }
+                        stringRedisTemplate.opsForZSet().add(OPTION_SCORE_KEY+questionnaireId,question.getId()+":"+option.getSortOrder().getDescription(), option.getScore());
+                    });
+                }
+             });
+            //删除不存在的选项
+            if(DBOIds!=null&&!DBOIds.isEmpty()) {
+                List<Long> deleteOIds = DBOIds.stream().filter(id -> !collectOIds.contains(id)).collect(Collectors.toList());
+                log.info("deleteOIds:{}", deleteOIds);
+                if (deleteOIds != null && !deleteOIds.isEmpty()) {
+                    optionService.getBaseMapper().deleteBatchIds(deleteOIds);
+                }
+            }
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+            throw e;
         }
         stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX + questionnaireId);
         return Result.ok("更新成功");
     }
-*/
     /*
     * 存储问题和选项
     * */
