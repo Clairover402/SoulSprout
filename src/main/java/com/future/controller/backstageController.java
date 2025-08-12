@@ -130,12 +130,7 @@ public class backstageController {
      * 教师查询班级学生信息
      * 只能查询/管理自己班级的学生
      */
-    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
-    @GetMapping("/class/{classId}")
-    public Result getClassStudents(@PathVariable Long classId) {
-        // 实现获取班级学生列表逻辑
-        return adminService.getClassStudents(classId);
-    }
+
     /**
      * 教师更新班级学生状态
      * 只能更新自己班级的学生状态

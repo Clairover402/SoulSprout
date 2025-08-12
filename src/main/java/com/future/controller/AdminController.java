@@ -1,10 +1,16 @@
 package com.future.controller;
 
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.future.domain.Article;
 import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
+import com.future.domain.User;
 import com.future.service.AdminService;
 import com.future.allUtils.constants.PermissionConstants;
 import io.swagger.annotations.ApiOperation;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -22,10 +28,12 @@ public class AdminController {
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/class/{classId}")
-    public Result getClassStudents(@PathVariable Long classId) {
-        // 实现获取班级学生列表逻辑
-        return adminService.getClassStudents(classId);
+    public Result getClassStudents(@RequestParam(defaultValue = "1") Integer pageNum,
+                                   @RequestParam(defaultValue = "10") Integer pageSize,
+                                   @PathVariable Long classId) {
+        return adminService.getClassStudents(pageNum, pageSize, classId);
     }
+
 
     @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @PutMapping("/class/student/{studentId}/status")
@@ -46,13 +54,6 @@ public class AdminController {
         // 实现获取所有用户列表（分页）逻辑
         return adminService.getAllUsers(pageNum, pageSize);
     }
-
-    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
-    @PutMapping("/{userId}/status")
-    public Result updateUserStatus(@PathVariable Long userId, @RequestParam Integer status) {
-        // 实现修改用户状态（启用/禁用）逻辑
-            return adminService.updateUserStatus(userId, status);
-    }
  /**
  * 管理员审核用户认证
  * @param certificationId 认证ID
@@ -68,8 +69,8 @@ public class AdminController {
          @RequestParam(required = false) String rejectReason) {
      return adminService.auditCertification(certificationId, status, rejectReason);
  }
- /**
-     * 管理员查询待审核认证申请列表
+     /**
+     * 管理员查询角色申请待审核认证申请列表
      */
     @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/certifications/pending")
