@@ -63,7 +63,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/accountLogin",
                         "/emailLogin",
                         "/register",
-                        "/sendCode"
+                        "/sendCode",
+                        "/knowledge/get/",
+                        "/knowledge/list",
+                        "/knowledge/random"
 
                 ).anonymous()
 
@@ -74,9 +77,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/webjars/**",
                         "/swagger-ui/**",
                         "/article/**",
-                        "/tag/**"
+                        "/tag/**",
+                        "/article/approved"
                 ).permitAll()
-                //.anonymous()未登录可以访问
+                //.anonymous()未登录可以访问,已登录无法访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)
                 // 除上面外的所有请求全部需要鉴权认证
                 .anyRequest().authenticated();

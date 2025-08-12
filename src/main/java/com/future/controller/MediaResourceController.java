@@ -1,0 +1,89 @@
+package com.future.controller;
+
+import com.future.domain.vo.MediaResourceVO;
+import com.future.domain.Result;
+import com.future.service.MediaResourceService;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+@Api("媒体资源")
+@RestController
+@RequestMapping("/media")
+public class MediaResourceController {
+
+    @Autowired
+    private MediaResourceService mediaResourceService;
+
+    @ApiOperation("上传文件")
+    @PostMapping("/upload")
+    public Result uploadMedia(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("type") int type) {
+        return mediaResourceService.uploadMedia(file,type);
+    }
+
+    @ApiOperation("删除文件")
+    @DeleteMapping("/{id}")
+    public Result deleteMedia(@PathVariable Long id) {
+        return mediaResourceService.deleteMedia(id);
+    }
+
+    @ApiOperation("获取文件信息")
+    @GetMapping("/{id}")
+    public Result getMediaInfo(@PathVariable Long id) {
+        return mediaResourceService.getMediaInfo(id);
+    }
+
+    @ApiOperation("获取所有用户的fileType")
+    @PostMapping("/type")
+    public Result getByType(@RequestParam String fileType) {
+        return mediaResourceService.listByType(fileType);
+    }
+
+    @ApiOperation("获取当前用户的所有文件类型")
+    @GetMapping("/user")
+    public Result getByUser() {
+        return mediaResourceService.listByUser();
+    }
+
+    @ApiOperation("获取当前用户的fileType")
+    @PostMapping("/userAndType")
+    public Result getByUserAndType(@RequestParam String fileType) {
+        return mediaResourceService.listByUserAndType(fileType);
+    }
+
+    @ApiOperation("下载文件")
+    @GetMapping("/download/{id}")
+//    这里的响应体是 byte[] 类型，对应文件的二进制数据（通过 result.getData() 获取）。
+//    客户端收到后，会将这些二进制数据解析为实际的文件（图片、视频等）。
+    public ResponseEntity<byte[]> downloadMedia(@PathVariable Long id) {
+        Result result = mediaResourceService.downloadMedia(id);
+        if (result == null || !result.getSuccess()) {
+            return ResponseEntity.notFound().build();
+        }
+        
+        Result mediaResult = mediaResourceService.getMediaInfo(id);
+        if (mediaResult == null || !mediaResult.getSuccess()) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaResourceVO media = (MediaResourceVO) mediaResult.getData();
+        //Content-Disposition头告诉浏览器 "这是一个需要下载的文件"
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, 
+                    "attachment; filename=\"" + media.getFileName() + "\"")
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .body((byte[]) result.getData());
+    }
+
+    @ApiOperation("审核文件")
+    @PutMapping("/approve/{id}")
+    public Result approveMedia(@PathVariable Long id) {
+        return mediaResourceService.approveMedia(id);
+    }
+}

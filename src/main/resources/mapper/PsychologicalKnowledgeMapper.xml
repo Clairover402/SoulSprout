@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.future.mapper.PsychologicalKnowledgeMapper">
+    <select id="selectKnowledge" resultType="com.future.domain.vo.PsyKnowledgeVO">
+        select
+           p.id,
+           p.title,
+           p.knowledge_type,
+           p.author_id as 'author.authorId',
+           p.content,
+           p.views,
+           p.tag as tag,
+           p.source,
+           p.created_at as createdAt,
+           p.updated_at as updatedAt,
+           u.real_name as 'author.authorName',
+           u.avatar as 'author.avatar'
+        from
+            psychological_knowledge p
+                left join
+            user u on p.author_id = u.id
+        where
+            p.id = #{id}
+    </select>
+</mapper>

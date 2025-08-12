@@ -36,4 +36,5 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
 
     Result deleteById(Long id);
 
+    Result updateQuestionnaire1(QuestionnaireVO questionnaire);
 }

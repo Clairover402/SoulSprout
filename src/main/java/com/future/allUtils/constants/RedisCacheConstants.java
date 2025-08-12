@@ -73,6 +73,8 @@ public class RedisCacheConstants {
      */
     public static final String USER_INFO_PREFIX = "user:info" + KEY_SEPARATOR;
 
+    public static final String USER_INFO_KEY = "user:" + KEY_SEPARATOR;
+
     /**
      * 用户角色缓存Key前缀
      * 格式：user:roles:{userId} → 存储用户关联的角色列表（如["学生","管理员"]）
@@ -132,7 +134,11 @@ public class RedisCacheConstants {
      * 格式：class:health:stats:{classId} → 存储统计结果（JSON），教师端展示用
      */
     public static final String CLASS_HEALTH_STATS_PREFIX = "class:health:stats" + KEY_SEPARATOR;
-
+    /**
+     * 个人健康详情 (health 表)
+     * 格式：class:health:
+     */
+    public static final String  PERSONAL_HEALTH_PREFIX="personal:health" + KEY_SEPARATOR;
     /**
      * 全校健康数据统计缓存Key前缀
      * 格式：school:health:stats → 存储全校统计结果（JSON），心理医生/管理员端展示用
@@ -166,13 +172,20 @@ public class RedisCacheConstants {
     public static final String NOTIFICATION_UNREAD_TOTAL_PREFIX = "notification:unread:total" + KEY_SEPARATOR;
     /**
      * 系统未读通知缓存key前缀
-     * 格式:notification:offline:type:{}userId}
-     */
-    /**
+     * 格式:notification:unread:type:{}userId}
      * 按类型获取未读消息数
      */
     public static final String NOTIFICATION_UNREAD_PREFIX="notification:unread"+KEY_SEPARATOR;
+    /**
+     * 离线消息
+     * 格式:notfication:offline:type:userId
+     */
     public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
+    /**
+     * 系统聊天记录
+     * 格式：notification:type:userId
+     */
+    public static final String NOTIFICATION_MESSAGE="notification"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀
      * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID

@@ -3,6 +3,7 @@ package com.future.controller;
 
 import com.future.domain.DTO.QuestionnaireDTO;
 import com.future.domain.Result;
+import com.future.domain.vo.QuestionnaireVO;
 import com.future.service.IAnswerSheetService;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
@@ -30,15 +31,21 @@ public class QuestionnaireControllerForT {
     @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
-
     }
 
-    @PutMapping("/update/{questionnaireId}")
+   /* @PutMapping("/update/{questionnaireId}")
     @ApiOperation("更新问卷")
 
    // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
     public Result update(@RequestBody QuestionnaireDTO questionnaireDTO , @PathVariable Long questionnaireId) {
         return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
+    }
+*/
+    @PutMapping("/update")
+    @ApiOperation("更新问卷")
+  //  @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
+    public Result update(@RequestBody QuestionnaireVO questionnaire) {
+        return questionnaireService.updateQuestionnaire1(questionnaire);
     }
 
 

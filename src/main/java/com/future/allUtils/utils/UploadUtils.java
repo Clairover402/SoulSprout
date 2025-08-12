@@ -1,98 +1,99 @@
 package com.future.allUtils.utils;
 
 import cn.hutool.core.lang.UUID;
-
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
-
-import org.springframework.stereotype.Component;
-
-
 @Component
 public class UploadUtils {
+
     @Autowired
     private MinioClient minioClient;
 
-    /**
-     * 上传文件
-     * @param file
-     * @param fileName
-     * @param bucketName
-     * @return
-     */
-    private  static List<String> pictureType = new ArrayList<String>();
+    private static final List<String> PICTURE_TYPES = new ArrayList<>();
+    private static final List<String> VIDEO_TYPES = new ArrayList<>();
+
     static {
-        pictureType.add("jpg");
-        pictureType.add("jpeg");
-        pictureType.add("png");
-        pictureType.add("gif");
-        pictureType.add("bmp");
-        pictureType.add("svg");
-        pictureType.add("webp");
-    }
-   private static List<String> videoType = new ArrayList<String>();
-    static {
-        videoType.add("mp4");
-        videoType.add("flv");
-        videoType.add("mkv");
-        videoType.add("avi");
+        // 图片类型
+        PICTURE_TYPES.add("jpg");
+        PICTURE_TYPES.add("jpeg");
+        PICTURE_TYPES.add("png");
+        PICTURE_TYPES.add("gif");
+        PICTURE_TYPES.add("bmp");
+        PICTURE_TYPES.add("svg");
+        PICTURE_TYPES.add("webp");
+
+        // 视频类型
+        VIDEO_TYPES.add("mp4");
+        VIDEO_TYPES.add("flv");
+        VIDEO_TYPES.add("mkv");
+        VIDEO_TYPES.add("avi");
+        VIDEO_TYPES.add("mov");
+        VIDEO_TYPES.add("wmv");
+        VIDEO_TYPES.add("mpeg");
     }
 
-    public String uploadFile(MultipartFile file , int type) {
-            if(type !=1 && type !=2){
-                return "参数传递错误";
-            }
-            // 1 图片 2 视频
-            String bucketName = type ==1 ? "picture" : "video";
-             if(file.isEmpty()){
-                 return "文件是空的";
-             }
-            // 获取文件扩展名
-            String originalFilename = file.getOriginalFilename();
-            if (originalFilename == null) {
-                return "文件名为空";
-            }
-            int lastIndex = originalFilename.lastIndexOf('.');
-            if (lastIndex == -1) {
-                return "无法获取文件扩展名";
-            }
-            String fileExtension = originalFilename.substring(lastIndex + 1).toLowerCase();
-            if (type == 1 && !pictureType.contains(fileExtension)) {
-                return "文件类型错误";
-            }
-            if (type == 2 && !videoType.contains(fileExtension)) {
-                return "文件类型错误";
-            }
+    public String uploadFile(MultipartFile file, int type) {
+        if (type != 1 && type != 2) {
+            return "参数传递错误";
+        }
 
-            String objectName = getUrl()+"."+fileExtension;
-            // 上传文件
-            try {
-                  minioClient.putObject(
-                        PutObjectArgs.builder()
-                                .bucket(bucketName)
-                                .object(objectName)
-                                // 传入文件流、文件大小和分块大小
-                                .stream(file.getInputStream(), file.getSize(), -1)
-                                .contentType(file.getContentType())
-                                .build()
-                );
-            }catch (Exception e){
-                throw new RuntimeException("上传文件失败");
-            }
-            return "http://47.110.147.12:19000/"+bucketName+"/"+objectName;
-    }
-    /**
-     *  生成文件的url
-     */
-    private static String  getUrl(){
-        return UUID.randomUUID().toString().replace("-","");
+        if (file.isEmpty()) {
+            return "文件是空的";
+        }
+
+        // 获取文件扩展名
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null) {
+            return "文件名为空";
+        }
+
+        String fileExtension = getFileExtension(originalFilename);
+        if (fileExtension == null) {
+            return "无法获取文件扩展名";
+        }
+
+        // 验证文件类型
+        if (type == 1 && !PICTURE_TYPES.contains(fileExtension.toLowerCase())) {
+            return "不支持该图片类型";
+        }
+        if (type == 2 && !VIDEO_TYPES.contains(fileExtension.toLowerCase())) {
+            return "不支持该视频类型";
+        }
+
+        String bucketName = type == 1 ? "picture" : "video";
+        String objectName = generateObjectName(fileExtension);
+
+        try {
+            minioClient.putObject(
+                    PutObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .stream(file.getInputStream(), file.getSize(), -1)
+                            .contentType(file.getContentType())
+                            .build()
+            );
+            return "http://47.110.147.12:19000/" + bucketName + "/" + objectName;
+        } catch (Exception e) {
+            throw new RuntimeException("上传文件失败: " + e.getMessage(), e);
+        }
     }
 
+    private String getFileExtension(String filename) {
+        int dotIndex = filename.lastIndexOf('.');
+        if (dotIndex > 0 && dotIndex < filename.length() - 1) {
+            return filename.substring(dotIndex + 1);
+        }
+        return null;
+    }
+
+    private String generateObjectName(String extension) {
+        return UUID.randomUUID().toString().replace("-", "") + "." + extension;
+    }
 }
-

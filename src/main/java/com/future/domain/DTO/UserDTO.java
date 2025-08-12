@@ -22,4 +22,5 @@ public class UserDTO {
     private String lastLoginAt;
     private String createdAt;
     private String updatedAt;
+    private String studentClass;
 }
