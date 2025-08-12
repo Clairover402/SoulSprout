@@ -23,4 +23,5 @@ public class UserDTO {
     private String createdAt;
     private String updatedAt;
     private String studentClass;
+    private Long studentClassId;
 }

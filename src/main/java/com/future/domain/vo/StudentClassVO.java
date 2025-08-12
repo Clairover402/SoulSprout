@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class StudentClassVO {
+    private Long classID;
     private String grade;
     private String studentClass;
     private String teacherName;

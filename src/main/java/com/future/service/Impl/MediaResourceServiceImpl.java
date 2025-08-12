@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.allUtils.utils.UploadUtils;
-import com.future.domain.LoginUserDetails;
 import com.future.domain.MediaResource;
 import com.future.domain.vo.MediaResourceVO;
 import com.future.exception.ServiceException;
@@ -19,8 +18,6 @@ import io.minio.errors.InsufficientDataException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -44,60 +41,11 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     @Autowired
     private MediaResourceMapper mediaResourceMapper;
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Result uploadMedia(MultipartFile file,int type) {
-        Long uploaderId = SecurityUtils.getCurrentUserId();
-        String bucketName = type == 1 ? "picture" : "video";
-        String originalFilename = file.getOriginalFilename();
-        String filePath = null;
-        String objectName = null;
-
-        try {
-            // 1. 准备上传参数
-            String fileExtension = getFileExtension(originalFilename);
-            objectName = generateObjectName(fileExtension);
-
-            // 2. 使用 putObject 进行上传（SDK 内部自动处理分片）
-            minioClient.putObject(
-                    PutObjectArgs.builder()
-                            .bucket(bucketName)
-                            .object(objectName)
-                            .stream(file.getInputStream(), file.getSize(), -1)
-                            .contentType(file.getContentType())
-                            .build()
-            );
-
-            // 3. 构建访问路径
-            filePath = "http://47.110.147.12:19000/" + bucketName + "/" + objectName;
-
-            // 4. 保存到数据库
-            MediaResource media = new MediaResource();
-            media.setFileName(originalFilename);
-            media.setFilePath(filePath);
-            media.setFileType(type == 1 ? "图片" : "视频");
-            media.setFileSize(file.getSize());
-            media.setUploaderId(uploaderId);
-            media.setIsApproved(0);
-            media.setDownloadCount(0);
-            media.setCreatedAt(new Date());
-
-            this.save(media);
-
-            return Result.ok(convertToVO(media));
-
-        } catch (Exception e) {
-            // 统一异常处理
-            handleUploadException(e, bucketName, objectName);
-            throw new ServiceException("文件上传失败: " + e.getMessage());
-        }
-    }
-
     // 异常处理方法
     private void handleUploadException(Exception e, String bucketName, String objectName) {
         // 1. 记录原始异常
-        log.error("文件上传失败: {}", e.getMessage());
 
+        log.error("文件上传失败: {}", e.getMessage());
         // 2. 尝试清理已上传的部分
         if (objectName != null) {
             try {
@@ -146,6 +94,87 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
                 uuid + "." + extension.toLowerCase() :
                 uuid;
     }
+
+    //只存minio作为预览
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result uploadMedia(MultipartFile file,int type) {
+        Long uploaderId = SecurityUtils.getCurrentUserId();
+        String bucketName = type == 1 ? "picture" : "video";
+        String originalFilename = file.getOriginalFilename();
+        String filePath = null;
+        String objectName = null;
+
+        try {
+            // 1. 准备上传参数
+            String fileExtension = getFileExtension(originalFilename);
+            objectName = generateObjectName(fileExtension);
+
+            // 2. 使用 putObject 进行上传（SDK 内部自动处理分片）
+            minioClient.putObject(
+                    PutObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .stream(file.getInputStream(), file.getSize(), -1)
+                            .contentType(file.getContentType())
+                            .build()
+            );
+
+            // 3. 构建访问路径
+            filePath = "http://47.110.147.12:19000/" + bucketName + "/" + objectName;
+
+            // 4.
+            MediaResource media = new MediaResource();
+            media.setFileName(originalFilename);
+            media.setFilePath(filePath);
+            media.setFileType(type == 1 ? "图片" : "视频");
+            media.setFileSize(file.getSize());
+            media.setUploaderId(uploaderId);
+            media.setIsApproved(0);
+            media.setDownloadCount(0);
+            media.setCreatedAt(new Date());
+
+
+            return Result.ok(convertToVO(media));
+
+        } catch (Exception e) {
+            // 统一异常处理
+            handleUploadException(e, bucketName, objectName);
+            throw new ServiceException("文件上传失败: " + e.getMessage());
+        }
+    }
+
+
+    //TODO 删除minio中的文件
+    
+//    @Override
+//    @ApiOperation("删除预览文件")
+//    public Result deleteMinioMedia(String fileType,String filePath) {
+//
+//        //  从MinIO删除文件
+//        String bucketName = fileType.equals("图片") ? "picture" : "video";
+//        String objectName = filePath().substring(filePath().lastIndexOf("/") + 1);
+//
+//        try {
+//            minioClient.removeObject(
+//                    RemoveObjectArgs.builder()
+//                            .bucket(bucketName)
+//                            .object(objectName)
+//                            .build()
+//            );
+//        } catch (Exception e) {
+//            throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
+//        }
+//
+//        // 3. 从数据库删除记录
+//        boolean deleted = this.removeById(id);
+//        return deleted ? Result.ok() : Result.fail("删除失败");
+//    }
+
+    //TODO 视频图片文件插入数据库 类似于发布文章的逻辑
+
+
+
 
     @Override
     @Transactional

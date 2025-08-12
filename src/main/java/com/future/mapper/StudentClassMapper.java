@@ -13,5 +13,5 @@ import java.util.List;
 @Mapper
 public interface StudentClassMapper extends BaseMapper<StudentClass> {
     public List<StudentClassVO> selectAllStudentClass(Long userId);
-    public String selectStudentClass(Long userId);
+    public StudentClassVO selectStudentClass(Long userId);
 }
