@@ -12,6 +12,9 @@ public interface ArticleService extends IService<Article> {
     Result auditArticle(Long articleId, Integer isApproved);
     Result publishArticle( ArticleDTO articleDTO);
     Result getApprovedArticles(IPage<Article> page);
+
+    Result getAuditArticles(IPage<Article> page);
+
     Result getArticlesByCategoryName(IPage<Article> page, String categoryName);
     Result getArticlesByTitle(IPage<Article> page, String title);
 

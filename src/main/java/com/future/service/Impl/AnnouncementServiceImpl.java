@@ -18,6 +18,7 @@ import com.future.service.AnnouncementService;
 import com.future.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,6 +36,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
     @Autowired
     private NotificationService notificationService;
     @Override
+    @Transactional
     public Result publishAnnouncement(AnnouncementDTO announcementDTO){
         Announcement announcement = new Announcement();
         // 校验标题和内容非空

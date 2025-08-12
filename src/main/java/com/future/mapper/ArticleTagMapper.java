@@ -26,5 +26,15 @@ public interface ArticleTagMapper extends BaseMapper<ArticleTagVO> {
      */
     @Insert("INSERT INTO article_tag (article_id, tag_id) VALUES (#{articleId}, #{tagId})")
     int insertArticleTag(@Param("articleId") Long articleId, @Param("tagId") Long tagId);
+    /**
+     * 批量插入文章-标签关联关系
+     */
+    @Insert("<script>" +
+            "INSERT INTO article_tag (article_id, tag_id) VALUES " +
+            "<foreach collection='list' item='item' separator=','>" +
+            "(#{item.articleId}, #{item.tagId})" +
+            "</foreach>" +
+            "</script>")
+    void batchInsertArticleTags(@Param("list") List<ArticleTagVO> articleTagList);
 
 }

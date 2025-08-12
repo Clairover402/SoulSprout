@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.future.domain.AnswerSheet;
 import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
+import org.springframework.stereotype.Service;
+
 
 public interface IAnswerSheetService extends IService<AnswerSheet> {
 

@@ -22,7 +22,7 @@ public class ArticleController {
     private ArticleService articleService;
 
     /**
-     * 发布文章接口 - 新增参数校验和角色动态赋值
+     * 发布文章接口
      */
     @PreAuthorize("hasAnyAuthority('" +PermissionConstants.STUDENT_ARTICLE_PUBLISH + "', '" + PermissionConstants.TEACHER_ARTICLE_PUBLISH + "', '" + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "')")
     @PostMapping("/publish")
@@ -53,7 +53,21 @@ public class ArticleController {
             @RequestParam(defaultValue = "10") Integer pageSize) {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getApprovedArticles(page);
-    } /**
+    }
+    /**
+     * 获取待审核文章列表（分页）
+     */
+    @GetMapping("/audit")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_ARTICLE_REVIEW + "', '"
+            + PermissionConstants.ADMIN_ARTICLE_REVIEW + "', '"
+            + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "')")
+    public Result getAuditArticles(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getAuditArticles(page);
+    }
+    /**
      * 根据分类名字获取已审核文章列表（分页）
      */
     @GetMapping("/category")
@@ -68,7 +82,7 @@ public class ArticleController {
      * 根据标题获取已审核文章列表（分页）
      */
 
-    @GetMapping("/title")  // 修改：移除路径变量占位符
+    @GetMapping("/title")
     public Result getArticlesByTitle(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,

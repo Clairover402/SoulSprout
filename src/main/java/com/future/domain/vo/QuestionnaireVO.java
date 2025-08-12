@@ -18,6 +18,10 @@ import java.util.List;
 @Accessors(chain = true)
 public class QuestionnaireVO {
     /**
+     * 问卷id
+     */
+    private Long questionnaireId;
+    /**
      *  创建者姓名
      */
     private String creatorName;
