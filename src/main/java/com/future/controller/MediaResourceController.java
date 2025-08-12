@@ -24,9 +24,8 @@ public class MediaResourceController {
     @PostMapping("/upload")
     public Result uploadMedia(
             @RequestParam("file") MultipartFile file,
-            @RequestParam(required = false) String title,
             @RequestParam("type") int type) {
-        return mediaResourceService.uploadMedia(file, title,  type);
+        return mediaResourceService.uploadMedia(file,type);
     }
 
     @ApiOperation("删除文件")

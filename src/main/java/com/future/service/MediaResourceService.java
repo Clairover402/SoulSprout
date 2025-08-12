@@ -9,7 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 public interface MediaResourceService extends IService<MediaResource> {
-    Result uploadMedia(MultipartFile file, String title,  int type);
+    Result uploadMedia(MultipartFile file,int type);
     Result deleteMedia(Long id);
     Result getMediaInfo(Long id);
     Result listByType(String fileType);

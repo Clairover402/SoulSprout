@@ -46,7 +46,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result uploadMedia(MultipartFile file, String title, int type) {
+    public Result uploadMedia(MultipartFile file,int type) {
         Long uploaderId = SecurityUtils.getCurrentUserId();
         String bucketName = type == 1 ? "picture" : "video";
         String originalFilename = file.getOriginalFilename();
@@ -73,7 +73,6 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
             // 4. 保存到数据库
             MediaResource media = new MediaResource();
-            media.setTitle(title);
             media.setFileName(originalFilename);
             media.setFilePath(filePath);
             media.setFileType(type == 1 ? "图片" : "视频");
