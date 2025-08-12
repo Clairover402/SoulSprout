@@ -24,7 +24,7 @@ public class MediaResourceController {
     @PostMapping("/upload")
     public Result uploadMedia(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("title") String title,
+            @RequestParam(required = false) String title,
             @RequestParam("type") int type) {
         return mediaResourceService.uploadMedia(file, title,  type);
     }
