@@ -122,4 +122,9 @@ public class UserController {
     public Result quitClass(@RequestBody StudentClassAuthenticationDTO dto) {
         return userService.quitClass(dto);
     }
+    @ApiOperation("更新用户信息")
+    @PostMapping("/updateUser")
+    public Result updateUser(@RequestBody UserDTO userDTO) {
+        return userService.updateUser(userDTO);
+    }
 }

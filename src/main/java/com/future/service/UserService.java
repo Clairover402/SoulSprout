@@ -28,4 +28,6 @@ public interface UserService {
     Result cancelJoinClass();
 
     Result quitClass(StudentClassAuthenticationDTO dto);
+
+    Result updateUser(UserDTO userDTO);
 }
