@@ -109,7 +109,8 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         } catch (Exception e) {
             log.info("用户未登录");
         }
-        //1.查询缓存
+
+
         PsyKnowledgeVO knowledge = cacheClient.queryWithLogicalExpire(PSYCHOLOGICAL_KNOWLEDGE_PREFIX , id, PsyKnowledgeVO.class, ID->this.getBaseMapper().selectKnowledge(id), 7L, TimeUnit.DAYS);
         int flag=0;
         if(ObjectUtil.isNull(knowledge)) {

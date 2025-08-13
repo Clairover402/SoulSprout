@@ -12,12 +12,15 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.future.allUtils.constants.RedisCacheConstants.CACHE_NULL_TTL_RANDOM;
 
@@ -171,5 +174,50 @@ public class CacheClient {
         if (keys != null && !keys.isEmpty()) {
             stringRedisTemplate.delete(keys);
         }
+    }
+
+    /**
+     * 从Redis中查询列表数据
+     * @param keyPrefix 缓存键前缀
+     * @param id 缓存键后缀
+     * @param type 列表元素类型
+     * @return 列表数据
+     */
+    public <T> List<T> queryWithListForPage(String keyPrefix, Long id,int startIndex,int endIndex, Class<T> type, Function<Long,List<T>> dbFallback){
+        String key = keyPrefix + id;
+        List<String> range = stringRedisTemplate.opsForList().range(key, startIndex, endIndex);
+
+        //缓存命中，返回集合
+        if (range != null && !range.isEmpty()) {
+            return range.stream().map(s -> JSONUtil.toBean(s, type)).collect(Collectors.toList());
+        }
+        //缓存未命中，查询数据库
+        //重建缓存
+        boolean b = tryLock(key);
+        log.info("tryLock key:{}",b);
+        if(b){
+            try {
+              List<T> list  = dbFallback.apply(id);
+                log.info("list size:"+list);
+                //数据库查询为空，返回空集合
+                if (list == null || list.isEmpty()) {
+                    return Collections.emptyList();
+                }
+                CACHE_REBUILD_EXECUTOR.submit(() -> {
+                    //写入Redis
+                    stringRedisTemplate.opsForList().rightPushAll(key , list.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
+                    //设置过期时间
+                    stringRedisTemplate.expire(key , 7L, TimeUnit.DAYS);
+                });
+                return list;
+            }catch (Exception e) {
+                    log.error(e.getMessage());
+                  return Collections.emptyList();
+            } finally{
+                    //释放互斥锁
+                    tryUnLock(key);
+            }
+        }
+        return Collections.emptyList();
     }
 }

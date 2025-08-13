@@ -28,7 +28,7 @@ public class QuestionnaireControllerForT {
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
 
-    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
+//    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
