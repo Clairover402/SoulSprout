@@ -8,6 +8,7 @@ import com.future.domain.LoginUserDetails;
 import com.future.domain.User;
 import com.future.mapper.ChatMessageMapper;
 import com.future.mapper.ChatRoomMemberMapper;
+import com.future.mapper.UserMapper;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatMessageService;
 import lombok.extern.slf4j.Slf4j;
@@ -34,14 +35,16 @@ public class PravateChatstrategy implements Chatstrategy{
     private ObjectMapper objectMapper;
     @Autowired
     private ChatMessageService messageService;
+    @Autowired
+    private UserMapper userMapper;
     @Override
     public void handleMessage(WebSocketSession session, ChatMessage message) {
         //把消息存入数据库
         Long roomId=message.getChatRoomId();
         Long senderId=message.getSenderId();
         Long receiverId= getReceiverIdFromChatRoom(roomId, senderId);
-        LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
-        User user = currentUser.getUser();
+        Long userId = (Long) session.getAttributes().get("userId");
+        User user = userMapper.selectById(userId);
         if(receiverId==null||senderId==null)
         {
             log.error("消息参数不完整");
@@ -54,23 +57,15 @@ public class PravateChatstrategy implements Chatstrategy{
         }
         try {
             // 保存到数据库和缓存
-            messageService.saveChatMessage(message);
             MessageDTO messageDTO=new MessageDTO();
             BeanUtils.copyProperties(message, messageDTO);
             messageDTO.setId(message.getId());
             messageDTO.setSenderName(user.getUsername());
             messageDTO.setSenderAvatar(user.getAvatar());
+            messageService.saveChatMessage(messageDTO);
             // 尝试实时发送消息给接收者
-            WebSocketSession receiverSession = webSocketSessionManager.getSession(receiverId);
-            if (receiverSession != null && receiverSession.isOpen()) {
-                String messageJson = objectMapper.writeValueAsString(messageDTO);
-                receiverSession.sendMessage(new TextMessage(messageJson));
-                log.info("单聊消息实时转发成功，sender:{} -> receiver:{}", senderId, receiverId);
-            } else {
-                log.info("接收者离线，消息已存储为离线消息，receiver:{}", receiverId);
-                // 消息已由saveChatMessage方法处理为离线消息，无需额外操作
-            }
-        } catch (IOException e) {
+           webSocketSessionManager.broadcastToRoom(roomId,messageDTO);
+        } catch (Exception e) {
             log.error("发送消息失败，sender:{} -> receiver:{}", senderId, receiverId, e);
             // 消息发送失败，但由于已保存到数据库，用户上线后仍能收到
         }

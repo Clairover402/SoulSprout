@@ -1,20 +1,26 @@
 package com.future.WebSocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.MessageDTO;
 import com.future.domain.DTO.NotificationDTO;
 import com.future.domain.User;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.UserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -22,18 +28,22 @@ public class WebSocketSessionManager {
     @Autowired
     private ChatRoomMemberMapper chatRoomMemberMapper;
     @Autowired
-    private UserMapper userMapper;
-    @Autowired
     private ObjectMapper objectMapper;
-    private final Map<Long, WebSocketSession> userSessionMap=new ConcurrentHashMap<>();
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+    // 注入线程池
+    @Autowired
+    @Qualifier("chatMessagePool")
+    private ExecutorService chatMessagePool;
+    private final Map<Long, WebSocketSession> userSessionMap = new ConcurrentHashMap<>();
 
     /**
      * 存储用户会话
+     *
      * @param userId
      * @param session
      */
-    public void addSession(Long userId, WebSocketSession session)
-    {
+    public void addSession(Long userId, WebSocketSession session) {
         if (userId == null || session == null) {
             return;
         }
@@ -53,8 +63,7 @@ public class WebSocketSessionManager {
     /**
      * 移除用户会话
      */
-    public void removeSession(Long userId)
-    {
+    public void removeSession(Long userId) {
         WebSocketSession session = userSessionMap.remove(userId);
         if (session != null && session.isOpen()) {
             try {
@@ -65,55 +74,78 @@ public class WebSocketSessionManager {
             }
         }
     }
+
     /**
      * 根据用户id获取用户会话
      *
      * @return
      */
-    public WebSocketSession getSession(Long userId)
-    {
+    public WebSocketSession getSession(Long userId) {
         return userSessionMap.get(userId);
 
     }
-    /**
-     * 获取用户是否在线
-     * @param userId 用户ID
-     * @return 是否在线
-     */
-    public boolean isUserOnline(Long userId) {
-        WebSocketSession session = userSessionMap.get(userId);
-        return session != null && session.isOpen();
-    }
+
     /**
      * 向指定用户发送消息
      */
-    public void sendMessageToUser(Long userId,  ChatMessage message) throws IOException {
+    public void sendMessageToUser(Long userId, MessageDTO messageDTO) throws IOException {
         WebSocketSession session = getSession(userId);
         if (session != null && session.isOpen()) {
-            String textMessage = objectMapper.writeValueAsString(message);
+            String textMessage = objectMapper.writeValueAsString(messageDTO);
             session.sendMessage(new TextMessage(textMessage));
             log.info("消息已发送给在线用户，userId:{}", userId);
         } else {
             log.info("用户离线，消息将存储为离线消息，userId:{}", userId);
-            // 不需要在这里处理离线消息，因为saveChatMessage方法已经处理了
         }
     }
+
     /**
      * 广播消息到聊天室所有成员
-     * @param roomId 聊天室ID
-     * @param message 消息内容
+     *
+     * @param roomId     聊天室ID
+     * @param messageDTO 消息内容
      */
-    public void broadcastToRoom(Long roomId, ChatMessage message) {
-        List<Long> memberIds = chatRoomMemberMapper.selectUserIdByRoomId(roomId);
-        for (Long memberId : memberIds) {
-            if (!memberId.equals(message.getSenderId())) { // 不发送给自己
-                try {
-                    sendMessageToUser(memberId, message);
-                } catch (IOException e) {
-                    log.error("向用户发送消息失败，userId:{}", memberId, e);
-                    // 消息发送失败，由于saveChatMessage已经处理了离线消息，这里不需要额外处理
+    public void broadcastToRoom(Long roomId, MessageDTO messageDTO) {
+        //获取聊天室成员
+            String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
+            Set<String> members = stringRedisTemplate.opsForSet().members(memberKey);
+            if(members==null)
+            {
+                members=Collections.emptySet();
+            }
+            List<Long> userIds= members.stream()
+                    .filter(Objects::nonNull)  // 过滤null
+                    .map(Long::valueOf)
+                    .collect(Collectors.toList());
+            //如果redis未命中，查询数据库
+            if(userIds.isEmpty())
+            {
+                userIds= chatRoomMemberMapper.selectUserIdByRoomId(roomId);
+                if (userIds == null) {
+                    return;
                 }
+                //存入redis
+                String[] array = userIds.stream()
+                        .map(String::valueOf)
+                        .toArray(String[]::new);
+                stringRedisTemplate.opsForSet().add(memberKey,array);
+                stringRedisTemplate.expire(memberKey, RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
+            }
+
+        for (Long memberId : userIds) {
+            //排除发送者自己
+            if (memberId.equals(messageDTO.getSenderId())) {
+                continue;
+            }
+                Runnable runnable = () -> {
+                    try {
+                        sendMessageToUser(memberId, messageDTO);
+                    } catch (IOException e) {
+                        log.error("向用户发送消息失败，userId:{}", memberId, e);
+                    }
+                };
+                //提交任务到线程池异步执行
+                chatMessagePool.execute(runnable);
             }
         }
-    }
 }
