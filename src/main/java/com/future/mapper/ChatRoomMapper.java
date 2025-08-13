@@ -23,6 +23,8 @@ public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
             "</script>")
     Long getPrivateChatRoomBymember(@Param("userIdA")Long userIdA, @Param("userIdB")Long userIdB);
     List<ChatListDTO> selectAllChatList(@Param("currentUserId") Long currentUserId);
+    ChatListDTO selectChatDTO(@Param("chatRoomId")Long chatRoomId,
+                                    @Param("currentUserId")Long currentUserId);
     List<Class> classListByteacherId(@Param("teacherId")Long teacherId);
     String selectClassName(@Param("classId")Long classId);
     List<Integer> selectUserRole(@Param("userId")Long userId);

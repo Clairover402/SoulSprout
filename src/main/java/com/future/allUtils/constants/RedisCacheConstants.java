@@ -142,10 +142,10 @@ public class RedisCacheConstants {
 
     // ------------------------------ 通信与消息模块 ------------------------------
     /**
-     * 聊天室信息缓存Key前缀
-     * 格式：chat:room:{roomId} → 存储聊天室表（chat_room）的JSON数据
+     * 聊天室成员详细信息
+     * 格式：chat:user:roomId → ZSet 类型，存储聊天室 ID 或 JSON，score 为加入时间戳
      */
-    public static final String CHAT_ROOM_PREFIX = "chat:room" + KEY_SEPARATOR;
+    public static final String USER_CHAT_ROOMS_PREFIX = "chat:user:rooms" + KEY_SEPARATOR;
 
     /**
      * 聊天室成员列表缓存Key前缀

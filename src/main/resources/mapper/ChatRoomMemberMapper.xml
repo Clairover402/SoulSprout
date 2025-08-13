@@ -84,6 +84,19 @@
             #{member.id}
         </foreach>
     </update>
+    <select id="selectMemberDTO" resultType="com.future.domain.DTO.MembersDTO">
+        <!-- 注意：DTO的包路径是否正确（通常是dto小写） -->
+        SELECT
+        u.avatar AS avatar,
+        crm.user_id AS userId,
+        crm.is_online AS isOnline,
+        u.username AS username
+        FROM chat_room_member crm
+        INNER JOIN user u
+        ON u.id = crm.user_id
+        WHERE crm.chat_room_id = #{roomId}
+        and u.id=#{userId}
+    </select>
     <select id="selectisOnlinebyuserId" resultType="java.lang.Integer">
         SELECT is_online
         FROM chat_room_member

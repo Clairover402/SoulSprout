@@ -20,6 +20,7 @@ public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
             @Param("roomId") Long roomId,
             @Param("lastMessageId") Long lastMessageId
     );
+    MessageDTO MessageDTO(@Param("lastMessageId")Long lastMessageId);
     List<MessageDTO> queryMessagesByCursor(@Param("roomId")Long roomId,
                                            @Param("lastMessageId")Long lastMessageId,
                                            @Param("pageSize")Integer pageSize);
