@@ -63,10 +63,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/accountLogin",
                         "/emailLogin",
                         "/register",
-                        "/sendCode",
-                        "/knowledge/get/",
-                        "/knowledge/list",
-                        "/knowledge/random"
+                        "/sendCode"
 
                 ).anonymous()
 
@@ -78,7 +75,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/swagger-ui/**",
                         "/article/**",
                         "/tag/**",
-                        "/article/approved"
+                        "/article/approved",
+                        "/knowledge/get/{id}",
+                        "/knowledge/list",
+                        "/knowledge/random"
                 ).permitAll()
                 //.anonymous()未登录可以访问,已登录无法访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)

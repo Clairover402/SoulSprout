@@ -32,10 +32,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -125,9 +122,14 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                totalCount = (long) members.size();
             }else{
                 List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
-                totalCount = (long) answerSheets.size();
-                //重建缓存
-                stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
+                if(answerSheets != null && !answerSheets.isEmpty()){
+                    totalCount = (long) answerSheets.size();
+                    //重建缓存
+                    stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
+                }else{
+                    return Result.ok(new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
+                }
+
             }
             //获取个人的健康详情
             HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectOne(new LambdaQueryWrapper<HealthDetail>().eq(HealthDetail::getUserId,currentUserId)), 7L, TimeUnit.DAYS);
@@ -264,13 +266,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         List<String> collect = answerSheetPage.getRecords().stream().map(AnswerSheet::getSuggestion).collect(Collectors.toList());
 
 
-        Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
-
         PageDTO<String> pageDTO = new PageDTO<>();
 
         pageDTO.setRows(collect);
-        pageDTO.setTotal(l);
-        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
+        pageDTO.setTotal(answerSheetPage.getTotal());
+        pageDTO.setTotalPage(answerSheetPage.getPages());
         return Result.ok(pageDTO);
     }
 
@@ -281,15 +281,27 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             return Result .fail("参数传递错误");
         }
 
-        int startIndex = (pageNum - 1) * pageSize;
-        List<HealthDetail> bySocre = healthDetailMapper.getBySocre(startIndex,pageSize);
-        Long l = healthDetailMapper.selectCount(new QueryWrapper<HealthDetail>().ge("score/total_size", 45));
+        // 分页查询
+        Page<HealthDetail> healthDetailPage = null;
+        try {
+            healthDetailPage = healthDetailMapper.selectPage(
+                    new Page<>(pageNum, pageSize),
+                    new QueryWrapper<HealthDetail>()
+                            .orderByAsc("score")
+                            .lt( "score /total_size", 60)
+            );
+        } catch (Exception e) {
+            log.error("分页查询重点关注学生失败", e);
+            return Result.fail("分页查询重点关注学生失败");
+        }
 
         //  封装分页结果
         PageDTO<HealthDetail> pageDTO = new PageDTO<>();
-        pageDTO.setRows(bySocre);
-        pageDTO.setTotal(l);
-        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
+        pageDTO.setRows(healthDetailPage.getRecords());
+        pageDTO.setTotal(healthDetailPage.getTotal());
+        pageDTO.setTotalPage(healthDetailPage.getPages());
+
+
         return Result.ok(pageDTO);
 
 

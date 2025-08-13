@@ -1,20 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.future.mapper.HealthDetailMapper">
-    <select id="getBySocre" resultType="com.future.domain.HealthDetail">
-        select
-            id,
-            real_name,
-            user_id,
-            class_name,
-            score,
-            completed_at,
-            avatar,
-            total_size,
-            score / total_size as averageScore
-        from health_detail
-        where  score / total_size &lt; 45
-        order by score / total_size desc
-        limit #{start_index} ,#{page_size}
-    </select>
+
 </mapper>
