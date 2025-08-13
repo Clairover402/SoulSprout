@@ -30,4 +30,8 @@ public class MediaResource {
     private Integer downloadCount;
     @TableField("created_at")
     private Date createdAt;
+    private Long views;
+    private Long likeCount;
+
+    private Long collectionCount;
 }
