@@ -27,4 +27,25 @@
                  left join category c on c.id = a.category_id
         where a.is_approved = 1
     </select>
+    <select id="selectLikeMediaResourceList" resultType="com.future.domain.vo.LikeTargetVO">
+            select
+                '媒体资源' as type,
+                mr.id,
+                mr.file_type as fileType,
+                mr.title as title,
+                mr.content as  content,
+                mr.file_name as fileName ,
+                mr.file_path as filePath,
+                mr.uploader_id as authorId,
+                u.username as  username,
+                u.avatar,
+                u.role,
+                mr.created_at as createdAt
+            from media_resource mr
+                     inner join `like` l on mr.id = l.target_id
+                and l.target_type = '媒体资源'
+                and l.user_id = #{userId}
+                     left join user u on u.id = mr.uploader_id
+            where mr.is_approved = 1
+    </select>
 </mapper>
