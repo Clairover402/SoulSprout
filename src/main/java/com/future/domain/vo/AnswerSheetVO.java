@@ -46,4 +46,8 @@ public class AnswerSheetVO {
      * 完成时间
      */
     private LocalDateTime completedAt;
+    /**
+     * 问卷创建者姓名
+     */
+    private String creatorName;
 }

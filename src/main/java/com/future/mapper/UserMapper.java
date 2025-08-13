@@ -6,10 +6,14 @@ import com.future.domain.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 @Mapper
 public interface UserMapper extends BaseMapper<User>{
 
     String getClassName(@Param("user_id") Long userId);
+
+    List<Long> getUserRole(@Param("user_id") Long userId);
 
 }
 

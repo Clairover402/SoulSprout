@@ -30,7 +30,7 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
     Result saveLink(Long id) throws UnsupportedEncodingException;
     Result getByLink(String link) throws UnsupportedEncodingException;
 
-    Result getDraftOrPublish(Integer pageNum ,Integer pageSize);
+    Result getDraft(Integer pageNum ,Integer pageSize);
 
     Result getPublished(Integer pageNum, Integer pageSize,String title);
 
