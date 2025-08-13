@@ -23,6 +23,7 @@
                  inner join `like` l on a.id = l.target_id
             and l.target_type = '文章'
             and l.user_id = #{userId}
+            and l.is_deleted = 0
                  left join user u on u.id = a.author_id
                  left join category c on c.id = a.category_id
         where a.is_approved = 1
@@ -45,6 +46,7 @@
                      inner join `like` l on mr.id = l.target_id
                 and l.target_type = '媒体资源'
                 and l.user_id = #{userId}
+                and l.is_deleted = 0
                      left join user u on u.id = mr.uploader_id
             where mr.is_approved = 1
     </select>

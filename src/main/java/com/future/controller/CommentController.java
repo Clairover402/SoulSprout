@@ -1,6 +1,7 @@
 package com.future.controller;
 
 import com.future.domain.Comment;
+import com.future.domain.DTO.CommentDTO;
 import com.future.domain.Result;
 import com.future.service.CommentService;
 import io.swagger.annotations.Api;
@@ -18,12 +19,12 @@ public class CommentController {
 
     @PostMapping("/add")
     @ApiOperation("添加评论")
-    public Result addComment(@RequestBody Comment comment) {
-        return commentService.addComment(comment);
+    public Result addComment(@RequestBody CommentDTO dto) {
+        return commentService.addComment(dto);
     }
 
     @GetMapping("/list")
-    @ApiOperation("获取文章评论树（一级评论）")
+    @ApiOperation("获取文章评论树（全部评论）")
     public Result getCommentsByArticle(
             @RequestParam Long articleId,
             @RequestParam(defaultValue = "1") int pageNum,
@@ -32,8 +33,19 @@ public class CommentController {
         return commentService.getCommentsByArticle(articleId, pageNum, pageSize);
     }
 
+    @GetMapping("/listByTarget")
+    @ApiOperation("获取目标评论树（支持文章、视频等多种类型）")
+    public Result getCommentsByTarget(
+            @RequestParam Long targetId,
+            @RequestParam Integer targetType,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize
+    ) {
+        return commentService.getCommentsByTarget(targetId, targetType, pageNum, pageSize);
+    }
+
     @GetMapping("/children")
-    @ApiOperation("获取子评论")
+    @ApiOperation("获取父评论的所有子评论")
     public Result getChildComments(
             @RequestParam Long parentId,
             @RequestParam(defaultValue = "1") int pageNum,
