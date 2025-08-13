@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.allUtils.utils.UploadUtils;
+import com.future.domain.DTO.MediaResourceDTO;
 import com.future.domain.MediaResource;
 import com.future.domain.vo.MediaResourceVO;
 import com.future.exception.ServiceException;
@@ -15,6 +16,7 @@ import com.future.service.MediaResourceService;
 import io.minio.*;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.InsufficientDataException;
+import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,6 +101,13 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result uploadMedia(MultipartFile file,int type) {
+        if (file.isEmpty()){
+            return Result.fail("请选择文件");
+        }
+        if (type != 1 && type != 2){
+            return Result.fail("请选择正确的文件类型");
+        }
+
         Long uploaderId = SecurityUtils.getCurrentUserId();
         String bucketName = type == 1 ? "picture" : "video";
         String originalFilename = file.getOriginalFilename();
@@ -145,36 +154,94 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     }
 
 
-    //TODO 删除minio中的文件
-    
-//    @Override
-//    @ApiOperation("删除预览文件")
-//    public Result deleteMinioMedia(String fileType,String filePath) {
-//
-//        //  从MinIO删除文件
-//        String bucketName = fileType.equals("图片") ? "picture" : "video";
-//        String objectName = filePath().substring(filePath().lastIndexOf("/") + 1);
-//
-//        try {
-//            minioClient.removeObject(
-//                    RemoveObjectArgs.builder()
-//                            .bucket(bucketName)
-//                            .object(objectName)
-//                            .build()
-//            );
-//        } catch (Exception e) {
-//            throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
-//        }
-//
-//        // 3. 从数据库删除记录
-//        boolean deleted = this.removeById(id);
-//        return deleted ? Result.ok() : Result.fail("删除失败");
-//    }
+
+    @Override
+    public Result deleteMinioMedia(String fileType,String filePath) {
+
+        //  从MinIO删除文件
+        String bucketName = fileType.equals("图片") ? "picture" : "video";
+        String objectName = filePath.substring(filePath.lastIndexOf("/") + 1);
+
+        try {
+            minioClient.removeObject(
+                    RemoveObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .build()
+            );
+        } catch (Exception e) {
+            throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
+        }
+
+        return Result.ok();
+    }
 
     //TODO 视频图片文件插入数据库 类似于发布文章的逻辑
+    /**
+     * 上传媒体资源信息到数据库（完整发布逻辑）
+     * 前提：文件已通过 uploadMedia 方法上传至 MinIO，且返回的 filePath 有效
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result uploadTODB(MediaResourceDTO mediaResourceDTO) {
+        // 1. 参数校验
+        if (mediaResourceDTO == null) {
+            throw new ServiceException("参数不能为空");
+        }
+        if (StringUtils.isBlank(mediaResourceDTO.getTitle())) {
+            throw new ServiceException("资源名称不能为空");
+        }
+        if (StringUtils.isBlank(mediaResourceDTO.getFilePath())) {
+            throw new ServiceException("文件路径不能为空，请先上传文件");
+        }
+        if (mediaResourceDTO.getFileType() == null) {
+            throw new ServiceException("文件类型不能为空");
+        }
 
+        // 2. 获取当前登录用户ID（上传者）
+        Long uploaderId = SecurityUtils.getCurrentUserId();
+        if (uploaderId == null) {
+            throw new ServiceException("未获取到当前用户信息，请登录");
+        }
 
+        // 3. 构建 MediaResource 实体（复制DTO属性并补充默认值）
+        MediaResource mediaResource = new MediaResource();
+        BeanUtils.copyProperties(mediaResourceDTO, mediaResource);
 
+        // 补充必要字段
+        mediaResource.setUploaderId(uploaderId);
+        mediaResource.setIsApproved(0); // 默认未审核
+        mediaResource.setDownloadCount(0);
+        mediaResource.setViews(0L); // 初始浏览量为0
+        mediaResource.setLikeCount(0L); // 初始点赞数为0
+        mediaResource.setCollectionCount(0L); // 初始收藏数为0
+        mediaResource.setCreatedAt(new Date()); // 发布时间为当前时间
+
+        // 4. 验证文件路径合法性（检查MinIO中是否存在该文件）
+        try {
+            String bucketName = mediaResourceDTO.getFileType().equals("图片") ? "picture" : "video";
+            String objectName = mediaResourceDTO.getFilePath().substring(mediaResourceDTO.getFilePath().lastIndexOf("/") + 1);
+
+            // 检查文件是否存在于MinIO
+            minioClient.statObject(
+                    StatObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .build()
+            );
+        } catch (Exception e) {
+            log.error("文件不存在或验证失败: {}", e.getMessage());
+            throw new ServiceException("文件不存在，请重新上传");
+        }
+
+        // 5. 存入数据库
+        boolean saveSuccess = this.save(mediaResource);
+        if (!saveSuccess) {
+            throw new ServiceException("数据库存储失败");
+        }
+
+        return Result.ok(convertToVO(mediaResource));
+    }
 
     @Override
     @Transactional

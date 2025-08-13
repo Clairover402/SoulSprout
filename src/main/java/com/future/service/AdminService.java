@@ -3,6 +3,7 @@ package com.future.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.future.domain.DTO.StudentClassDTO;
+import com.future.domain.DTO.UserDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,8 @@ public interface AdminService extends IService<User> {
     Result updateClassStudentStatus(Long studentId, Integer status);
 
 
+    @Transactional
+    Result updateClassStudent(User user);
 
     /**
      * 管理员获取所有用户分页列表
@@ -28,6 +31,10 @@ public interface AdminService extends IService<User> {
     Result getAllUsers(Integer pageNum, Integer pageSize);
 
     Result updateUserStatus(Long userId, Integer status);
+
+    @Transactional
+    Result updateUser(User user);
+
     Long getClassIdByUserId(Long userId);
 
 
@@ -42,5 +49,4 @@ public interface AdminService extends IService<User> {
     Result contributeClass(StudentClassDTO dto);
 
     Result getPendingCertifications(Integer pageNum, Integer pageSize);
-
 }

@@ -24,11 +24,11 @@
                 cm.sender_id AS senderId,
                 u.username AS senderName,
                 u.avatar AS senderAvatar,
-                cm.chat_room_id AS chatRoomId,<!-- 补充聊天室ID，前端需要 -->
+                cm.chat_room_id AS chatRoomId,
                 cm.message_type as messageType
                 FROM
                 chat_message as cm
-                INNER JOIN user as u  <!-- 补充INNER JOIN关键字，修正连接语法 -->
+                INNER JOIN user as u
                 ON u.id = cm.sender_id  <!-- 用ON指定连接条件 -->
                 WHERE
                 cm.chat_room_id = #{roomId}  <!-- 参数名与Controller保持一致（roomId） -->
@@ -46,6 +46,23 @@
                 FROM chat_message
                 WHERE chat_room_id = #{roomId}
                 AND id &lt; #{lastMessageId}  <!-- 与分页查询条件一致 -->
+        </select>
+        <select id="MessageDTO" resultType="com.future.domain.DTO.MessageDTO">
+                SELECT
+                cm.id as id,
+                cm.content,
+                cm.send_time AS sendTime,
+                cm.sender_id AS senderId,
+                u.username AS senderName,
+                u.avatar AS senderAvatar,
+                cm.chat_room_id AS chatRoomId,
+                cm.message_type as messageType
+                FROM
+                chat_message as cm
+                INNER JOIN user as u
+                ON u.id = cm.sender_id  <!-- 用ON指定连接条件 -->
+                WHERE
+                cm.id =#{lastMessageId}  <!-- 明确指定cm.id，避免歧义 -->
         </select>
         <insert id="batchInsert" parameterType="java.util.Map">
                 INSERT INTO chat_message_read (

@@ -1,6 +1,7 @@
 package com.future.service;
 
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.MessageDTO;
 import com.future.domain.Result;
 
 public interface ChatMessageService {
@@ -8,7 +9,7 @@ public interface ChatMessageService {
     /**
      * 保存聊天消息到缓存
      */
-    void saveChatMessage(ChatMessage chatMessage);
+    void saveChatMessage(MessageDTO chatMessage);
     /**
      * 从缓存中获取聊天信息
      */

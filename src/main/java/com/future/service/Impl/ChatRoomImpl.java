@@ -1,6 +1,7 @@
 package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
@@ -15,21 +16,20 @@ import com.future.service.ChatMessageService;
 import com.future.service.ChatRoomService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Time;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-import static java.util.Arrays.stream;
-
 @Slf4j
 @Service
 public class ChatRoomImpl implements ChatRoomService {
-    @Autowired
-    private CacheClient cacheClient;
     @Autowired
     private ChatRoomMapper chatRoomMapper;
     @Autowired
@@ -40,20 +40,33 @@ public class ChatRoomImpl implements ChatRoomService {
     private ChatMemberService memberService;
     @Autowired
     private ChatMessageService messageService;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private ObjectMapper objectMapper;
+    /**
+     *保存聊天室信息
+     * @param chatroom
+     */
     @Override
     public void saveChatRoom(ChatRoom chatroom) {
         try {
             // 1. 保存到数据库
-            if (chatroom.getId() == null) {
+            if (chatroom!=null) {
+                Long currentUserId=SecurityUtils.getCurrentUserId();
                 chatroom.setCreatedAt(new Date());
-                chatroom.setCreatedBy(SecurityUtils.getCurrentUserId());
+                chatroom.setCreatedBy(currentUserId);
                 chatRoomMapper.insert(chatroom);
-            } else {
-                chatRoomMapper.updateById(chatroom);
+                Long roomId=chatroom.getId();
+
+                // 2. 更新缓存
+                ChatListDTO chatListDTO = chatRoomMapper.selectChatDTO(roomId, currentUserId);
+                String roomKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + currentUserId;
+                String chatRoom = objectMapper.writeValueAsString(chatListDTO);
+                stringRedisTemplate.opsForZSet().add(roomKey,chatRoom,chatListDTO.getCreatedAt().getTime());
+                stringRedisTemplate.expire(roomKey,7, TimeUnit.DAYS);
             }
-            // 2. 更新缓存
-            String roomKey = RedisCacheConstants.CHAT_ROOM_PREFIX + chatroom.getId();
-            cacheClient.set(roomKey, chatroom, RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
+
         } catch (Exception e) {
             log.error("保存聊天室失败", e);
         }
@@ -62,9 +75,10 @@ public class ChatRoomImpl implements ChatRoomService {
     public Result getUserChatRoom() {
         Long currentUserId=SecurityUtils.getCurrentUserId();
         try {
-            List<ChatListDTO> chatList = chatRoomMapper.selectAllChatList(currentUserId);
-            return Result.ok(chatList);
-        } catch (Exception e) {
+                List<ChatListDTO>chatListDTOS = chatRoomMapper.selectAllChatList(currentUserId);
+                 return Result.ok(chatListDTOS);
+            }
+        catch (Exception e) {
             log.error("获取用户聊天室列表失败", e);
             return Result.fail("获取用户聊天室列表失败：" + e.getMessage());
         }

@@ -20,7 +20,7 @@ public interface ChatRoomService {
      * @param userIdB
      * @return
      */
-    Result getOrCreatePrivateChatRoom( Long userIdB);
+    Result getOrCreatePrivateChatRoom(Long userIdB);
 
     /**
      * 创建群聊房间(基于班级)
