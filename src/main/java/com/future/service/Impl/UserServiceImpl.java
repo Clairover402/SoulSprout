@@ -19,6 +19,7 @@ import com.future.service.NotificationService;
 import com.future.service.UserService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import kotlin.jvm.internal.Lambda;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -120,25 +121,59 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Result getUserInfo() {
-        User user = SecurityUtils.getCurrentUser().getUser();
-        UserDTO userDTO = new UserDTO();
-        userDTO.setAccount(user.getAccount());
-        userDTO.setEmail(user.getEmail());
-
-        RoleEnum roleEnum= RoleEnum.getByRoleId(user.getRole());
-        if (roleEnum != null) {
-            userDTO.setRole(roleEnum.getRoleName());
+        // 获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+        if (userId == null) {
+            return Result.fail("请重新登录");
         }
-        userDTO.setAvatar(user.getAvatar());
-        userDTO.setUsername(user.getUsername());
-        userDTO.setGender(user.getGender());
-        userDTO.setBio(user.getBio());
-        userDTO.setStatus(user.getStatus());
-        userDTO.setIsCertified(user.getIsCertified());
-        userDTO.setLastLoginAt(String.valueOf(user.getLastLoginAt()));
-        userDTO.setCreatedAt(String.valueOf(user.getCreatedAt()));
-        userDTO.setUpdatedAt(String.valueOf(user.getUpdatedAt()));
-        userDTO.setAddress(user.getAddress());
+
+        // 使用缓存工具类查询用户信息（解决缓存穿透）
+        UserDTO userDTO = cacheClient.queryWithPassThrough(
+                "user:info:vo:",  // 缓存键前缀
+                userId,         // 唯一标识（用户ID）
+                UserDTO.class,  // 目标类型
+                // 数据库查询逻辑：根据ID查询并转换为UserDTO
+                id -> {
+                    User user = userMapper.selectById(id);
+                    if (user == null) {
+                        return null; // 数据库不存在时返回null，触发缓存空值
+                    }
+                    // 转换User为UserDTO
+                    UserDTO dto = new UserDTO();
+                    dto.setAccount(user.getAccount());
+                    dto.setEmail(user.getEmail());
+                    RoleEnum roleEnum = RoleEnum.getByRoleId(user.getRole());
+                    if (roleEnum != null) {
+                        dto.setRole(roleEnum.getRoleName());
+                    }
+
+                    StudentClassVO studentClass = studentClassMapper.selectStudentClass(user.getId());
+                    if (studentClass != null){
+                        dto.setStudentClass(studentClass.getStudentClass());
+                        dto.setStudentClassId(studentClass.getClassID());
+                    }else{
+                        dto.setStudentClass("未加入班级");
+                        dto.setStudentClassId(null);
+                    }
+                    dto.setAvatar(user.getAvatar());
+                    dto.setUsername(user.getUsername());
+                    dto.setGender(user.getGender());
+                    dto.setBio(user.getBio());
+                    dto.setStatus(user.getStatus());
+                    dto.setIsCertified(user.getIsCertified());
+                    dto.setLastLoginAt(String.valueOf(user.getLastLoginAt()));
+                    dto.setCreatedAt(String.valueOf(user.getCreatedAt()));
+                    dto.setUpdatedAt(String.valueOf(user.getUpdatedAt()));
+                    dto.setAddress(user.getAddress());
+                    return dto;
+                },
+                30L,  // 基础过期时间30分钟
+                TimeUnit.MINUTES
+        );
+
+        if (userDTO == null) {
+            return Result.fail("用户不存在或已注销");
+        }
         return Result.ok(userDTO);
     }
 
@@ -327,7 +362,7 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
             }
-
+            cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("点赞成功");
         } catch (DuplicateKeyException e) {
             // 并发导致的异常，返回友好提示并重新抛出异常
@@ -423,7 +458,7 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
             }
-
+            cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("取消点赞成功");
         } catch (RuntimeException e) {
             // 业务逻辑异常
@@ -457,24 +492,54 @@ public class UserServiceImpl implements UserService {
         }
         String targetType = target.getTargetTypeName();
 
-        // 3. 处理分页参数（默认值：第1页，每页10条）
-        pageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
-        pageSize = pageSize == null || pageSize < 1 ? 10 : pageSize;
-        Page<LikeTargetVO> page = new Page<>(pageNum, pageSize);
+        // 3. 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
 
-        // 4. 根据类型查询点赞列表（此处仅展示文章类型，可扩展其他类型）
+        // 4. 构建缓存键（包含分页参数，保证缓存粒度）
+        String cacheKeyPrefix = "user:like:list:" + userId + ":" + targetType + ":";
 
-        if ("文章".equals(targetType)) {
-            // 调用Mapper查询分页数据
-            Page<LikeTargetVO> resultPage = likeMapper.selectLikeArticleList(page, userId);
-            PageDTO<LikeTargetVO> pageDTO = PageDTO.pageConvert(resultPage);
-            return Result.ok(pageDTO);
-        } else {
-            // 其他类型（如评论、知识）的查询逻辑可在此扩展
-            return Result.fail("暂不支持该类型的点赞查询");
+        // 5. 使用缓存工具类查询（解决缓存穿透+雪崩）
+        PageDTO<LikeTargetVO> pageDTO = cacheClient.queryWithPassThrough(
+                cacheKeyPrefix,
+                pageNum + ":" + pageSize,  // 分页参数作为ID，确保唯一
+                PageDTO.class,
+                // 数据库查询逻辑
+                pageParams -> {
+                    // 解析分页参数
+                    String[] params = pageParams.split(":");
+                    int pn = Integer.parseInt(params[0]);
+                    int ps = Integer.parseInt(params[1]);
+
+                    Page<LikeTargetVO> page = new Page<>(pn, ps);
+                    Page<LikeTargetVO> resultPage = null;
+                    if ("文章".equals(targetType)){
+                       resultPage=likeMapper.selectLikeArticleList(page, userId);
+                    }else{
+                        //扩展其他类型的点赞记录
+
+
+
+
+
+
+
+                    }
+
+                    if (resultPage == null){
+                        return null;
+                    }
+                    return PageDTO.pageConvert(resultPage);
+                },
+                5L,  // 短期缓存5分钟（点赞记录变更频率中等）
+                TimeUnit.MINUTES
+        );
+
+        if (pageDTO == null) {
+            // 缓存穿透：返回空分页
+            return Result.ok(new PageDTO<>());
         }
-
-
+        return Result.ok(pageDTO);
     }
 
     /**
@@ -577,8 +642,6 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
 
-                return Result.ok("收藏成功");
-
             }
         } catch (DuplicateKeyException e) {
             // 并发导致的异常，返回友好提示并重新抛出异常
@@ -595,7 +658,7 @@ public class UserServiceImpl implements UserService {
 //    else if(){
 //
 //        }
-
+        cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
         return Result.ok("收藏成功");
     }
 
@@ -664,7 +727,12 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
             }
+//            else if ("心理知识".equals(dto.getTargetType())) {
+            //扩展其他类型
+//            }
 
+
+            cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
             return Result.ok("取消收藏成功");
         } catch (RuntimeException e) {
             // 业务逻辑异常
@@ -679,42 +747,73 @@ public class UserServiceImpl implements UserService {
     /**
      * 获取用户收藏记录
      */
+//
     @Override
     public Result getUserCollectionList(CollectionDTO dto, Integer pageNum, Integer pageSize) {
-        // 1. 校验用户登录状态
+        // 1. 校验登录状态
         Long userId = SecurityUtils.getCurrentUser().getUser().getId();
         if (userId == null) {
             return Result.fail("请先登录");
         }
 
-        // 2. 转换目标类型（id -> 名称）
+        // 2. 转换目标类型
         TargetTypeEnum target = TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
         if (target == null) {
             return Result.fail("不存在该收藏类型");
         }
         String targetType = target.getTargetTypeName();
 
-        // 3. 处理分页参数（默认值：第1页，每页10条）
-        pageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
-        pageSize = pageSize == null || pageSize < 1 ? 10 : pageSize;
-        Page<CollectionTargetVO> page = new Page<>(pageNum, pageSize);
+        // 3. 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
 
-        // 4. 根据类型查询收藏列表
-        if ("文章".equals(targetType)) {
-            // 调用Mapper查询分页数据
-            Page<CollectionTargetVO> resultPage = collectionMapper.selectCollectionArticleList(page, userId);
+        // 4. 构建缓存键
+        String cacheKeyPrefix = "user:collection:list:" + userId + ":" + targetType + ":";
 
-            PageDTO<CollectionTargetVO> pageDTO = new PageDTO<>();
-            pageDTO.setRows(resultPage.getRecords());
-            pageDTO.setTotal(resultPage.getTotal());
-            pageDTO.setTotalPage(resultPage.getPages());
-            return Result.ok(pageDTO);
-        }  else {
-            //扩展其他类型
-            return Result.fail("暂不支持该类型的收藏查询");
+        // 5. 缓存查询
+        PageDTO<CollectionTargetVO> pageDTO = cacheClient.queryWithPassThrough(
+                cacheKeyPrefix,
+                pageNum + ":" + pageSize,
+                PageDTO.class,
+                // 数据库查询逻辑
+                pageParams -> {
+                    String[] params = pageParams.split(":");
+                    int pn = Integer.parseInt(params[0]);
+                    int ps = Integer.parseInt(params[1]);
+
+                    Page<CollectionTargetVO> page = new Page<>(pn, ps);
+                    Page<CollectionTargetVO> resultPage=null;
+                    if ("文章".equals(targetType)){
+                        resultPage = collectionMapper.selectCollectionArticleList(page, userId);
+                    }else{
+                        //扩展其他收藏类型
+
+
+
+
+
+
+                    }
+
+                    if (resultPage == null){
+                        return null;
+                    }
+
+                    PageDTO<CollectionTargetVO> vo = new PageDTO<>();
+                    vo.setRows(resultPage.getRecords());
+                    vo.setTotal(resultPage.getTotal());
+                    vo.setTotalPage(resultPage.getPages());
+                    return vo;
+                },
+                5L,  // 缓存5分钟
+                TimeUnit.MINUTES
+        );
+
+        if (pageDTO == null) {
+            return Result.ok(new PageDTO<>());
         }
+        return Result.ok(pageDTO);
     }
-
 
     @Override
     public Result joinClass(StudentClassAuthenticationDTO dto) {
@@ -741,15 +840,13 @@ public class UserServiceImpl implements UserService {
         }
 
         // 3. 校验是否已申请过该班级
-
         LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
         authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
-                .eq(StudentClassAuthentication::getClassId, studentClass.getId())
                 .eq(StudentClassAuthentication::getStatus, "待审核")
                 .eq(StudentClassAuthentication::getApplyType,"加入");
         StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
         if (existingAuth != null) {
-            return Result.fail("您已申请加入该班级，请勿重复提交");
+            return Result.fail("您已申请加入过班级，请勿重复提交");
         }
 
         // 4. 创建新的申请记录
@@ -761,24 +858,48 @@ public class UserServiceImpl implements UserService {
         authentication.setApplyType("加入");
 
         int insert = studentClassAuthenticationMapper.insert(authentication);
+        //删除redis缓存
+        cacheClient.deleteByPattern("user:class:list:" + studentId+":*");
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
 
     @Override
     public Result getStudentClass(Integer pageNum, Integer pageSize) {
-        // 参数校验
-        if (pageNum == null || pageNum < 1) pageNum = 1;
-        if (pageSize == null || pageSize < 1) pageSize = 10;
+        // 1. 参数校验
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
 
-        // 获取当前登录用户ID
+        // 2. 获取用户ID
         Long userId = SecurityUtils.getCurrentUser().getUser().getId();
-        // 启动分页查询
-        PageHelper.startPage(pageNum, pageSize);
-        // 执行查询
-        List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
-        // 封装分页结果
-        PageInfo<StudentClassVO> pageInfo = new PageInfo<>(list);
+        if (userId == null) {
+            return Result.fail("请先登录");
+        }
 
+        // 3. 构建缓存键
+        String cacheKeyPrefix = "user:class:list:" + userId + ":";
+
+        // 4. 缓存查询（班级信息变更频率低，缓存1小时）
+        PageInfo<StudentClassVO> pageInfo = cacheClient.queryWithPassThrough(
+                cacheKeyPrefix,
+                pageNum + ":" + pageSize,
+                PageInfo.class,
+                // 数据库查询逻辑
+                pageParams -> {
+                    String[] params = pageParams.split(":");
+                    int pn = Integer.parseInt(params[0]);
+                    int ps = Integer.parseInt(params[1]);
+
+                    PageHelper.startPage(pn, ps);
+                    List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
+                    return new PageInfo<>(list);
+                },
+                60L,  // 缓存1小时（班级信息低频变更）
+                TimeUnit.MINUTES
+        );
+
+        if (pageInfo == null) {
+            return Result.ok(new PageInfo<>());
+        }
         return Result.ok(pageInfo);
     }
 
@@ -796,7 +917,8 @@ public class UserServiceImpl implements UserService {
             return Result.fail("没有申请加入的班级");
         }
         int delete = studentClassAuthenticationMapper.delete(lqw);
-
+        //删除redis缓存
+        cacheClient.deleteByPattern("user:class:list:" + studentId+":*");
         return delete==1?Result.ok("取消成功"):Result.fail("取消失败");
     }
 

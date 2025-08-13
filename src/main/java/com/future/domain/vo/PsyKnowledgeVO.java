@@ -2,15 +2,11 @@ package com.future.domain.vo;
 
 
 
-import com.future.allUtils.utils.DateUtil;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
-import java.util.List;
+
 
 
 @Data
@@ -20,9 +16,22 @@ import java.util.List;
 public class PsyKnowledgeVO {
     private Long id ;
     private String title;
+    private String content;
     private Integer views;
-    private List<String> tags;
+    private String tag;
+    private String source;
     private String knowledgeType;
-    private LocalDateTime createAt;
-    private LocalDateTime updateAt;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private PsyKnowledgeVO.author author;
+
+    @AllArgsConstructor
+    @NoArgsConstructor
+    @Data
+    @Accessors(chain = true)
+    static class author{
+        private String authorName;
+        private Long  authorId;
+        private String avatar;
+    }
 }

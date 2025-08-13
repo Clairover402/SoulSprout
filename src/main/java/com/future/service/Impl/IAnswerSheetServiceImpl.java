@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.AnswerSheet;
 import com.future.domain.DTO.PageDTO;
@@ -31,12 +32,11 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static com.future.allUtils.constants.RedisCacheConstants.PERSONAL_HEALTH_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 @Slf4j
 @Service
@@ -53,6 +53,9 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Resource
     private QuestionnaireResponseMapper questionnaireResponseMapper;
+
+    @Resource
+    private CacheClient cacheClient;
 
 
     /**
@@ -111,20 +114,41 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                     put("user_id",currentUserId);
                 }
             });
-
+            log.info("healthDetailList:{}",healthDetailList);
             //总次数
             Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
             Long totalCount;
-            if (members != null) {
+            if (members != null && !members.isEmpty()) {
                totalCount = (long) members.size();
             }else{
-                totalCount = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+                List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
+                if(answerSheets != null && !answerSheets.isEmpty()){
+                    totalCount = (long) answerSheets.size();
+                    //重建缓存
+                    stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
+                }else{
+                    return Result.ok(new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
+                }
+
             }
+            //获取个人的健康详情
+            HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectOne(new LambdaQueryWrapper<HealthDetail>().eq(HealthDetail::getUserId,currentUserId)), 7L, TimeUnit.DAYS);
+
+
+            if(healthDetail == null) {
+                return Result.fail("这人的健康数据不存在");
+            }
+
+
+            //计算总页数
             Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
 
             PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
             pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
-            return Result.ok(pageDTO);
+            Map<String ,Object> map = new HashMap<>();
+            map.put("pageDTO",pageDTO);
+            map.put("healthDetail",healthDetail);
+            return Result.ok(map);
     }
 
     /**
@@ -242,13 +266,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         List<String> collect = answerSheetPage.getRecords().stream().map(AnswerSheet::getSuggestion).collect(Collectors.toList());
 
 
-        Long l = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
-
         PageDTO<String> pageDTO = new PageDTO<>();
 
         pageDTO.setRows(collect);
-        pageDTO.setTotal(l);
-        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
+        pageDTO.setTotal(answerSheetPage.getTotal());
+        pageDTO.setTotalPage(answerSheetPage.getPages());
         return Result.ok(pageDTO);
     }
 
@@ -259,15 +281,27 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             return Result .fail("参数传递错误");
         }
 
-        int startIndex = (pageNum - 1) * pageSize;
-        List<HealthDetail> bySocre = healthDetailMapper.getBySocre(startIndex,pageSize);
-        Long l = healthDetailMapper.selectCount(new QueryWrapper<HealthDetail>().ge("score/total_size", 45));
+        // 分页查询
+        Page<HealthDetail> healthDetailPage = null;
+        try {
+            healthDetailPage = healthDetailMapper.selectPage(
+                    new Page<>(pageNum, pageSize),
+                    new QueryWrapper<HealthDetail>()
+                            .orderByAsc("score")
+                            .lt( "score /total_size", 60)
+            );
+        } catch (Exception e) {
+            log.error("分页查询重点关注学生失败", e);
+            return Result.fail("分页查询重点关注学生失败");
+        }
 
         //  封装分页结果
         PageDTO<HealthDetail> pageDTO = new PageDTO<>();
-        pageDTO.setRows(bySocre);
-        pageDTO.setTotal(l);
-        pageDTO.setTotalPage((long) Math.ceil((double) l / pageSize));
+        pageDTO.setRows(healthDetailPage.getRecords());
+        pageDTO.setTotal(healthDetailPage.getTotal());
+        pageDTO.setTotalPage(healthDetailPage.getPages());
+
+
         return Result.ok(pageDTO);
 
 

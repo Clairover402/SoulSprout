@@ -1,10 +1,16 @@
 package com.future.controller;
 
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.future.domain.Article;
 import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.Result;
+import com.future.domain.User;
 import com.future.service.AdminService;
 import com.future.allUtils.constants.PermissionConstants;
 import io.swagger.annotations.ApiOperation;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -22,21 +28,33 @@ public class AdminController {
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/class/{classId}")
-    public Result getClassStudents(@PathVariable Long classId) {
-        // 实现获取班级学生列表逻辑
-        return adminService.getClassStudents(classId);
+    public Result getClassStudents(@RequestParam(defaultValue = "1") Integer pageNum,
+                                   @RequestParam(defaultValue = "10") Integer pageSize,
+                                   @PathVariable Long classId) {
+        return adminService.getClassStudents(pageNum, pageSize, classId);
     }
+    /**
+     * 教师禁言/解禁班级学生
+     */
 
     @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
-    @PutMapping("/class/student/{studentId}/status")
-    public Result updateClassStudentStatus(@PathVariable Long studentId, @RequestParam Integer status) {
+    @PutMapping("/class/student/status")
+    public Result updateClassStudentStatus(@RequestParam Long studentId, @RequestParam Integer status) {
         // 实现更新班级学生状态逻辑
         return adminService.updateClassStudentStatus(studentId, status);
     }
+    /**
+     * 教师管理班级学生信息
+     */
+    @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PostMapping("/class/student")
+    public Result updateClassStudent(@RequestBody User user) {
+        // 实现更新班级学生信息逻辑
+        return adminService.updateClassStudent(user);
+    }
 
     /**
-     * 超级管理员管理所有用户信息
-     * 可查询/修改/禁用所有用户
+     * 超级管理员查询所有用户信息
      */
     @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/all")
@@ -46,12 +64,22 @@ public class AdminController {
         // 实现获取所有用户列表（分页）逻辑
         return adminService.getAllUsers(pageNum, pageSize);
     }
-
+    /**
+     * 管理员禁言/解禁用户
+     */
+    @ApiOperation("管理员禁言/解禁用户")
     @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
-    @PutMapping("/{userId}/status")
-    public Result updateUserStatus(@PathVariable Long userId, @RequestParam Integer status) {
-        // 实现修改用户状态（启用/禁用）逻辑
-            return adminService.updateUserStatus(userId, status);
+    @PostMapping("/update/status")
+    Result updateUserStatus(@RequestParam Long userId, @RequestParam Integer status){
+        return adminService.updateUserStatus(userId, status);
+    }
+    /**
+     * 管理员更新用户信息
+     */
+    @PostMapping("/update")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    Result updateUser(@RequestBody User user){
+        return adminService.updateUser(user);
     }
  /**
  * 管理员审核用户认证
@@ -68,8 +96,8 @@ public class AdminController {
          @RequestParam(required = false) String rejectReason) {
      return adminService.auditCertification(certificationId, status, rejectReason);
  }
- /**
-     * 管理员查询待审核认证申请列表
+     /**
+     * 管理员查询角色申请待审核认证申请列表
      */
     @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/certifications/pending")

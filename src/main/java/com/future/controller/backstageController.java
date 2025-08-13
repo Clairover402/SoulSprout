@@ -132,10 +132,12 @@ public class backstageController {
      */
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "','" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/class/{classId}")
-    public Result getClassStudents(@PathVariable Long classId) {
-        // 实现获取班级学生列表逻辑
-        return adminService.getClassStudents(classId);
+    public Result getClassStudents(@RequestParam(defaultValue = "1") Integer pageNum,
+                                   @RequestParam(defaultValue = "10") Integer pageSize,
+                                   @PathVariable Long classId) {
+        return adminService.getClassStudents(pageNum, pageSize, classId);
     }
+
     /**
      * 教师更新班级学生状态
      * 只能更新自己班级的学生状态

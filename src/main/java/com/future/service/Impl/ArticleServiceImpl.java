@@ -17,6 +17,7 @@ import com.future.service.TagService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -38,14 +39,21 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private ArticleTagMapper articleTagMapper;
     @Autowired
     private CacheClient cacheClient;
+    @Autowired
+    private  MediaResourceMapper mediaResourceMapper;
 
     @Override
+    @Transactional
     public Result publishArticle(ArticleDTO articleDTO) {
         // 1. 检查用户登录状态
         try {
             SecurityUtils.getCurrentUser();
         } catch (RuntimeException e) {
             return Result.fail("请先登录");
+        }
+        User currentUser = SecurityUtils.getCurrentUser().getUser();
+        if (currentUser.getStatus()==0){
+            return Result.fail("用户已被禁用");
         }
 
         // 2. 手动校验参数（保持不变）
@@ -97,7 +105,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         Article article = new Article();
         BeanUtils.copyProperties(articleDTO, article);
 
-// 4. 设置时间字段（修正字段名）
+        // 4. 设置时间字段（修正字段名）
         article.setCreatedAt(LocalDateTime.now());  // 修正：createdAt
         article.setUpdatedAt(LocalDateTime.now());  // 修正：updatedAt
 
@@ -118,8 +126,18 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 // 6. 保存文章（异常捕获）
         try {
             articleMapper.insert(article);
-            for (Long tagId : tagIds) {
-                articleTagMapper.insertArticleTag(article.getId(), tagId);
+            List<ArticleTagVO> articleTagList = tagIds.stream()
+                    .map(tagId -> {
+                        ArticleTagVO articleTag = new ArticleTagVO();
+                        articleTag.setArticleId(article.getId());  // 设置文章ID
+                        articleTag.setTagId(tagId);                // 设置标签ID
+                        return articleTag;
+                    })
+                    .collect(Collectors.toList());
+
+            // 批量插入（替代原循环单条插入）
+            if (!articleTagList.isEmpty()) {
+                articleTagMapper.batchInsertArticleTags(articleTagList);
             }
 
             return Result.ok("提交成功待审核");
@@ -197,6 +215,61 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 3. 缓存未命中：执行数据库查询逻辑（原逻辑保留）
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Article::getIsApproved, 1)  // 审核通过
+                .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
+        IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
+
+        List<Article> articles = resultPage.getRecords();
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
+
+            // 批量查询文章-标签关联
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+
+            // 构建标签ID映射
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            // 为文章设置标签ID列表
+            for (Article article : articles) {
+                List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
+                article.setTagIds(tagIds);
+            }
+        }
+
+        // 4. 结果存入Redis（设置30分钟过期，避免数据长期过时）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES); // 逻辑过期（参考工程现有用法）
+
+        // 5. 返回结果
+        return result;
+    }
+    @Override
+    public Result getAuditArticles(IPage<Article> page) {
+        // 1. 构建缓存key（包含分页参数，确保唯一性）
+        long pageNum = page.getCurrent(); // 当前页码
+        long pageSize = page.getSize();   // 每页条数
+        String cacheKey = "article:approved:page:" + pageNum + ":size:" + pageSize;
+
+        // 2. 查询缓存：复用 queryWithLogicalExpire 方法（自动反序列化，无需手动转换）
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
+        }
+
+        // 3. 缓存未命中：执行数据库查询逻辑（原逻辑保留）
+        LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Article::getIsApproved, 0) // 未审核
                 .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
@@ -471,6 +544,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     @Override
+    @Transactional
     public Result deleteSelfArticle(Long articleId) {
         // 1. 校验文章ID有效性
         if (articleId == null || articleId <= 0) {
@@ -495,6 +569,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     @Override
+    @Transactional
     public Result deleteArticle(Long articleId) {
         // 1. 校验文章ID有效性
         if (articleId == null || articleId <= 0) {
