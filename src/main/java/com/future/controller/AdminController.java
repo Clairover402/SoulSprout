@@ -33,18 +33,28 @@ public class AdminController {
                                    @PathVariable Long classId) {
         return adminService.getClassStudents(pageNum, pageSize, classId);
     }
-
+    /**
+     * 教师禁言/解禁班级学生
+     */
 
     @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
-    @PutMapping("/class/student/{studentId}/status")
-    public Result updateClassStudentStatus(@PathVariable Long studentId, @RequestParam Integer status) {
+    @PutMapping("/class/student/status")
+    public Result updateClassStudentStatus(@RequestParam Long studentId, @RequestParam Integer status) {
         // 实现更新班级学生状态逻辑
         return adminService.updateClassStudentStatus(studentId, status);
     }
+    /**
+     * 教师管理班级学生信息
+     */
+    @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
+    @PostMapping("/class/student")
+    public Result updateClassStudent(@RequestBody User user) {
+        // 实现更新班级学生信息逻辑
+        return adminService.updateClassStudent(user);
+    }
 
     /**
-     * 超级管理员管理所有用户信息
-     * 可查询/修改/禁用所有用户
+     * 超级管理员查询所有用户信息
      */
     @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @GetMapping("/all")
@@ -53,6 +63,23 @@ public class AdminController {
             @RequestParam(defaultValue = "10") Integer pageSize) {
         // 实现获取所有用户列表（分页）逻辑
         return adminService.getAllUsers(pageNum, pageSize);
+    }
+    /**
+     * 管理员禁言/解禁用户
+     */
+    @ApiOperation("管理员禁言/解禁用户")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @PostMapping("/update/status")
+    Result updateUserStatus(@RequestParam Long userId, @RequestParam Integer status){
+        return adminService.updateUserStatus(userId, status);
+    }
+    /**
+     * 管理员更新用户信息
+     */
+    @PostMapping("/update")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    Result updateUser(@RequestBody User user){
+        return adminService.updateUser(user);
     }
  /**
  * 管理员审核用户认证

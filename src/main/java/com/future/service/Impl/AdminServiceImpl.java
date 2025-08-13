@@ -2,7 +2,6 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
@@ -13,6 +12,7 @@ import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.ChatRoomService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
@@ -37,6 +37,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
     @Autowired
     private ChatRoomService chatRoomService;
+    @Autowired
+    private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -104,9 +106,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 4. 校验当前用户是否为教师角色
         Long currentTeacherId = SecurityUtils.getCurrentUserId();
-        List<Role> userRoles = roleMapper.selectUserRolesByUserId(currentTeacherId);  // 查询当前用户角色
+        List<Role> userRoles = roleMapper.selectUserRolesByUserId(currentTeacherId);
         boolean isTeacher = userRoles.stream()
-                .anyMatch(role -> "teacher".equals(role.getRoleName()));  // 假设教师角色名称为"teacher"（根据实际调整）
+                .anyMatch(role -> "教师".equals(role.getRoleName()));
         if (!isTeacher) {
             return Result.fail("无权限操作，仅教师可管理学生");
         }
@@ -137,6 +139,78 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.ok("学生状态更新成功");
         } catch (Exception e) {
             return Result.fail("更新学生状态失败，请重试");
+        }
+    }
+    /**
+     * 教师更新本班学生信息（仅能修改自己班级的学生基本信息）
+     * @param student 学生信息对象（需包含id及待更新字段）
+     */
+    @Override
+    @Transactional
+    public Result updateClassStudent(User student) {
+        // 1. 校验学生ID非空
+        if (student == null || student.getId() == null) {
+            return Result.fail("学生ID不能为空");
+        }
+        Long studentId = student.getId();
+
+        // 2. 校验学生存在性
+        User existingStudent = baseMapper.selectById(studentId);
+        if (ObjectUtils.isEmpty(existingStudent)) {
+            return Result.fail("学生不存在");
+        }
+
+        // 3. 校验学生角色（确保是学生角色）
+        RoleEnum studentRole = RoleEnum.getByRoleId(existingStudent.getRole());
+        if (studentRole == null || !RoleEnum.STUDENT.equals(studentRole)) {
+            return Result.fail("仅允许修改学生角色的用户信息");
+        }
+
+        // 4. 校验当前用户是否为教师角色
+        Long currentTeacherId = SecurityUtils.getCurrentUserId();
+        List<Role> userRoles = roleMapper.selectUserRolesByUserId(currentTeacherId);
+        boolean isTeacher = userRoles.stream()
+                .anyMatch(role -> "教师".equals(role.getRoleName()));
+        if (!isTeacher) {
+            return Result.fail("无权限操作，仅教师可修改学生信息");
+        }
+
+        // 5. 获取当前教师的班级ID（确保教师已分配班级）
+        Long teacherClassId = getClassIdByUserId(currentTeacherId);
+        if (teacherClassId == null) {
+            return Result.fail("当前教师未分配班级，请联系管理员");
+        }
+
+        // 6. 获取学生的班级ID（确保学生属于某个班级）
+        Long studentClassId = baseMapper.getClassIdByUserId(studentId);
+        if (studentClassId == null) {
+            return Result.fail("该学生未分配班级");
+        }
+
+        // 7. 校验学生是否属于当前教师的班级（核心权限控制）
+        if (!teacherClassId.equals(studentClassId)) {
+            return Result.fail("无权修改其他班级的学生信息");
+        }
+
+        // 8. 过滤不可修改的敏感字段
+        student.setRole(existingStudent.getRole());
+        if (student.getPassword() != null && !student.getPassword().trim().isEmpty()) {
+            // 若更新密码，使用BCrypt加密后存储
+            student.setPassword(bCryptPasswordEncoder.encode(student.getPassword()));
+        } else {
+            // 若未提供新密码，保持原密码不变（避免覆盖为空）
+            student.setPassword(existingStudent.getPassword());
+        }
+        student.setCreatedAt(existingStudent.getCreatedAt()); // 保留创建时间
+        student.setUpdatedAt(LocalDateTime.now()); // 更新修改时间
+
+        // 9. 执行更新操作
+        try {
+            baseMapper.updateById(student);
+            return Result.ok("学生信息更新成功");
+        } catch (Exception e) {
+            log.error("更新学生信息失败", e);
+            return Result.fail("更新学生信息失败，请重试");
         }
     }
     /**
@@ -188,6 +262,51 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         } catch (Exception e) {
             log.error("更新用户状态失败", e);
             return Result.fail("更新用户状态失败");
+        }
+    }
+
+    /**
+     * 超级管理员更新用户信息
+     */
+    @Override
+    @Transactional
+    public Result updateUser(User user) {
+        // 1. 校验当前用户是否为超级管理员（权限控制）
+        Long currentAdminId = SecurityUtils.getCurrentUserId();
+        List<Role> adminRoles= roleMapper.selectUserRolesByUserId(currentAdminId);
+        boolean isSuperAdmin =  adminRoles.stream()
+                .anyMatch(role -> "超级管理员".equals(role.getRoleName()));
+        if (!isSuperAdmin){
+            return Result.fail("无权限操作,仅超级管理员可操作");
+        }
+
+        // 2. 校验用户ID是否有效且用户存在
+        if (user.getId() == null) {
+            return Result.fail("用户ID不能为空");
+        }
+        User existingUser = baseMapper.selectById(user.getId());
+        if (ObjectUtils.isEmpty(existingUser)) {
+            return Result.fail("用户不存在");
+        }
+        // 3. 处理敏感字段（密码加密）
+        if (user.getPassword() != null && !user.getPassword().trim().isEmpty()) {
+            // 若更新密码，使用BCrypt加密后存储
+            user.setPassword(bCryptPasswordEncoder.encode(user.getPassword()));
+        } else {
+            // 若未提供新密码，保持原密码不变（避免覆盖为空）
+            user.setPassword(existingUser.getPassword());
+        }
+        if (user.getStatus() !=0 && user.getStatus() !=1){
+            return Result.fail("状态值必须为0（禁用）或1（正常）");
+        }
+        user.setCreatedAt(existingUser.getCreatedAt());
+        user.setUpdatedAt(LocalDateTime.now());
+        try {
+            baseMapper.updateById(user);
+            return Result.ok("用户信息更新成功");
+        } catch (Exception e) {
+            log.error("更新用户信息失败", e);
+            return Result.fail("更新用户信息失败");
         }
     }
 

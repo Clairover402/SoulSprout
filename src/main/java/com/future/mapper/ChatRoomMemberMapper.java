@@ -26,6 +26,8 @@ ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     List<ChatRoomMember> selectMembersByRoomId(Long chatRoomId);
     List<MembersDTO> selectRoomMemberDTOs(Long roomId);
     int batchUpdateIsOnline(@Param("list") List<ChatRoomMember> members);
+    MembersDTO selectMemberDTO(@Param("userId")Long userId,
+                               @Param("roomId")Long roomId);
     Integer selectisOnlinebyuserId(Long userId);
     List<PeopleDTO> selectUserByuserName(String userName);
     List<Long>selectUserIdByclassName(String className);

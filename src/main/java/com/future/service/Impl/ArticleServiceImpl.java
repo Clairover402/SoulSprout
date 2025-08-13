@@ -39,6 +39,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private ArticleTagMapper articleTagMapper;
     @Autowired
     private CacheClient cacheClient;
+    @Autowired
+    private  MediaResourceMapper mediaResourceMapper;
 
     @Override
     @Transactional
@@ -48,6 +50,10 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             SecurityUtils.getCurrentUser();
         } catch (RuntimeException e) {
             return Result.fail("请先登录");
+        }
+        User currentUser = SecurityUtils.getCurrentUser().getUser();
+        if (currentUser.getStatus()==0){
+            return Result.fail("用户已被禁用");
         }
 
         // 2. 手动校验参数（保持不变）
@@ -120,7 +126,6 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 // 6. 保存文章（异常捕获）
         try {
             articleMapper.insert(article);
-
             List<ArticleTagVO> articleTagList = tagIds.stream()
                     .map(tagId -> {
                         ArticleTagVO articleTag = new ArticleTagVO();
