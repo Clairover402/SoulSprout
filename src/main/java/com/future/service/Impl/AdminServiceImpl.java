@@ -296,9 +296,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 若未提供新密码，保持原密码不变（避免覆盖为空）
             user.setPassword(existingUser.getPassword());
         }
-        if (user.getStatus() !=01 && user.getStatus() !=0){
+        if (user.getStatus() !=0 && user.getStatus() !=1){
             return Result.fail("状态值必须为0（禁用）或1（正常）");
         }
+        user.setCreatedAt(existingUser.getCreatedAt());
+        user.setUpdatedAt(LocalDateTime.now());
         try {
             baseMapper.updateById(user);
             return Result.ok("用户信息更新成功");

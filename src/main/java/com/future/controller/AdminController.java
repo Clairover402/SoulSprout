@@ -48,9 +48,9 @@ public class AdminController {
      */
     @PreAuthorize("hasAuthority('" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @PostMapping("/class/student")
-    public Result updateClassStudent(@RequestBody StudentClassDTO dto) {
+    public Result updateClassStudent(@RequestBody User user) {
         // 实现更新班级学生信息逻辑
-        return adminService.contributeClass(dto);
+        return adminService.updateClassStudent(user);
     }
 
     /**
