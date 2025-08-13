@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.StudentClassDTO;
@@ -39,6 +40,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private ChatRoomService chatRoomService;
     @Autowired
     private BCryptPasswordEncoder bCryptPasswordEncoder;
+    @Autowired
+    private CacheClient cacheClient;
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -116,26 +119,28 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         // 5. 获取当前教师的班级ID（确保教师已分配班级）
         Long teacherClassId = getClassIdByUserId(currentTeacherId);
         if (teacherClassId == null) {
-            return Result.fail("当前教师未分配班级，请联系管理员");
+            return Result.fail("当前教师未分配班级，无法操作学生状态");
         }
 
-        // 6. 获取学生的班级ID（确保学生属于某个班级）
-        Long studentClassId = baseMapper.getClassIdByUserId(studentId);  // 复用查询用户班级的方法
+// 6. 先校验学生是否分配班级（确保有班级）
+        Long studentClassId = baseMapper.getClassIdByUserId(studentId);
         if (studentClassId == null) {
-            return Result.fail("该学生未分配班级");
+            return Result.fail("该学生未分配班级");  // 优先提示“无班级”
         }
 
-        // 7. 校验学生是否属于当前教师的班级（核心权限控制）
-        if (!teacherClassId.equals(studentClassId)) {
-            return Result.fail("无权管理其他班级的学生");
+        // 7. 再校验学生是否属于当前教师的班级（权限控制）
+        Integer studentCount = userClassMapper.countByUserIdAndClassId(studentId, teacherClassId);
+        if (studentCount == null || studentCount == 0) {
+            return Result.fail("无权操作：该学生不属于您的班级");  // 再提示“不属于您的班级”
         }
-
         // 8. 更新学生状态（参考updateUserStatus的更新逻辑）
         try {
             User updateStudent = new User();
             updateStudent.setId(studentId);
             updateStudent.setStatus(status);
             baseMapper.updateById(updateStudent);
+            // 清除用户信息缓存
+            cacheClient.deleteByPattern("user:info:vo:" + studentId + ":*");
             return Result.ok("学生状态更新成功");
         } catch (Exception e) {
             return Result.fail("更新学生状态失败，请重试");
@@ -160,9 +165,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("学生不存在");
         }
 
-        // 3. 校验学生角色（确保是学生角色）
-        RoleEnum studentRole = RoleEnum.getByRoleId(existingStudent.getRole());
-        if (studentRole == null || !RoleEnum.STUDENT.equals(studentRole)) {
+        // 3. 校验学生角色（通过user_role关联表查询角色，确保是学生角色）
+        List<Role> studentRoles = roleMapper.selectUserRolesByUserId(studentId); // 从关联表查询角色
+        boolean isStudent = studentRoles.stream()
+                .anyMatch(role -> "学生".equals(role.getRoleName())); // 匹配学生角色名称
+        if (!isStudent) {
             return Result.fail("仅允许修改学生角色的用户信息");
         }
 
@@ -193,7 +200,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         }
 
         // 8. 过滤不可修改的敏感字段
-        student.setRole(existingStudent.getRole());
         if (student.getPassword() != null && !student.getPassword().trim().isEmpty()) {
             // 若更新密码，使用BCrypt加密后存储
             student.setPassword(bCryptPasswordEncoder.encode(student.getPassword()));
@@ -207,6 +213,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         // 9. 执行更新操作
         try {
             baseMapper.updateById(student);
+            // 清除用户信息缓存
+            cacheClient.deleteByPattern("user:info:vo:" + student.getId()+ ":*");
             return Result.ok("学生信息更新成功");
         } catch (Exception e) {
             log.error("更新学生信息失败", e);
@@ -258,6 +266,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             updateUser.setId(userId);
             updateUser.setStatus(status);
             baseMapper.updateById(updateUser);
+            // 清除用户信息缓存
+            cacheClient.deleteByPattern("user:info:vo:" + userId + ":*");
             return Result.ok("状态更新成功");
         } catch (Exception e) {
             log.error("更新用户状态失败", e);
@@ -303,6 +313,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         user.setUpdatedAt(LocalDateTime.now());
         try {
             baseMapper.updateById(user);
+            // 清除用户信息缓存
+            cacheClient.deleteByPattern("user:info:vo:" + user.getId() + ":*");
             return Result.ok("用户信息更新成功");
         } catch (Exception e) {
             log.error("更新用户信息失败", e);
@@ -369,6 +381,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 userRole.setRoleId(roleEnum.getRoleId());
                 userRole.setCreatedAt(LocalDateTime.now());
                 userRoleMapper.insert(userRole);
+                // 清除用户信息缓存
+                cacheClient.deleteByPattern("user:info:vo:" + user.getId() + ":*");
 
             }
             return Result.ok("审核成功");
