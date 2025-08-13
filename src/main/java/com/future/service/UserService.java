@@ -28,4 +28,5 @@ public interface UserService {
     Result cancelJoinClass();
 
     Result quitClass(StudentClassAuthenticationDTO dto);
+//    Result getClassIdByClassName(String className);
 }
