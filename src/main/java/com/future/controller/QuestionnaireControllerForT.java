@@ -65,7 +65,7 @@ public class QuestionnaireControllerForT {
     public Result draft(@PathVariable("pageNum") Integer pageNum,
                         @PathVariable("pageSize") Integer pageSize
                         ) {
-        return questionnaireService.getDraftOrPublish(pageNum,pageSize);
+        return questionnaireService.getDraft(pageNum,pageSize);
     }
 
 

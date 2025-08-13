@@ -727,11 +727,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         return  getQuestionnaire(Long.valueOf(questionnaireId));
     }
-    /**
+ /*   *//**
      * 查询草稿
-     */
+     *//*
 
-    public Result getDraftOrPublish1(Integer pageNum,Integer pageSize) {
+    public Result getDraft1(Integer pageNum,Integer pageSize) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         Integer start_index = accessPage(pageNum, pageSize);
         if(start_index == -1){
@@ -759,12 +759,14 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             pageDTO.setRows(byPage).setTotal(total).setTotalPage(Math.round(Math.ceil((double)total / pageSize)));
         }
         return Result.ok(pageDTO);
-    }
+    }*/
+
+
     /**
      * 查询草稿
      */
     @Override
-    public Result getDraftOrPublish(Integer pageNum,Integer pageSize) {
+    public Result getDraft(Integer pageNum,Integer pageSize) {
         //1.获取当前用户id
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //2.处理分页参数
@@ -773,12 +775,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             return Result.fail("页码或每页大小参数传递错误");
         }
         int endIndex  = startIndex + pageSize -1;
+        log.info("startIndex:{}",startIndex);
+        log.info("endIndex:{}",endIndex);
+        Page<Questionnaire> page = new Page<>(pageNum, pageSize);
+
+// 执行分页查询
         //查询数据
         List<Questionnaire> questionnaires = cacheClient.queryWithListForPage(QUESTIONNAIRE_INFO_PREFIX, currentUserId, startIndex, endIndex, Questionnaire.class, id -> {
             return questionnaireMapper.selectList(new LambdaQueryWrapper<Questionnaire>()
                     .eq(Questionnaire::getCreatorId, currentUserId)
                     .eq(Questionnaire::getPublishStatus, 0)
                     .orderByDesc(Questionnaire::getCreatedAt)
+                    .last("limit "+startIndex+","+endIndex)
             );
         });
         log.info("questionnaires:{}",questionnaires);

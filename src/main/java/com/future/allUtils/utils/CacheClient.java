@@ -189,6 +189,7 @@ public class CacheClient {
 
         //缓存命中，返回集合
         if (range != null && !range.isEmpty()) {
+            log.info("从redis中查的");
             return range.stream().map(s -> JSONUtil.toBean(s, type)).collect(Collectors.toList());
         }
         //缓存未命中，查询数据库
