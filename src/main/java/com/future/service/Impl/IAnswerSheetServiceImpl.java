@@ -175,7 +175,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         //获取当前用户的id
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //获取个人的健康详情
-        HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectOne(new LambdaQueryWrapper<HealthDetail>().eq(HealthDetail::getUserId,currentUserId)), 7L, TimeUnit.DAYS);
+        HealthDetailVO healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetailVO.class, id -> healthDetailMapper.getHealthDetail(currentUserId), 7L, TimeUnit.DAYS);
         if(healthDetail == null) {
             //没有健康详情，返回空数据
             return Result.ok(new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
@@ -252,8 +252,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         }
         Long classIdByUserId = 0L;
         if(!userRole.contains(3)){
-
-             classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+            classIdByUserId = adminService.getClassIdByUserId(currentUserId);
         }
 
         if(!accessPage(pageNum,pageSize)){
