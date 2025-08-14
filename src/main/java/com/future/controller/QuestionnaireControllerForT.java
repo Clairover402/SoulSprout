@@ -28,7 +28,7 @@ public class QuestionnaireControllerForT {
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
 
-    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
+//    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
@@ -65,7 +65,7 @@ public class QuestionnaireControllerForT {
     public Result draft(@PathVariable("pageNum") Integer pageNum,
                         @PathVariable("pageSize") Integer pageSize
                         ) {
-        return questionnaireService.getDraftOrPublish(pageNum,pageSize);
+        return questionnaireService.getDraft(pageNum,pageSize);
     }
 
 

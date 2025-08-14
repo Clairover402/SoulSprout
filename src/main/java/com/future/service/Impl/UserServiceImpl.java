@@ -966,4 +966,61 @@ public class UserServiceImpl implements UserService {
         int insert = studentClassAuthenticationMapper.insert(authentication);
         return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
     }
+
+    @Override
+    @Transactional
+    public Result updateUser(UserDTO userDTO) {
+        // 1. 获取当前登录用户
+       LoginUserDetails currentUser =SecurityUtils.getCurrentUser();
+       Long userId = currentUser.getUser().getId();
+
+        // 2. 校验用户存在性
+      User user = userMapper.selectById(userId);
+      if (user==null){
+          return Result.fail("用户不存在");
+      }
+      if (userDTO.getUsername() !=null &&!userDTO.getUsername().trim().isEmpty()){
+          if (!userDTO.getUsername().matches(RegexPatterns.USERNAME_REGEX)){
+              return Result.fail("用户名格式错误（2-16位，支持汉字、字母、数字、下划线）");
+          }
+          user.setUsername(userDTO.getUsername());
+      }
+      if (userDTO.getGender() !=null){
+          if (!userDTO.getGender().matches(RegexPatterns.GENDER_REGEX)){
+              return Result.fail("性别值必须为0（未知）、1（男）或2（女）");
+          }
+      }
+      if (userDTO.getBio()!=null){
+          if(userDTO.getBio().length()>500){
+              return Result.fail("个人介绍不能超过500个字符");
+          }
+          user.setBio(userDTO.getBio());
+      }
+      if (userDTO.getAvatar()!=null){
+          if (userDTO.getAvatar().length()>200){
+              return Result.fail("头像URL不能超过200个字符");
+          }
+          user.setAvatar(userDTO.getAvatar());
+      }
+      if(userDTO.getAddress()!=null&&!userDTO.getAddress().trim().isEmpty()){
+//           校验地址格式（1-100位，支持汉字、字母、数字、标点）
+        if (!userDTO.getAddress().matches(RegexPatterns.ADDRESS_REGEX)) {
+            return Result.fail("地址格式错误（1-100位，支持汉字、字母、数字、常见标点）");
+        }
+        user.setAddress(userDTO.getAddress().trim());
+      }
+      user.setUpdatedAt(LocalDateTime.now());
+      try {
+        userMapper.updateById(user);
+
+        // 6. 清除用户信息缓存（保持缓存一致性）
+        cacheClient.deleteByPattern("user:info:vo:" + userId + ":*");
+
+        return Result.ok("个人信息更新成功");
+      } catch (Exception e) {
+        log.error("更新个人信息失败", e);
+        return Result.fail("更新个人信息失败，请重试");
+      }
+
+    }
 }

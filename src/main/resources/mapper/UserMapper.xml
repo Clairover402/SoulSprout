@@ -10,4 +10,12 @@
         on c.id = uc.class_id
         where  user.id  =  #{user_id}
     </select>
+    <select id="getUserRole" resultType="java.lang.Long">
+        select ur.role_id
+        from user
+        left join user_role ur
+        on user.id =ur.user_id
+        where user.id = #{user_id}
+    </select>
+
 </mapper>

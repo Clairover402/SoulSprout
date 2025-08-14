@@ -1,5 +1,7 @@
 package com.future.controller;
 
+import com.future.domain.DTO.MediaResourceDTO;
+import com.future.domain.MediaResource;
 import com.future.domain.vo.MediaResourceVO;
 import com.future.domain.Result;
 import com.future.service.MediaResourceService;
@@ -20,7 +22,7 @@ public class MediaResourceController {
     @Autowired
     private MediaResourceService mediaResourceService;
 
-    @ApiOperation("上传文件")
+    @ApiOperation("上传文件作为预览")
     @PostMapping("/upload")
     public Result uploadMedia(
             @RequestParam("file") MultipartFile file,
@@ -28,6 +30,17 @@ public class MediaResourceController {
         return mediaResourceService.uploadMedia(file,type);
     }
 
+    @ApiOperation("删除预览文件")
+    @DeleteMapping("/deleteMinioMedia")
+    public Result deleteMinioMedia(String fileType,String filePath) {
+        return mediaResourceService.deleteMinioMedia(fileType, filePath);
+    }
+
+    @ApiOperation("上传文件到数据库")
+    @PostMapping("/uploadTODB")
+    public Result uploadTODB(@RequestBody MediaResourceDTO mediaResourceDTO) {
+        return mediaResourceService.uploadTODB(mediaResourceDTO);
+    }
     @ApiOperation("删除文件")
     @DeleteMapping("/{id}")
     public Result deleteMedia(@PathVariable Long id) {
