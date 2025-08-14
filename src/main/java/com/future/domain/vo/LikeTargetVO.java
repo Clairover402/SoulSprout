@@ -33,5 +33,10 @@ public class LikeTargetVO {
     // 点赞相关信息
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime likeCreatedAt; // 当前用户的点赞时间
+
+    //媒体资源信息
+    private String fileType;
+    private String filePath;
+    private String fileName;
 }
     

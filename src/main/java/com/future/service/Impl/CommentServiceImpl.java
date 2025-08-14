@@ -2,13 +2,17 @@ package com.future.service.Impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.allUtils.enums.TargetTypeEnum;
 import com.future.domain.Article;
 import com.future.domain.Comment;
+import com.future.domain.MediaResource;
 import com.future.domain.Result;
 import com.future.domain.DTO.PageDTO;
+import com.future.domain.DTO.CommentDTO;
 import com.future.domain.vo.CommentVO;
 import com.future.mapper.ArticleMapper;
 import com.future.mapper.CommentMapper;
+import com.future.mapper.MediaResourceMapper;
 import com.future.mapper.NotificationMapper;
 import com.future.service.CommentService;
 import com.future.service.NotificationService;
@@ -31,20 +35,37 @@ public class CommentServiceImpl implements CommentService {
     private NotificationService notificationService;
     @Autowired
     private ArticleMapper articleMapper;
+    @Autowired
+    private MediaResourceMapper mediaResourceMapper;
     @Override
-    public Result addComment(Comment comment) {
+    public Result addComment(CommentDTO commentDTO) {
         // 检查评论内容内容是否为空
-        if (comment.getContent() == null || comment.getContent().trim().isEmpty()) {
+        if (commentDTO.getContent() == null || commentDTO.getContent().trim().isEmpty()) {
             return Result.fail("评论内容不能为空");
         }
 
         // 检查父评论是否存在（如果parentId不为0）
-        if (comment.getParentId() != 0) {
-            Comment parentComment = commentMapper.selectById(comment.getParentId());
+        if (commentDTO.getParentId() != 0) {
+            Comment parentComment = commentMapper.selectById(commentDTO.getParentId());
             if (parentComment == null) {
                 return Result.fail("父评论不存在");
             }
         }
+
+        // 检查目标ID和类型是否存在
+        if (commentDTO.getTargetId() == null) {
+            return Result.fail("目标ID不能为空");
+        }
+        if (commentDTO.getTargetType() == null) {
+            return Result.fail("目标类型不能为空");
+        }
+
+        // 转换DTO到实体类
+        Comment comment = new Comment();
+        comment.setTargetId(commentDTO.getTargetId());
+        comment.setTargetType(commentDTO.getTargetType());
+        comment.setParentId(commentDTO.getParentId());
+        comment.setContent(commentDTO.getContent());
 
         // 设置创建时间和评论者id
         comment.setCreatedAt(LocalDateTime.now());
@@ -53,32 +74,53 @@ public class CommentServiceImpl implements CommentService {
         /*
         if(result>0)
         {
+            // 情况1：当前评论是回复（存在父评论）
             if(comment.getParentId()!=0)
             {
+                // 发送通知：告知父评论作者“有人回复了你的评论”
+                // 参数说明：
+                // 1. parentComment.getUserId()：被通知人ID（父评论作者）
+                // 2. comment.getId()：当前评论ID（关联的评论）
+                // 3. "回复了你的评论"：通知内容
                 Comment comment1 = commentMapper.selectById(comment.getParentId());
-                notificationService.sendComment(comment1.getUserId(),comment.getId(),"回复了你的评论");
+                notificationService.sendComment(TargetTypeEnum.COMMENT.getTargetTypeId(),comment1.getUserId(),comment.getId(),"回复了你的评论");
             }else{
-                Article article = articleMapper.selectById(comment.getArticleId());
-                notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论了你的文章");
+                // 情况2：当前评论是顶级评论（非回复），根据被评论对象类型发送通知
+                // 根据目标类型发送不同的通知
+                if (comment.getTargetType().equals(TargetTypeEnum.ARTICLE.getTargetTypeId())) { // 文章
+                    Article article = articleMapper.selectById(comment.getTargetId());
+                    if (article != null) {
+                        notificationService.sendComment(TargetTypeEnum.ARTICLE.getTargetTypeId(),article.getAuthorId(), comment.getId(), "评论了你的文章");
+                    }
+                } else if (comment.getTargetType().equals(TargetTypeEnum.MEDIA_RESOURCE.getTargetTypeId())) { // 媒体资源
+                     MediaResource mediaResource = mediaResourceMapper.selectById(comment.getTargetId());
+                     if (mediaResource != null) {
+                         notificationService.sendComment(TargetTypeEnum.MEDIA_RESOURCE.getTargetTypeId(),mediaResource.getUploaderId(), comment.getId(), "评论了你的媒体资源");
+                     }
+                }
+                // 可添加其他类型
             }
         }*/
         return result > 0 ? Result.ok("评论添加成功") : Result.fail("评论添加失败");
     }
 
     @Override
-    public Result getCommentsByArticle(Long articleId, int pageNum, int pageSize) {
+    public Result getCommentsByTarget(Long targetId, Integer targetType, int pageNum, int pageSize) {
         // 参数校验
         if (pageNum < 1) pageNum = 1;
         if (pageSize < 1) pageSize = 10;
-        if (articleId == null) {
-            return Result.fail("文章ID不能为空");
+        if (targetId == null) {
+            return Result.fail("目标ID不能为空");
+        }
+        if (targetType == null) {
+            return Result.fail("目标类型不能为空");
         }
 
         // 1. 创建MyBatis-Plus分页对象
         Page<CommentVO> page = new Page<>(pageNum, pageSize);
 
         // 2. 调用Mapper层方法（自动分页）
-        Page<CommentVO> commentPage = commentMapper.getCommentsByArticle(page, articleId);
+        Page<CommentVO> commentPage = commentMapper.getCommentsByTarget(page, targetId, targetType);
 
         // 3. 获取所有评论构建树形结构
         List<CommentVO> allComments = commentPage.getRecords();
@@ -96,6 +138,12 @@ public class CommentServiceImpl implements CommentService {
                 .setTotalPage(commentPage.getPages());
 
         return Result.ok(pageDTO);
+    }
+
+    @Override
+    public Result getCommentsByArticle(Long articleId, int pageNum, int pageSize) {
+        // 保持向后兼容性，调用新方法并设置目标类型为1（文章）
+        return getCommentsByTarget(articleId, TargetTypeEnum.ARTICLE.getTargetTypeId(), pageNum, pageSize);
     }
 
     @Override
@@ -140,8 +188,9 @@ public class CommentServiceImpl implements CommentService {
                 .collect(Collectors.groupingBy(CommentVO::getParentId));
 
         // 构建顶级评论（parentId=0）并递归添加子评论
-        return commentMap.getOrDefault(0L, Collections.emptyList()).stream()
-                .map(topVo -> {
+        return commentMap.getOrDefault(0L, Collections.emptyList())
+                .stream()//处理每一个顶级评论
+                .map(topVo -> {//类型转换
                     buildChildren(topVo, commentMap); // 递归填充子评论
                     return topVo;
                 })

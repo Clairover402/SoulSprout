@@ -1,18 +1,19 @@
 package com.future.service;
 
-import com.future.domain.Comment;
 import com.future.domain.Result;
 import com.github.pagehelper.PageInfo;
+import com.future.domain.DTO.CommentDTO;
 
 
 public interface CommentService {
-    Result addComment(Comment comment);
-
+    Result addComment(CommentDTO commentDTO);
 
     Result deleteComment(Long commentId);
 
-    public Result getCommentsByArticle(Long articleId, int pageNum, int pageSize) ;
+    Result getCommentsByArticle(Long articleId, int pageNum, int pageSize);
 
-    public Result getChildComments(Long parentId, int pageNum, int pageSize);
+    Result getChildComments(Long parentId, int pageNum, int pageSize);
+
+    Result getCommentsByTarget(Long targetId, Integer targetType, int pageNum, int pageSize);
 
 }

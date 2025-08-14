@@ -13,6 +13,7 @@ import com.future.mapper.ChatRoomMemberMapper;
 import com.future.mapper.NotificationMapper;
 import com.future.mapper.UserMapper;
 import com.future.service.NotificationService;
+import io.swagger.models.auth.In;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -132,7 +133,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public void sendComment(Long receiverId, Long relatedId, String content) {
+    public void sendComment(Integer targetTypeId, Long receiverId, Long relatedId, String content) {
         try {
             Long currentId = SecurityUtils.getCurrentUserId();
             //默认未读
@@ -147,7 +148,7 @@ public class NotificationServiceImpl implements NotificationService {
             stringRedisTemplate.opsForValue().increment(unReadKey);
             stringRedisTemplate.expire(unReadKey, 1, TimeUnit.HOURS);
             //消息存入redis
-            NotificationDTO notificationDTO1 = notificationMapper.selectComentNotificationDTOById(notification.getId());
+            NotificationDTO notificationDTO1 = notificationMapper.selectCommentNotificationDTOById(targetTypeId,  notification.getId());
             String unread = stringRedisTemplate.opsForValue().get(unReadKey);
             Integer unreadCount = Integer.parseInt(unread);
             notificationDTO1.setUnreadCount(unreadCount == null ? 0 : unreadCount);
