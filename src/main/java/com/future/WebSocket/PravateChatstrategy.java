@@ -14,12 +14,14 @@ import com.future.service.ChatMessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 
 /**
  * 私信
@@ -59,7 +61,6 @@ public class PravateChatstrategy implements Chatstrategy{
             // 保存到数据库和缓存
             MessageDTO messageDTO=new MessageDTO();
             BeanUtils.copyProperties(message, messageDTO);
-            messageDTO.setId(message.getId());
             messageDTO.setSenderName(user.getUsername());
             messageDTO.setSenderAvatar(user.getAvatar());
             messageService.saveChatMessage(messageDTO);
@@ -67,6 +68,7 @@ public class PravateChatstrategy implements Chatstrategy{
            webSocketSessionManager.broadcastToRoom(roomId,messageDTO);
         } catch (Exception e) {
             log.error("发送消息失败，sender:{} -> receiver:{}", senderId, receiverId, e);
+            throw new RuntimeException(e);
             // 消息发送失败，但由于已保存到数据库，用户上线后仍能收到
         }
 

@@ -12,4 +12,6 @@ import java.util.List;
 @Mapper
 public interface LikeMapper extends BaseMapper<Like> {
     Page<LikeTargetVO> selectLikeArticleList(Page<LikeTargetVO> page, @Param("userId") Long userId);
+
+    Page<LikeTargetVO> selectLikeMediaResourceList(Page<LikeTargetVO> page,@Param("userId") Long userId);
 }

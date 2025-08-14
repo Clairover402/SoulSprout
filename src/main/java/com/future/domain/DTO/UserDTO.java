@@ -4,6 +4,7 @@ package com.future.domain.DTO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -11,7 +12,7 @@ import lombok.NoArgsConstructor;
 public class UserDTO {
     private String account;
     private String email;
-    private String role;
+    private List<String> roles;
     private String avatar;
     private String username;
     private String gender;

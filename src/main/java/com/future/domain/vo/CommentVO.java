@@ -13,7 +13,8 @@ import java.util.List;
 public class CommentVO {
     private Long id;
     private Long parentId;
-    private Long articleId;
+    private Long targetId;
+    private Integer targetType;
     private String username;
     private String avatar;
     private String content;

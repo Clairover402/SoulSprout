@@ -16,4 +16,6 @@ public interface CollectionMapper extends BaseMapper<Collection> {
      * @return 收藏文章列表
      */
     Page<CollectionTargetVO> selectCollectionArticleList(Page<CollectionTargetVO> page, @Param("userId") Long userId);
+
+    Page<CollectionTargetVO> selectCollectionMediaResourceList(Page<CollectionTargetVO> page,@Param("userId") Long userId);
 }

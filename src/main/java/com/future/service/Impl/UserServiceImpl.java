@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
@@ -70,6 +71,9 @@ public class UserServiceImpl implements UserService {
     private NotificationService notificationService;
     @Autowired
     private PsychologicalKnowledgeMapper psychologicalKnowledgeMapper;
+    @Autowired
+    private MediaResourceMapper mediaResourceMapper;
+
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -142,9 +146,18 @@ public class UserServiceImpl implements UserService {
                     UserDTO dto = new UserDTO();
                     dto.setAccount(user.getAccount());
                     dto.setEmail(user.getEmail());
-                    RoleEnum roleEnum = RoleEnum.getByRoleId(user.getRole());
-                    if (roleEnum != null) {
-                        dto.setRole(roleEnum.getRoleName());
+                    List<Integer> roleIds = userMapper.getUserRole(user.getId());
+
+                    if (roleIds != null && !roleIds.isEmpty()) {
+                        // 转换所有角色ID为角色名称
+                        List<String> roleNames = new ArrayList<>();
+                        for (Integer roleId : roleIds) {
+                            RoleEnum roleEnum = RoleEnum.getByRoleId(roleId);
+                            if (roleEnum != null) {
+                                roleNames.add(roleEnum.getRoleName());
+                            }
+                        }
+                        dto.setRoles(roleNames);
                     }
 
                     StudentClassVO studentClass = studentClassMapper.selectStudentClass(user.getId());
@@ -292,6 +305,12 @@ public class UserServiceImpl implements UserService {
                         Long authorId = psychologicalKnowledge.getAuthorId();
                         notificationService.sendLike(authorId,existingLike.getTargetId(),"点赞了你的心理知识");
                     }
+                }else if (existingLike.getTargetType().equals("媒体资源")){
+                    MediaResource mediaResource = mediaResourceMapper.selectById(existingLike.getTargetId());
+                    if (mediaResource!=null){
+                        Long authorId = mediaResource.getUploaderId();
+                        notificationService.sendLike(authorId,existingLike.getTargetId(),"点赞了你的媒体资源");
+                    }
                 }
             }
         }
@@ -328,6 +347,12 @@ public class UserServiceImpl implements UserService {
                     Long authorId = psychologicalKnowledge.getAuthorId();
                     notificationService.sendLike(authorId, like.getTargetId(), "点赞了你的心理知识");
                 }
+            }else if(like.getTargetType().equals("媒体资源")){
+                MediaResource mediaResource = mediaResourceMapper.selectById(like.getTargetId());
+                if (mediaResource != null) {
+                    Long authorId = mediaResource.getUploaderId();
+                    notificationService.sendLike(authorId,like.getTargetId(),"点赞了你的媒体资源");
+                }
             }
         }
 
@@ -361,6 +386,19 @@ public class UserServiceImpl implements UserService {
                 if (rowC == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
+            }else if ("媒体资源".equals(dto.getTargetType())){
+                MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
+                if (mediaResource == null) {
+                    throw new RuntimeException("媒体资源不存在");
+                }
+
+                int rowM = mediaResourceMapper.updateLikeCount(
+                        mediaResource.getId(),
+                        mediaResource.getLikeCount(),
+                        mediaResource.getLikeCount() + 1
+                );
+
+
             }
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("点赞成功");
@@ -457,6 +495,19 @@ public class UserServiceImpl implements UserService {
                 if (rowC == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
+            }else if("媒体资源".equals(dto.getTargetType())){
+                MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
+                if (mediaResource == null) {
+                    throw new RuntimeException("媒体资源不存在");
+                }
+                if (mediaResource.getLikeCount() <= 0) {
+                    throw new RuntimeException("点赞数异常，无法取消点赞");
+                }
+                int rowM = mediaResourceMapper.updateLikeCount(
+                        mediaResource.getId(),
+                        mediaResource.getLikeCount(),
+                        mediaResource.getLikeCount() - 1
+                );
             }
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("取消点赞成功");
@@ -515,15 +566,8 @@ public class UserServiceImpl implements UserService {
                     Page<LikeTargetVO> resultPage = null;
                     if ("文章".equals(targetType)){
                        resultPage=likeMapper.selectLikeArticleList(page, userId);
-                    }else{
-                        //扩展其他类型的点赞记录
-
-
-
-
-
-
-
+                    }else if ("媒体资源".equals(targetType)){
+                       resultPage=likeMapper.selectLikeMediaResourceList(page, userId);
                     }
 
                     if (resultPage == null){
@@ -596,7 +640,15 @@ public class UserServiceImpl implements UserService {
                     if(psychologicalKnowledge!=null) {
                         Long authorId = psychologicalKnowledge.getAuthorId();
                         notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的心理知识");
-                    }}
+                    }
+                }else if (existingCollection.getTargetType().equals("媒体资源"))
+                {
+                    MediaResource mediaResource = mediaResourceMapper.selectById(existingCollection.getTargetId());
+                    if(mediaResource!=null) {
+                        Long authorId = mediaResource.getUploaderId();
+                        notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的媒体资源");
+                    }
+                }
             }
             }
         // 3. 完全不存在记录，新增收藏
@@ -618,12 +670,20 @@ public class UserServiceImpl implements UserService {
                     Long authorId = article.getAuthorId();
                     notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的文章");
 
-                }}else if(collection.getTargetType().equals("心理知识"))
-            {
+                }
+            }else if(collection.getTargetType().equals("心理知识"))
+                {
                 PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(collection.getTargetId());
                 if(psychologicalKnowledge!=null) {
                     Long authorId = psychologicalKnowledge.getAuthorId();
                     notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的心理知识");
+                }
+            }else if (collection.getTargetType().equals("媒体资源"))
+                {
+                MediaResource mediaResource = mediaResourceMapper.selectById(collection.getTargetId());
+                if(mediaResource!=null) {
+                    Long authorId = mediaResource.getUploaderId();
+                    notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的媒体资源");
                 }
             }
         }
@@ -642,6 +702,18 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
 
+            }else if ("媒体资源".equals(value.getTargetTypeName())){
+                MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
+                if (mediaResource == null){
+                    return Result.fail("媒体资源不存在");
+                }
+                int row = mediaResourceMapper.updateCollectionCount(dto.getTargetId(),
+                        mediaResource.getCollectionCount(),
+                        mediaResource.getCollectionCount() + 1);
+
+                if (row == 0) {
+                    throw new RuntimeException("收藏数更新失败，请重试");
+                }
             }
         } catch (DuplicateKeyException e) {
             // 并发导致的异常，返回友好提示并重新抛出异常
@@ -654,10 +726,6 @@ public class UserServiceImpl implements UserService {
             log.error("点赞失败", e);
             throw new RuntimeException("点赞失败，请稍后重试");
         }
-        //扩展其他类型乐观锁
-//    else if(){
-//
-//        }
         cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
         return Result.ok("收藏成功");
     }
@@ -707,7 +775,7 @@ public class UserServiceImpl implements UserService {
                 throw new RuntimeException("取消收藏失败，记录更新异常");
             }
 
-            // 2.2 更新目标对象的点赞数
+            // 2.2 更新目标对象的收藏数
             if ("文章".equals(dto.getTargetType())) {
                 Article article = articleMapper.selectById(dto.getTargetId());
                 if (article == null) {
@@ -720,18 +788,28 @@ public class UserServiceImpl implements UserService {
 
                 int rows = articleMapper.updateCollectionCount(
                         dto.getTargetId(),
-                        article.getLikeCount(),
-                        article.getLikeCount() - 1
+                        article.getCollectionCount(),
+                        article.getCollectionCount() - 1
                 );
                 if (rows == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+            }else if ("媒体资源".equals(dto.getTargetType())){
+                MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
+                if (mediaResource == null) {
+                    throw new RuntimeException("取消收藏的媒体资源不存在");
+                }
+                if (mediaResource.getCollectionCount() <= 0) {
+                    throw new RuntimeException("收藏数异常，无法取消收藏");
+                }
+                int rows = mediaResourceMapper.updateCollectionCount(dto.getTargetId(),
+                        mediaResource.getCollectionCount(),
+                        mediaResource.getCollectionCount() - 1);
+
+                if (rows == 0) {
+                    throw new RuntimeException("收藏数更新失败，请重试");
+                }
             }
-//            else if ("心理知识".equals(dto.getTargetType())) {
-            //扩展其他类型
-//            }
-
-
             cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
             return Result.ok("取消收藏成功");
         } catch (RuntimeException e) {
@@ -747,7 +825,6 @@ public class UserServiceImpl implements UserService {
     /**
      * 获取用户收藏记录
      */
-//
     @Override
     public Result getUserCollectionList(CollectionDTO dto, Integer pageNum, Integer pageSize) {
         // 1. 校验登录状态
@@ -785,13 +862,8 @@ public class UserServiceImpl implements UserService {
                     Page<CollectionTargetVO> resultPage=null;
                     if ("文章".equals(targetType)){
                         resultPage = collectionMapper.selectCollectionArticleList(page, userId);
-                    }else{
-                        //扩展其他收藏类型
-
-
-
-
-
+                    }else if ("媒体资源".equals(targetType)){
+                        resultPage = collectionMapper.selectCollectionMediaResourceList(page, userId);
 
                     }
 

@@ -27,10 +27,15 @@ public class CollectionTargetVO {
     // 类型特有字段（按需非空）
     private String imageUrl; // 文章封面图（仅文章有）
     private String categoryName; // 文章分类（仅文章有）
-    private Integer views; // 浏览量（文章/知识有）
+    private Long views; // 浏览量（文章/知识有）
     private String knowledgeType; // 知识类型（仅心理健康知识有）
 
     // 收藏相关信息
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime collectionCreatedAt; // 当前用户的收藏时间
+
+    //媒体资源信息
+    private String fileType;
+    private String filePath;
+    private String fileName;
 }

@@ -18,7 +18,7 @@ public class NotificationDTO{
     private String userName;
     private String avatar;
     private String content;//通知的内容
-    private Long articleId;
+    private Long targetId;
     private Long commentId;
     private String title;
     private Long receiverId;

@@ -3,12 +3,10 @@ package com.future.service.Impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
-import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
-import com.future.domain.DTO.MembersDTO;
 import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.*;
 import com.future.service.ChatMemberService;
@@ -17,11 +15,9 @@ import com.future.service.ChatRoomService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Time;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -93,6 +89,9 @@ public class ChatRoomImpl implements ChatRoomService {
             Long currentUserId = SecurityUtils.getCurrentUserId();
             User user1=userMapper.selectById(currentUserId);
             User user = userMapper.selectById(userIdB);
+            if (user1== null) {
+                return Result.fail("当前用户不存在"); // 提前阻断
+            }
             if (user == null) {
                 return Result.fail("用户不存在");
             }
@@ -149,7 +148,7 @@ public class ChatRoomImpl implements ChatRoomService {
             }
             LambdaQueryWrapper<ChatRoom> chatRoomLambdaQueryWrapper=new LambdaQueryWrapper<>();
             chatRoomLambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
-            ChatRoom chatRoom1 = chatRoomMapper.selectById(chatRoomLambdaQueryWrapper);
+            ChatRoom chatRoom1 = chatRoomMapper.selectOne(chatRoomLambdaQueryWrapper);
             if(chatRoom1!=null)
             {
                 Long roomId=chatRoom1.getId();
@@ -160,6 +159,10 @@ public class ChatRoomImpl implements ChatRoomService {
             }
             List<Long> usersId = roomMemberMapper.selectUserIdByClassId(classId);
             String className = chatRoomMapper.selectClassName(classId);
+            if(usersId==null)
+            {
+                usersId=new ArrayList<>();
+            }
             if(!usersId.contains(userId))
             {
                 usersId.add(userId);
@@ -176,6 +179,7 @@ public class ChatRoomImpl implements ChatRoomService {
             return Result.ok(resultMap);
         }catch (Exception e)
         {
+            log.error("创建班级及班级群聊失败", e);
             return Result.fail("创建班级及班级群聊失败");
         }
     }
@@ -187,7 +191,7 @@ public class ChatRoomImpl implements ChatRoomService {
         List<Integer> roles = chatRoomMapper.selectUserRole(currentUserId);
         if(!roles.contains(2))
         {
-            return Result.ok("非教师没有权限");
+            return Result.fail("非教师没有权限");
         }
         List<Class> classes=chatRoomMapper.classListByteacherId(currentUser.getUser().getId());
         if(classes==null||classes.isEmpty())

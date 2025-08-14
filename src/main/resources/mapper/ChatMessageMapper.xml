@@ -85,7 +85,23 @@
                 and chat_room_id=#{roomId}
         </update>
 
-        <select id="countUnreadOne" resultType="java.lang.Integer">
+        <select id="countUnreadBatch" resultType="java.util.HashMap">
+                SELECT
+                chat_room_id AS "key",  -- 映射为Map的key（聊天室ID）
+                COUNT(*) AS "value"     -- 映射为Map的value（未读数量）
+                FROM
+                chat_message_read  -- 假设表名：存储用户-聊天室的未读消息关联
+                WHERE
+                user_id = #{userId}
+                AND chat_room_id IN
+                <foreach collection="roomIds" item="roomId" open="(" separator="," close=")">
+                        #{roomId}
+                </foreach>
+                AND is_read = 0
+                GROUP BY
+                chat_room_id
+        </select>
+<select id="countUnreadOne" resultType="java.lang.Integer">
                 select count(is_read)
                 from
                 chat_message_read
