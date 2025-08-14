@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.CacheClient;
+import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.StudentClassDTO;
@@ -198,8 +199,58 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (!teacherClassId.equals(studentClassId)) {
             return Result.fail("无权修改其他班级的学生信息");
         }
+        // 8.1 用户名校验
+        if (student.getUsername() != null && !student.getUsername().trim().isEmpty()) {
+            if (!student.getUsername().matches(RegexPatterns.USERNAME_REGEX)) { // 假设USERNAME_REGEX已定义（如：^[\\u4e00-\\u9fa5a-zA-Z0-9_]{2,16}$）
+                return Result.fail("用户名格式错误（2-16位，支持汉字、字母、数字、下划线）");
+            }
+        }
 
-        // 8. 过滤不可修改的敏感字段
+        // 8.2 性别校验（0-未知，1-男，2-女）
+        if (student.getGender() != null) {
+            if (!student.getGender().matches(RegexPatterns.GENDER_CHINESE_REGEX)) {
+                return Result.fail("性别值必须为“未知”、“男”或“女”");
+            }
+        }
+
+        // 8.3 个人介绍校验（长度限制）
+        if (student.getBio() != null) {
+            if (student.getBio().length() > 500) {
+                return Result.fail("个人介绍不能超过500个字符");
+            }
+        }
+
+        // 8.4 头像URL校验（长度限制）
+        if (student.getAvatar() != null) {
+            if (student.getAvatar().length() > 200) {
+                return Result.fail("头像URL不能超过200个字符");
+            }
+        }
+
+        // 8.5 邮箱格式校验
+        if (student.getEmail() != null && !student.getEmail().trim().isEmpty()) {
+            if (!student.getEmail().matches(RegexPatterns.EMAIL_REGEX)) { // 复用邮箱正则
+                return Result.fail("邮箱格式有误");
+            }
+        }
+
+        // 8.6 手机号格式校验
+        if (student.getPhone() != null && !student.getPhone().trim().isEmpty()) {
+            if (!student.getPhone().matches(RegexPatterns.PHONE_REGEX)) { // 复用手机号正则
+                return Result.fail("手机号格式有误");
+            }
+        }
+        // 8.7 身份证号格式校验
+        if (student.getIdCard() != null && !student.getIdCard().trim().isEmpty()) {
+            if (!student.getIdCard().matches(RegexPatterns.ID_CARD_REGEX)) { // 复用身份证号正则
+                return Result.fail("身份证号格式有误");
+            }
+        }
+        // 8.8 个人介绍校验（长度限制）
+        if (student.getStatus() != 0 && student.getStatus() != 1) {
+            return Result.fail("状态值必须为0（禁言）或1（正常）");
+        }
+        // 8.9 过滤不可修改的敏感字段
         if (student.getPassword() != null && !student.getPassword().trim().isEmpty()) {
             // 若更新密码，使用BCrypt加密后存储
             student.setPassword(bCryptPasswordEncoder.encode(student.getPassword()));
@@ -207,8 +258,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 若未提供新密码，保持原密码不变（避免覆盖为空）
             student.setPassword(existingStudent.getPassword());
         }
-        student.setCreatedAt(existingStudent.getCreatedAt()); // 保留创建时间
-        student.setUpdatedAt(LocalDateTime.now()); // 更新修改时间
+        student.setLastLoginAt(LocalDateTime.now());
+        student.setUpdatedAt(LocalDateTime.now());
+
 
         // 9. 执行更新操作
         try {

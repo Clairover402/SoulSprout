@@ -1058,9 +1058,10 @@ public class UserServiceImpl implements UserService {
           user.setUsername(userDTO.getUsername());
       }
       if (userDTO.getGender() !=null){
-          if (!userDTO.getGender().matches(RegexPatterns.GENDER_REGEX)){
-              return Result.fail("性别值必须为0（未知）、1（男）或2（女）");
+          if (!userDTO.getGender().matches(RegexPatterns.GENDER_CHINESE_REGEX)){
+              return Result.fail("性别值必须为“未知”、“男”或“女”");
           }
+          user.setGender(userDTO.getGender());
       }
       if (userDTO.getBio()!=null){
           if(userDTO.getBio().length()>500){

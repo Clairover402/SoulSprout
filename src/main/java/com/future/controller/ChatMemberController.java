@@ -21,7 +21,7 @@ public class ChatMemberController {
      */
     @GetMapping("/room-members")
     @ApiOperation("获取聊天室成员列表")
-    public Result getRoomMembers(@RequestParam Long roomId) {
+    public Result getRoomMembers(@RequestParam String roomId) {
         return memberService.getRoomMembers(roomId);
     }
     /**
@@ -32,7 +32,7 @@ public class ChatMemberController {
      */
     @PostMapping("/add-members/{roomId}")
     @ApiOperation("向聊天室添加成员")
-    public Result addRoomMember(@PathVariable Long roomId, @RequestBody List<Long> userIds) {
+    public Result addRoomMember(@PathVariable("roomId") String roomId, @RequestBody List<String> userIds) {
         return memberService.addRoomMember(roomId, userIds);
     }
     /**
@@ -43,7 +43,7 @@ public class ChatMemberController {
      */
     @DeleteMapping("/remove-member")
     @ApiOperation("从聊天室移除成员")
-    public Result removeRoomMember(@RequestParam Long userId, @RequestParam Long roomId) {
+    public Result removeRoomMember(@RequestParam String userId, @RequestParam String roomId) {
         return memberService.removeRoomMember(userId, roomId);
     }
     /**
@@ -65,7 +65,7 @@ public class ChatMemberController {
     }
     @GetMapping("/getUnjoin")
     @ApiOperation("获取未加入群聊的用户列表")
-    public Result getUnjoin(@RequestParam("roomId") Long roomId,
+    public Result getUnjoin(@RequestParam("roomId") String roomId,
                             @RequestParam("pageNum")Integer pageNum,
                             @RequestParam("pageSize")Integer pageSize)
     {
@@ -73,7 +73,7 @@ public class ChatMemberController {
     }
     @GetMapping("/getChatMemberCount")
     @ApiOperation("获取聊天室成员数")
-    public Result getCount(@RequestParam("roomId")Long roomId)
+    public Result getCount(@RequestParam("roomId")String roomId)
     {
         return memberService.memberCount(roomId);
     }

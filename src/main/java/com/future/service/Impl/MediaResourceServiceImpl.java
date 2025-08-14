@@ -272,9 +272,11 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
     @Override
     public Result getMediaInfo(Long id) {
+        //浏览数+1
         MediaResource media = this.getById(id);
-        if (media == null) return Result.fail("数据库未获取到媒体信息");
-        return Result.ok(convertToVO(media));
+        media.setViews(media.getViews() + 1);
+        this.updateById(media);
+        return Result.ok(mediaResourceMapper.selectMediaResourceById(id));
     }
 
     @Override
