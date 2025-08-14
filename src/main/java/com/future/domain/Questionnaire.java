@@ -37,16 +37,16 @@ public class Questionnaire {
     @ApiModelProperty("下发班级")
     private String className;
     @ApiModelProperty("问卷创建时间")
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    @JsonFormat(pattern = " yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime createdAt;
     @ApiModelProperty("问卷更新时间")
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    @JsonFormat(pattern = " yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updatedAt;
     @ApiModelProperty("问卷截止时间")
-    @JsonFormat(pattern = "YYYY-MM-DD HH:MM:SS")
+    @JsonFormat(pattern = " yyyy-MM-dd HH:mm:ss",timezone = "GMT+8")
     private LocalDateTime expiredAt;
     @ApiModelProperty("问卷开始时间")
-    @JsonFormat(pattern = "YYYY-MM-DD HH:MM:SS")
+    @JsonFormat(pattern = " yyyy-MM-dd HH:mm:ss",timezone = "GMT+8")
     private LocalDateTime startAt;
     @ApiModelProperty("总分")
     private Integer totalScore;

@@ -62,4 +62,6 @@ public class SchedulingTask {
             stringRedisTemplate.opsForValue().set(now.toString(),String.valueOf(averageScore));
             log.info("平均分数为:{}",averageScore);
         }
+
+
 }
