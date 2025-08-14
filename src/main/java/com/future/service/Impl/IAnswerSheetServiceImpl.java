@@ -11,17 +11,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
-import com.future.domain.AnswerSheet;
+import com.future.domain.*;
 import com.future.domain.DTO.PageDTO;
-import com.future.domain.HealthDetail;
-import com.future.domain.QuestionnaireResponse;
-import com.future.domain.Result;
 import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.*;
-import com.future.mapper.AnswerSheetMapper;
-import com.future.mapper.HealthDetailMapper;
-import com.future.mapper.QuestionnaireResponseMapper;
-import com.future.mapper.UserMapper;
+import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.IAnswerSheetService;
 import com.future.service.UserService;
@@ -31,6 +25,7 @@ import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 
 import org.apache.ibatis.annotations.Param;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -67,6 +62,13 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Resource
     private UserMapper userMapper;
+    @Autowired
+    private UserClassMapper userClassMapper;
+
+    @Autowired
+    private QuestionnaireMapper questionnaireMapper;
+
+
 
 
     /**
@@ -77,99 +79,35 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
      */
     @Override
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+        
+
+        //查发布的问卷
+        List<Object> objects = questionnaireMapper.selectObjs(new LambdaQueryWrapper<Questionnaire>().eq(Questionnaire::getPublishStatus, 1).eq(Questionnaire::getCreatorId, currentUserId).select(Questionnaire::getId));
+        List<Long> idList = objects.stream().map(o -> (Long) o).collect(Collectors.toList());
+        if(idList.isEmpty()){
+            return Result.ok(PageDTO.empty(new Page<>()));
+        }
+
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("页码传递错误");
         }
         Integer startIndex = (pageNum - 1) * pageSize;
-        List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize);
-        Long total = questionnaireResponseMapper.selectCount(null);
+
+        List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize,idList);
+        int total = idList.size();
         double pages = Math.ceil((double) total / pageSize);
 
-        /*List<QuestionnaireResponseVO> collect = questionnaireResponses.stream().map(questionnaireResponse -> {
-            QuestionnaireResponseVO questionnaireResponseVO = BeanUtil.copyProperties(questionnaireResponse, QuestionnaireResponseVO.class);
-            if(questionnaireResponse.getAnsweredNum()  ==0){
-                questionnaireResponseVO.setAverageScore(0);
-            }else{
-                questionnaireResponseVO.setAverageScore(questionnaireResponse.getScore() / questionnaireResponse.getAnsweredNum());
-            }
-            return questionnaireResponseVO;
-        }).collect(Collectors.toList());*/
         PageDTO<QuestionnaireResponse> pageDTO = new PageDTO<>();
-        pageDTO.setTotal(total);
+        pageDTO.setTotal((long) total);
         pageDTO.setRows(questionnaireResponses);
         pageDTO.setTotalPage(Math.round(pages));
         return Result.ok(pageDTO);
 
     }
-    /**
-     *  获取个人的历史问卷得分
-     * @param pageNum
-     * @param pageSize
-     * @return
-     */
-/*    @Override
-    public Result getMyHistoryScore(Integer pageNum, Integer pageSize) {
-             //获取当前用户的id
-            Long currentUserId = SecurityUtils.getCurrentUserId();
-            //处理参数
-            if(!accessPage(pageNum,pageSize) ){
-                return Result.fail("参数传递错误");
-            }
-            //  分页查询(计算起始索引)
-            int startIndex = (pageNum - 1) * pageSize;
-            //查询缓存
-            List<String> range = stringRedisTemplate.opsForList().range(ANSWER_SHEET_PREFIX + currentUserId, startIndex, pageSize);
-            if(range != null && !range.isEmpty()){
-                List<SAnswerSheetVo> collect = range.stream().map(s -> JSONUtil.toBean(s, SAnswerSheetVo.class)).collect(Collectors.toList());
-            }else{
-                //未命中，查询数据库
 
-            }
-
-            List<SAnswerSheetVo> healthDetailList = answerSheetMapper.getHistory(new HashMap<String,Object>(){
-                {
-                    put("start_index",startIndex);
-                    put("page_size",pageSize);
-                    put("user_id",currentUserId);
-                }
-            });
-
-            log.info("healthDetailList:{}",healthDetailList);
-            //总次数
-            Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-            Long totalCount;
-            if (members != null && !members.isEmpty()) {
-               totalCount = (long) members.size();
-            }else{
-                List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
-                if(answerSheets != null && !answerSheets.isEmpty()){
-                    totalCount = (long) answerSheets.size();
-                    //重建缓存
-                    stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
-                }else{
-                    return Result.ok(new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
-                }
-
-            }
-            //获取个人的健康详情
-            HealthDetail healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetail.class, id -> healthDetailMapper.selectOne(new LambdaQueryWrapper<HealthDetail>().eq(HealthDetail::getUserId,currentUserId)), 7L, TimeUnit.DAYS);
-
-
-            if(healthDetail == null) {
-                return Result.fail("这人的健康数据不存在");
-            }
-
-
-            //计算总页数
-            Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
-
-            PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
-            pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
-            Map<String ,Object> map = new HashMap<>();
-            map.put("pageDTO",pageDTO);
-            map.put("healthDetail",healthDetail);
-            return Result.ok(map);
-    }*/
     @Override
     public Result getMyHistoryScore(Integer pageNum, Integer pageSize) {
         //获取当前用户的id
@@ -255,16 +193,23 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     public Result getHealthTable(Integer pageNum, Integer pageSize,String studentName) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId();
-        //判断当前用户角色
+
 
         List<Integer> userRole = userMapper.getUserRole(currentUserId);
         if(userRole == null||userRole.isEmpty() ){
             return Result.fail("用户角色错误");
         }
-        Long classIdByUserId = 0L;
+        Long classId = 0L;
         if(!userRole.contains(3)){
-            classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+            Long classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+            if(classIdByUserId != null){
+                classId = classIdByUserId;
+            }else{
+                return Result.fail("当前用户没有管理班级");
+            }
         }
+
+
 
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("参数传递错误");
@@ -275,7 +220,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
 
         //从数剧库中查
-        Long finalClassIdByUserId = classIdByUserId;
+        Long finalClassIdByUserId = classId;
         List<HealthDetailVO> healthList = healthDetailMapper.getHealthList(new HashMap<String,Object>(){
             {
                 put("start_index",startIndex);
@@ -425,6 +370,81 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             return Result.fail("未找到");
         }
         return Result.ok(questionnaireResponseVO);
+    }
+
+    @Override
+    public Result getClassStudents() {
+        //获取老师管理的班级
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        //获取当前用户角色
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+        if(userRole.contains(3)){
+            Long l = userClassMapper.selectCount(null);
+            List<HealthDetail> healthDetails = healthDetailMapper.selectList(null);
+            OptionalDouble average = healthDetails.stream().mapToDouble(HealthDetail::getAverageScore).average();
+            if(average.isPresent()){
+                double averageScore = average.getAsDouble();
+                return Result.ok(new HashMap<String,Object>(){
+                    {
+                        put("averageScore",averageScore);
+                        put("totalStudents",l);
+                    }
+                });
+            }
+        }
+        String s = stringRedisTemplate.opsForValue().get("TEACHER:CLASS:ID" + currentUserId);
+        Long classId=0L;
+        List<Long> studentIds = new ArrayList<>();
+        if(s== null){
+            Long id = adminService.getClassIdByUserId(currentUserId);
+            if(id == null){
+                return Result.ok(new HashMap<String,Object>(){
+                    {
+                       put("totalStudents",0);
+                       put("averageScore",0);
+                    }
+                });
+            }else{
+                classId = id;
+                stringRedisTemplate.opsForValue().set("TEACHER:CLASS:ID" + currentUserId,classId.toString(),7L,TimeUnit.DAYS);
+            }
+        }
+
+        //获取班级的学生id
+        List<String> range = stringRedisTemplate.opsForList().range("TEACHER:CLASS:STUDENT:ID" + classId, 0, -1);
+        if(range == null || range.isEmpty()){
+            List<UserClass> userClasses = userClassMapper.selectList(new QueryWrapper<UserClass>().eq("class_id", classId));
+            List<Long>ids = userClasses.stream().map(UserClass::getUserId).collect(Collectors.toList());
+            if(ids.isEmpty()){
+                return Result.ok("班级下没有学生");
+            }else{
+                studentIds =ids;
+                stringRedisTemplate.opsForList().rightPushAll("TEACHER:CLASS:STUDENT:ID" + classId,ids.stream().map(Object::toString).collect(Collectors.toList()));
+                stringRedisTemplate.expire("TEACHER:CLASS:STUDENT:ID"+classId,7L,TimeUnit.DAYS);
+            }
+        }else{
+            studentIds = range.stream().map(Long::valueOf).collect(Collectors.toList());
+        }
+        //获取班级平均分
+        List<HealthDetail> classHTAB = healthDetailMapper.selectList(new QueryWrapper<HealthDetail>().in("user_id", studentIds));
+        if(classHTAB == null || classHTAB.isEmpty()){
+            return Result.ok(new HashMap<String,Object>(){
+                {
+                    put("totalStudents",0);
+                    put("averageScore",0);
+                }
+            });
+        }
+        //计算班级平均分
+        double sum = classHTAB.stream().mapToDouble(HealthDetail::getAverageScore).sum();
+        double averageScore = sum / classHTAB.size();
+        int totalStudents=  studentIds.size();
+        return Result.ok(new HashMap<String,Object>(){
+            {
+                put("averageScore",averageScore);
+                put("totalStudents",totalStudents);
+            }
+        });
     }
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

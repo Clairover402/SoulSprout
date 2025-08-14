@@ -15,11 +15,14 @@ import java.time.LocalDateTime;
 @Accessors(chain = true)
 public class HealthDetail {
     private Long id;
+    @TableField(exist = false)
     private String realName;
     private Long userId;
+    @TableField(exist = false)
     private String className;
     private Integer score;
     private LocalDateTime completedAt;
+    @TableField(exist = false)
     private String avatar;
     private int totalSize;
     @TableField(exist = false)
