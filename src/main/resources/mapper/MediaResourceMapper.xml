@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.future.mapper.MediaResourceMapper">
+    <select id="selectMediaResourceById" resultType="com.future.domain.vo.MediaResourceVO">
+        select
+        mr.id,
+        mr.title,
+        mr.content,
+        mr.views,
+        mr.like_count,
+        mr.collection_count,
+        mr.download_count,
+
+        mr.file_name as fileName,
+        mr.file_path as filePath,
+        mr.file_type as fileType,
+
+        mr.created_at as createdAt,
+        mr.uploader_id as uploaderId,
+        u.username,
+        u.avatar
+        from media_resource mr
+        left join user u on mr.uploader_id=u.id
+        where mr.id=#{id}
+    </select>
+</mapper>
