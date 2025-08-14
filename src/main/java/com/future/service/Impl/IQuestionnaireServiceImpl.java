@@ -457,10 +457,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
         Long currentUserId = currentUser.getUser().getId();
         //2.获取用户的班级
-        String className="";
-        if(currentUser.getUser().getRole().equals(RoleEnum.STUDENT)){
-            className = userMapper.getClassName(currentUserId);
+        String className = userMapper.getClassName(currentUserId);
+        if(className == null){
+             className="";
         }
+
+
         //检查用户是否已经提交过了
         Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
         if(member){
@@ -480,6 +482,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             questionnaire = questionnaireMapper.selectQuestionnaireById(questionnaireId);
         }
         log.info("total:{}",(int) ((total.doubleValue()/questionnaire.getTotalScore())*100));
+
         UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("questionnaire_id",questionnaireId)
                 .setSql("score = score+"+total.doubleValue())
@@ -498,6 +501,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                         .setUserId(currentUserId)
         );
         log.info("creatorName,",questionnaire.getCreatorName());
+
         SAnswerSheetVo sAnswerSheetVo = BeanUtil.copyProperties(answerSheet, SAnswerSheetVo.class);
         stringRedisTemplate.opsForList().leftPush(ANSWER_SHEET_PREFIX+currentUserId,JSONUtil.toJsonStr(     sAnswerSheetVo.setCreatorName(questionnaire.getCreatorName())));
         //redis 缓存
@@ -508,8 +512,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 .setRealName(currentUser.getUser().getRealName())
                 .setSuggestion(judgeUtil.judgeSuggestion(total.intValue()))
                 .setTotalScore(total.intValue())
-                .setAnswerSheetId(answerSheet.getId())
-                .setClassName(className);
+                .setClassName(className)
+                .setAvatar(currentUser.getUser().getAvatar())
+                .setAnswerSheetId(answerSheet.getId());
         //存储回答过的问卷的id 和答卷
         stringRedisTemplate.opsForHash().putIfAbsent(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString(), JSONUtil.toJsonStr(answerSheetVO));
         stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
@@ -538,9 +543,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                             setAvatar(currentUser.getUser().getAvatar())
                             .setScore((int) ((total.doubleValue()/questionnaire.getTotalScore())*100))
                             .setUserId(currentUserId)
-                            .setRealName(currentUser.getUser().getRealName())
                             .setCompletedAt(LocalDateTime.now())
-                            .setClassName(className)
                             .setTotalSize(1)
                     );
                 }
@@ -595,9 +598,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //  检查问卷是否填写过
         Map<String,Object> map = new HashMap<>();
         //  获取用户角色 : 判断是不是学生
-        List<Long> userRole = userMapper.getUserRole(currentUserId);
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
         boolean flag=false;
-        for(Long roleId : userRole){
+        for(Integer roleId : userRole){
             if(RoleEnum.STUDENT.getRoleName().equals(RoleEnum.getByRoleId(roleId.intValue()).getRoleName())){
                 flag=true;
             }

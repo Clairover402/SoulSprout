@@ -13,7 +13,7 @@ public interface UserMapper extends BaseMapper<User>{
 
     String getClassName(@Param("user_id") Long userId);
 
-    List<Long> getUserRole(@Param("user_id") Long userId);
+    List<Integer> getUserRole(@Param("user_id") Long userId);
 
 }
 
