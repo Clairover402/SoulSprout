@@ -178,7 +178,18 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         HealthDetailVO healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetailVO.class, id -> healthDetailMapper.getHealthDetail(currentUserId), 7L, TimeUnit.DAYS);
         if(healthDetail == null) {
             //没有健康详情，返回空数据
-            return Result.ok(new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
+            PageDTO<HealthDetailVO> pageDTO = new PageDTO<>();
+            pageDTO.setRows(Collections.emptyList());
+            pageDTO.setTotalPage(0L);
+            pageDTO.setTotal(0L);
+            HealthDetailVO healthDetailVO = new HealthDetailVO();
+
+            return Result.ok(
+                    new HashMap<String,Object>(){{
+                        put("pageDTO",pageDTO);
+                        put("healthDetail",healthDetailVO);
+                    }}
+            );
         }
         //处理参数
         if(!accessPage(pageNum,pageSize) ){
