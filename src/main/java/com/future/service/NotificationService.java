@@ -19,7 +19,7 @@ public interface NotificationService {
      * @param relatedId
      * @param content
      */
-    void sendComment(Long receiverId,Long relatedId,String content);
+    void sendComment(Integer targetTypeId,Long receiverId,Long relatedId,String content);
     /**
      * 通知心理调查问卷
      */

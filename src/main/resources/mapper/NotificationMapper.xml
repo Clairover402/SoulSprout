@@ -69,7 +69,7 @@
         u.username as userName,
         nfc.content as content,
         c.id as commentId,
-        c.article_id as articleId,
+        c.target_id as targetId,
         a.title as title,
         nfc.notification_type as type,
         nfc.user_id as receiverId,
@@ -237,34 +237,44 @@
         where nfc.notification_type = '点赞'
         and nfc.id = #{notificationId}
     </select>
-    <select id="selectComentNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
+    <select id="selectCommentNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,
         u.avatar as avatar,
         u.username as userName,
         nfc.content as content,
         c.id as commentId,
-        c.article_id as articleId,
-        a.title as title,
+        c.target_id as targetId,
+        -- 动态选择标题来源
+        case
+        when #{targetTypeId} = ${@com.future.allUtils.enums.TargetTypeEnum@ARTICLE.getTargetTypeId()} then a.title  -- 文章类型
+        when #{targetTypeId} = ${@com.future.allUtils.enums.TargetTypeEnum@MEDIA_RESOURCE.getTargetTypeId()} then mr.title  -- 媒体资源类型
+        else null
+        end as title,
         nfc.notification_type as type,
         nfc.user_id as receiverId,
         nfc.id as notificationId,
         nfc.created_at as createdAt,
-        -- 父评论内容：只有当 parentId != 0 时才有（即子评论才有父评论）
+        -- 父评论内容（子评论时才有）
         case
         when c.parent_id != 0 then parent_c.content
         else null
         end as parentContent,
-        -- 当前评论内容（无论是顶级还是子评论，都是 c.content）
         c.content as sonContent
         from notification as nfc
         inner join user as u on nfc.operator = u.id
         left join comment as c on nfc.related_id = c.id
         left join comment as parent_c on c.parent_id = parent_c.id
-        left join article as a on c.article_id = a.id
+        -- 关联文章表（仅文章类型时有效）
+        left join article as a on #{targetTypeId} = ${@com.future.allUtils.enums.TargetTypeEnum@ARTICLE.getTargetTypeId()}
+        and c.target_id = a.id
+        -- 关联媒体资源表（仅媒体资源类型时有效）
+        left join media_resource as mr on #{targetTypeId} = ${@com.future.allUtils.enums.TargetTypeEnum@MEDIA_RESOURCE.getTargetTypeId()}
+        and c.target_id = mr.id
         where nfc.notification_type = '评论'
         and nfc.id = #{notificationId}
     </select>
+
     <select id="selectMarkNotificationDTOById" resultType="com.future.domain.DTO.NotificationDTO">
         select
         u.id as userId,

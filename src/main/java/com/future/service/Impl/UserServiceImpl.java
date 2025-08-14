@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
@@ -145,9 +146,18 @@ public class UserServiceImpl implements UserService {
                     UserDTO dto = new UserDTO();
                     dto.setAccount(user.getAccount());
                     dto.setEmail(user.getEmail());
-                    RoleEnum roleEnum = RoleEnum.getByRoleId(user.getRole());
-                    if (roleEnum != null) {
-                        dto.setRole(roleEnum.getRoleName());
+                    List<Integer> roleIds = userMapper.getUserRole(user.getId());
+
+                    if (roleIds != null && !roleIds.isEmpty()) {
+                        // 转换所有角色ID为角色名称
+                        List<String> roleNames = new ArrayList<>();
+                        for (Integer roleId : roleIds) {
+                            RoleEnum roleEnum = RoleEnum.getByRoleId(roleId);
+                            if (roleEnum != null) {
+                                roleNames.add(roleEnum.getRoleName());
+                            }
+                        }
+                        dto.setRoles(roleNames);
                     }
 
                     StudentClassVO studentClass = studentClassMapper.selectStudentClass(user.getId());

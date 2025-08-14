@@ -458,9 +458,17 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         Long currentUserId = currentUser.getUser().getId();
         //2.获取用户的班级
         String className="";
-        if(currentUser.getUser().getRole().equals(RoleEnum.STUDENT)){
-            className = userMapper.getClassName(currentUserId);
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+
+        if (userRole != null && !userRole.isEmpty()) {
+            for(Integer roleId:userRole){
+                RoleEnum roleEnum = RoleEnum.getByRoleId(roleId);
+                if(roleEnum.getRoleName().equals(RoleEnum.STUDENT)){
+                    className = userMapper.getClassName(currentUserId);
+                }
+            }
         }
+
         //检查用户是否已经提交过了
         Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
         if(member){
@@ -595,9 +603,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //  检查问卷是否填写过
         Map<String,Object> map = new HashMap<>();
         //  获取用户角色 : 判断是不是学生
-        List<Long> userRole = userMapper.getUserRole(currentUserId);
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
         boolean flag=false;
-        for(Long roleId : userRole){
+        for(Integer roleId : userRole){
             if(RoleEnum.STUDENT.getRoleName().equals(RoleEnum.getByRoleId(roleId.intValue()).getRoleName())){
                 flag=true;
             }

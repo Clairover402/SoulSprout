@@ -62,6 +62,7 @@ public class CommentServiceImpl implements CommentService {
 
         // 转换DTO到实体类
         Comment comment = new Comment();
+        comment.setTargetId(commentDTO.getTargetId());
         comment.setTargetType(commentDTO.getTargetType());
         comment.setParentId(commentDTO.getParentId());
         comment.setContent(commentDTO.getContent());
@@ -72,21 +73,28 @@ public class CommentServiceImpl implements CommentService {
         int result = commentMapper.insert(comment);
         if(result>0)
         {
+            // 情况1：当前评论是回复（存在父评论）
             if(comment.getParentId()!=0)
             {
+                // 发送通知：告知父评论作者“有人回复了你的评论”
+                // 参数说明：
+                // 1. parentComment.getUserId()：被通知人ID（父评论作者）
+                // 2. comment.getId()：当前评论ID（关联的评论）
+                // 3. "回复了你的评论"：通知内容
                 Comment comment1 = commentMapper.selectById(comment.getParentId());
-                notificationService.sendComment(comment1.getUserId(),comment.getId(),"回复了你的评论");
+                notificationService.sendComment(TargetTypeEnum.COMMENT.getTargetTypeId(),comment1.getUserId(),comment.getId(),"回复了你的评论");
             }else{
+                // 情况2：当前评论是顶级评论（非回复），根据被评论对象类型发送通知
                 // 根据目标类型发送不同的通知
                 if (comment.getTargetType().equals(TargetTypeEnum.ARTICLE.getTargetTypeId())) { // 文章
                     Article article = articleMapper.selectById(comment.getTargetId());
                     if (article != null) {
-                        notificationService.sendComment(article.getAuthorId(), comment.getId(), "评论了你的文章");
+                        notificationService.sendComment(TargetTypeEnum.ARTICLE.getTargetTypeId(),article.getAuthorId(), comment.getId(), "评论了你的文章");
                     }
                 } else if (comment.getTargetType().equals(TargetTypeEnum.MEDIA_RESOURCE.getTargetTypeId())) { // 媒体资源
                      MediaResource mediaResource = mediaResourceMapper.selectById(comment.getTargetId());
                      if (mediaResource != null) {
-                         notificationService.sendComment(mediaResource.getUploaderId(), comment.getId(), "评论了你的媒体资源");
+                         notificationService.sendComment(TargetTypeEnum.MEDIA_RESOURCE.getTargetTypeId(),mediaResource.getUploaderId(), comment.getId(), "评论了你的媒体资源");
                      }
                 }
                 // 可添加其他类型
