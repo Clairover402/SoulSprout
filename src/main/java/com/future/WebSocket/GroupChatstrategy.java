@@ -53,7 +53,6 @@ public class GroupChatstrategy implements Chatstrategy {
             // 1. 先保存消息到数据库和缓存
             MessageDTO messageDTO = new MessageDTO();
             BeanUtils.copyProperties(message, messageDTO);
-            messageDTO.setId(message.getId());
             messageDTO.setSenderName(user.getUsername());
             messageDTO.setSenderAvatar(user.getAvatar());
             messageService.saveChatMessage(messageDTO);

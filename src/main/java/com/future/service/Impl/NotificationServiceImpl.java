@@ -50,7 +50,7 @@ public class NotificationServiceImpl implements NotificationService {
             String s = objectMapper.writeValueAsString(message);
             session.sendMessage(new TextMessage(s));
         } catch (Exception e) {
-            throw new RuntimeException("消息处理失败" + e);
+           log.error("消息处理失败"+e);
         }
     }
 
