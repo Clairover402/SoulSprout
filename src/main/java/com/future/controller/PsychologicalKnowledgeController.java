@@ -72,6 +72,13 @@ public class PsychologicalKnowledgeController {
    }
 
 
+   @GetMapping("/getById/{pageNum}/{pageSize}")
+   @ApiOperation("获取自个的心理知识")
+   public Result getById(@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
+       return psychologicalKnowledgeService.getMyKnowledge(pageNum,pageSize);
+   }
+
+
 
 
 
