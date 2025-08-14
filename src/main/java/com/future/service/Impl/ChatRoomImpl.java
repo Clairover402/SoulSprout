@@ -3,12 +3,10 @@ package com.future.service.Impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
-import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
-import com.future.domain.DTO.MembersDTO;
 import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.*;
 import com.future.service.ChatMemberService;
@@ -17,11 +15,9 @@ import com.future.service.ChatRoomService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Time;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -88,11 +84,19 @@ public class ChatRoomImpl implements ChatRoomService {
      */
     @Override
     @Transactional
-    public Result getOrCreatePrivateChatRoom(Long userIdB) {
+    public Result getOrCreatePrivateChatRoom(String userIdB1) {
         try {
+            if(userIdB1==null||userIdB1.trim().isEmpty())
+            {
+                return Result.fail("私聊用户id为空");
+            }
+            Long userIdB=Long.valueOf(userIdB1);
             Long currentUserId = SecurityUtils.getCurrentUserId();
             User user1=userMapper.selectById(currentUserId);
             User user = userMapper.selectById(userIdB);
+            if (user1== null) {
+                return Result.fail("当前用户不存在"); // 提前阻断
+            }
             if (user == null) {
                 return Result.fail("用户不存在");
             }
@@ -130,7 +134,7 @@ public class ChatRoomImpl implements ChatRoomService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result creatChatRoom( Long classId) {
+    public Result creatChatRoom(Long classId) {
         try {
             Long userId=SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(userId);
@@ -138,18 +142,18 @@ public class ChatRoomImpl implements ChatRoomService {
             {
                 return Result.fail("请先登录");
             }
+            if(classId==null)
+            {
+                return Result.fail("班级创造失败");
+            }
             List<Integer> roles = chatRoomMapper.selectUserRole(userId);
             if(!roles.contains(2))
             {
                 return Result.fail("仅老师创建班级");
             }
-            if(classId==null)
-            {
-                return Result.fail("班级创建失败");
-            }
             LambdaQueryWrapper<ChatRoom> chatRoomLambdaQueryWrapper=new LambdaQueryWrapper<>();
             chatRoomLambdaQueryWrapper.eq(ChatRoom::getClassId,classId);
-            ChatRoom chatRoom1 = chatRoomMapper.selectById(chatRoomLambdaQueryWrapper);
+            ChatRoom chatRoom1 = chatRoomMapper.selectOne(chatRoomLambdaQueryWrapper);
             if(chatRoom1!=null)
             {
                 Long roomId=chatRoom1.getId();
@@ -160,6 +164,10 @@ public class ChatRoomImpl implements ChatRoomService {
             }
             List<Long> usersId = roomMemberMapper.selectUserIdByClassId(classId);
             String className = chatRoomMapper.selectClassName(classId);
+            if(usersId==null)
+            {
+                usersId=new ArrayList<>();
+            }
             if(!usersId.contains(userId))
             {
                 usersId.add(userId);
@@ -176,6 +184,7 @@ public class ChatRoomImpl implements ChatRoomService {
             return Result.ok(resultMap);
         }catch (Exception e)
         {
+            log.error("创建班级及班级群聊失败", e);
             return Result.fail("创建班级及班级群聊失败");
         }
     }
@@ -187,7 +196,7 @@ public class ChatRoomImpl implements ChatRoomService {
         List<Integer> roles = chatRoomMapper.selectUserRole(currentUserId);
         if(!roles.contains(2))
         {
-            return Result.ok("非教师没有权限");
+            return Result.fail("非教师没有权限");
         }
         List<Class> classes=chatRoomMapper.classListByteacherId(currentUser.getUser().getId());
         if(classes==null||classes.isEmpty())
@@ -197,14 +206,16 @@ public class ChatRoomImpl implements ChatRoomService {
         return Result.ok(classes);
     }
     @Override
-    public Result creatCounselingroom(Long userId) {
+    public Result creatCounselingroom(String userId1) {
         try {
+            if(userId1==null||userId1.trim().isEmpty())
+            {
+                return Result.fail("用户id为空");
+            }
+            Long userId=Long.valueOf(userId1);
             Long currentUserId = SecurityUtils.getCurrentUserId();
             User user = userMapper.selectById(userId);
             List<Integer> roles = chatRoomMapper.selectUserRole(userId);
-            if (user == null) {
-                return Result.fail("用户不存在");
-            }
             if (currentUserId.equals(userId)||!roles.contains(3)) {
                 return Result.fail("请选择心理医生");
             }
@@ -244,7 +255,7 @@ public class ChatRoomImpl implements ChatRoomService {
         List<PeopleDTO> peoples= psychologistUsers.stream()
                 .map(user -> new PeopleDTO(
                         user.getAvatar(),   // 映射 avatar
-                        user.getId(),       // 映射 id -> userId
+                        user.getId().toString(),       // 映射 id -> userId
                         user.getUsername(),  // 映射 username
                         user.getBio()
                 ))

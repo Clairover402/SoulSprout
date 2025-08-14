@@ -13,15 +13,15 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class NotificationDTO{
-    private Long notificationId;
-    private Long userId;//点赞/评论/收藏的用户id
+    private String notificationId;
+    private String userId;//点赞/评论/收藏的用户id
     private String userName;
     private String avatar;
     private String content;//通知的内容
-    private Long articleId;
-    private Long commentId;
+    private String targetId;
+    private String commentId;
     private String title;
-    private Long receiverId;
+    private String receiverId;
     private Date createdAt;
     private String parentContent;
     private String sonContent;

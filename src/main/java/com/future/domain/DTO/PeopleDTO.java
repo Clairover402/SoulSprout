@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PeopleDTO {
     private String avatar;
-    private Long userId;
+    private String userId;
     private String username;
     private String bio;
 }

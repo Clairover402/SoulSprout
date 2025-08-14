@@ -23,7 +23,7 @@ public class ChatRoomController {
      * @return
      */
     @PostMapping("/insertPrivateChat")
-    Result insertChatRoom(@RequestParam("userId") Long userId) {
+    Result insertChatRoom(@RequestParam("userId") String userId) {
         return roomService.getOrCreatePrivateChatRoom(userId);
     }
     /**
@@ -47,7 +47,7 @@ public class ChatRoomController {
      * 创建或获取心理咨询室
      */
     @PostMapping("/creatCounselingroom")
-    public Result creatCounselingroom(@RequestParam Long userId)
+    public Result creatCounselingroom(@RequestParam String userId)
     {
         return roomService.creatCounselingroom(userId);
     }

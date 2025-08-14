@@ -12,9 +12,9 @@ import java.util.List;
 
 @Mapper
 public interface CommentMapper extends BaseMapper<Comment> {
-    // 获取文章评论树（一级评论）
-    Page<CommentVO> getCommentsByArticle
-            (Page<CommentVO> page, @Param("articleId") Long articleId);
+    // 获取目标评论树（一级评论）
+    Page<CommentVO> getCommentsByTarget
+            (Page<CommentVO> page, @Param("targetId") Long targetId, @Param("targetType") Integer targetType);
     // 子评论查询方法
     Page<CommentVO> getChildComments(
             Page<CommentVO> page,

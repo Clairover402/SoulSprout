@@ -47,11 +47,6 @@ public class MediaResourceController {
         return mediaResourceService.deleteMedia(id);
     }
 
-    @ApiOperation("获取文件信息")
-    @GetMapping("/{id}")
-    public Result getMediaInfo(@PathVariable Long id) {
-        return mediaResourceService.getMediaInfo(id);
-    }
 
     @ApiOperation("获取所有用户的fileType")
     @PostMapping("/type")
@@ -94,9 +89,9 @@ public class MediaResourceController {
             .body((byte[]) result.getData());
     }
 
-    @ApiOperation("审核文件")
-    @PutMapping("/approve/{id}")
-    public Result approveMedia(@PathVariable Long id) {
-        return mediaResourceService.approveMedia(id);
+  @ApiOperation("按id查询单个媒体资源")
+    @GetMapping("/{id}")
+    public Result getMediaById(@PathVariable Long id) {
+        return mediaResourceService.getMediaInfo(id);
     }
 }

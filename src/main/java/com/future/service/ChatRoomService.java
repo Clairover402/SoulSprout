@@ -20,7 +20,7 @@ public interface ChatRoomService {
      * @param userIdB
      * @return
      */
-    Result getOrCreatePrivateChatRoom(Long userIdB);
+    Result getOrCreatePrivateChatRoom(String userIdB);
 
     /**
      * 创建群聊房间(基于班级)
@@ -31,7 +31,7 @@ public interface ChatRoomService {
     /**
      * 创建心理咨询室
      */
-    Result creatCounselingroom(Long userId);
+    Result creatCounselingroom(String userId);
     /**
      * 心理医生查看做心理咨询的用户的心理报告
      */

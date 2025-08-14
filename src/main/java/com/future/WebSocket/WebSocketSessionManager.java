@@ -93,7 +93,6 @@ public class WebSocketSessionManager {
         if (session != null && session.isOpen()) {
             String textMessage = objectMapper.writeValueAsString(messageDTO);
             session.sendMessage(new TextMessage(textMessage));
-            log.info("消息已发送给在线用户，userId:{}", userId);
         } else {
             log.info("用户离线，消息将存储为离线消息，userId:{}", userId);
         }
@@ -106,6 +105,7 @@ public class WebSocketSessionManager {
      * @param messageDTO 消息内容
      */
     public void broadcastToRoom(Long roomId, MessageDTO messageDTO) {
+        try{
         //获取聊天室成员
             String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
             Set<String> members = stringRedisTemplate.opsForSet().members(memberKey);
@@ -131,7 +131,7 @@ public class WebSocketSessionManager {
                 stringRedisTemplate.opsForSet().add(memberKey,array);
                 stringRedisTemplate.expire(memberKey, RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
             }
-
+            log.info("聊天室 {} 的成员列表: {}", roomId, members);
         for (Long memberId : userIds) {
             //排除发送者自己
             if (memberId.equals(messageDTO.getSenderId())) {
@@ -140,12 +140,16 @@ public class WebSocketSessionManager {
                 Runnable runnable = () -> {
                     try {
                         sendMessageToUser(memberId, messageDTO);
+                        log.info("消息已发送给在线用户，userId:{}", memberId);
                     } catch (IOException e) {
                         log.error("向用户发送消息失败，userId:{}", memberId, e);
                     }
                 };
                 //提交任务到线程池异步执行
                 chatMessagePool.execute(runnable);
-            }
+            }}catch (Exception e)
+        {
+            log.error("消息发送失败"+e);
+        }
         }
 }

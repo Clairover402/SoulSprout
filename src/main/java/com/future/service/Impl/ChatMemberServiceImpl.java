@@ -18,7 +18,6 @@ import com.future.service.ChatMemberService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import org.springframework.boot.autoconfigure.cache.CacheProperties;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +43,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     @Autowired
     private ObjectMapper objectMapper;
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveChatRoomMember(Long roomId, List<Long> userIds) {
             try {
                 if(roomId!=null&&userIds!=null&&!userIds.isEmpty()) {
@@ -63,7 +63,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                                 try {
                                     return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(user, roomId));
                                 } catch (JsonProcessingException e) {
-                                    throw new RuntimeException(e);
+                                    log.error("消息序列化失败"+e);
+                                    return null;
                                 }
 
                             })
@@ -77,10 +78,14 @@ public class ChatMemberServiceImpl implements ChatMemberService {
         }
 
     @Override
-    public Result getRoomMembers(Long roomId) {
+    public Result getRoomMembers(String roomId1) {
         try {
+            if (roomId1 == null || roomId1.trim().isEmpty()) {
+                return Result.fail("房间号不能为空");
+            }
+            Long roomId=Long.valueOf(roomId1);
             ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
-            if(roomId==null||chatRoom==null)
+            if(chatRoom==null)
             {
                 return Result.fail("当前聊天室不存在");
             }
@@ -99,7 +104,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                             try {
                                 return objectMapper.readValue(memberdto, MembersDTO.class);
                             } catch (JsonProcessingException e) {
-                                throw new RuntimeException(e);
+                                log.error("消息反序列化失败"+e);
+                                return null;
                             }
                         })
                         .filter(Objects::nonNull)
@@ -135,11 +141,19 @@ public class ChatMemberServiceImpl implements ChatMemberService {
 
     @Override
     @Transactional
-    public Result addRoomMember(Long roomId, List<Long> userIds) {
+    public Result addRoomMember(String roomId1, List<String> userIds1) {
         try {
-            if (roomId == null || userIds == null || userIds.isEmpty()) {
-                return Result.fail("参数无效");
+            if (roomId1 == null || roomId1.trim().isEmpty()) {
+                return Result.fail("房间号不能为空");
             }
+            if(userIds1==null||userIds1.isEmpty())
+            {
+                return Result.fail("添加的用户列表不能为空");
+            }
+            Long roomId=Long.valueOf(roomId1);
+            List<Long> userIds = userIds1.stream()
+                    .map(Long::valueOf)
+                    .collect(Collectors.toList());
             ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
             if (chatRoom == null) {
                 return Result.fail("聊天室不存在");
@@ -162,7 +176,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             if (existingUserIds.isEmpty()) {
                 List<Long>  Ids= roomMemberMapper.selectUserIdByRoomId(roomId);
                 //存入redis
-                if (Ids!= null) {
+                if (Ids!= null&&!Ids.isEmpty()) {
                     existingUserIds.addAll(Ids);
                     String[] array = userIds.stream()
                             .map(String::valueOf)
@@ -192,7 +206,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                             try {
                                 return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(userId, roomId));
                             } catch (JsonProcessingException e) {
-                                throw new RuntimeException(e);
+                                log.error("消息序列化失败"+e);
+                                return null;
                             }
                         })
                         .filter(Objects::nonNull)
@@ -207,12 +222,18 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     }
 
     @Override
-    public Result removeRoomMember(Long userId,Long roomId) {
+    public Result removeRoomMember(String userId1,String roomId1) {
         try {
-            if(userId==null||roomId==null)
+            if(userId1==null||userId1.trim().isEmpty())
             {
-                return Result.fail("参数不完整");
+                return Result.fail("删除用户Id为空");
             }
+            if(roomId1==null||userId1.trim().isEmpty())
+            {
+                return Result.fail("房间号为空");
+            }
+            Long roomId=Long.valueOf(roomId1);
+            Long userId=Long.valueOf(userId1);
             // 1. 校验权限（仅创建者可移除成员）
             ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
             if (chatRoom == null) {
@@ -344,7 +365,13 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     /**
      * 未加入聊天室用户列表
      */
-    public Result unJoinChatRoom(Long roomId, Integer pageNum, Integer pageSize) {
+    @Override
+    public Result unJoinChatRoom(String roomId1, Integer pageNum, Integer pageSize) {
+        if(roomId1==null||roomId1.trim().isEmpty())
+        {
+            return Result.fail("房间号为空");
+        }
+        Long roomId=Long.valueOf(roomId1);
         pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
         pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
         //加入聊天室的列表
@@ -367,7 +394,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
         Page<User> resultPage = userMapper.selectPage(userPage,userQueryWrapper);
         PageDTO<PeopleDTO> pageDTO = PageDTO.of(resultPage, user -> new PeopleDTO(
                 user.getAvatar(),   // PeopleDTO.avatar
-                user.getId(),       // PeopleDTO.userId
+                user.getId().toString(),       // PeopleDTO.userId
                 user.getUsername(), // PeopleDTO.username
                 user.getBio()       // PeopleDTO.bio
         ));
@@ -376,8 +403,14 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     /**
      * 获取聊天室成员数
      */
-    public Result memberCount(Long roomId)
+    @Override
+    public Result memberCount(String roomId1)
     {
+        if(roomId1==null||roomId1.trim().isEmpty())
+        {
+            return Result.fail("房间号为空");
+        }
+        Long roomId=Long.valueOf(roomId1);
         ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
         if(chatRoom==null)
         {
