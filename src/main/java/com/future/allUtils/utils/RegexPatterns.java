@@ -44,9 +44,9 @@ public class RegexPatterns {
     public static final String USERNAME_REGEX = "^[\\u4e00-\\u9fa5a-zA-Z0-9_]{2,16}$";
 
     /**
-     * 性别值校验：仅允许0（未知）、1（男）、2（女）
+     * 校验汉字性别：仅允许"未知"、"男"、"女"
      */
-    public static final String GENDER_REGEX = "^[012]$";
+    public static final String GENDER_CHINESE_REGEX = "^(未知|男|女)$";
 
     /**
      * 地址校验：1-100位，支持汉字、字母、数字、标点（逗号、句号、空格等）
