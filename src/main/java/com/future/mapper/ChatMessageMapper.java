@@ -3,9 +3,11 @@ package com.future.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.ChatMessage;
 import com.future.domain.DTO.MessageDTO;
+import org.apache.ibatis.annotations.MapKey;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
@@ -26,6 +28,11 @@ public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
                                            @Param("pageSize")Integer pageSize);
     void updateUnread(@Param("userId")Long userId,
                       @Param("roomId")Long roomId);
+    @MapKey("chat_room_id")
+    Map<Long, Integer> countUnreadBatch(
+            @Param("userId") Long userId,
+            @Param("roomIds") List<Long> roomIds
+    );
     Integer countUnreadOne(@Param("userId")Long userId,
                            @Param("chatRoomId")Long chatRoomId);
     List<Long> roomList(@Param("userId")Long userId);

@@ -44,6 +44,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     @Autowired
     private ObjectMapper objectMapper;
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveChatRoomMember(Long roomId, List<Long> userIds) {
             try {
                 if(roomId!=null&&userIds!=null&&!userIds.isEmpty()) {
@@ -63,7 +64,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                                 try {
                                     return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(user, roomId));
                                 } catch (JsonProcessingException e) {
-                                    throw new RuntimeException(e);
+                                    log.error("消息序列化失败"+e);
+                                    return null;
                                 }
 
                             })
@@ -99,7 +101,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                             try {
                                 return objectMapper.readValue(memberdto, MembersDTO.class);
                             } catch (JsonProcessingException e) {
-                                throw new RuntimeException(e);
+                                log.error("消息反序列化失败"+e);
+                                return null;
                             }
                         })
                         .filter(Objects::nonNull)
@@ -162,7 +165,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             if (existingUserIds.isEmpty()) {
                 List<Long>  Ids= roomMemberMapper.selectUserIdByRoomId(roomId);
                 //存入redis
-                if (Ids!= null) {
+                if (Ids!= null&&!Ids.isEmpty()) {
                     existingUserIds.addAll(Ids);
                     String[] array = userIds.stream()
                             .map(String::valueOf)
@@ -192,7 +195,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                             try {
                                 return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(userId, roomId));
                             } catch (JsonProcessingException e) {
-                                throw new RuntimeException(e);
+                                log.error("消息序列化失败"+e);
+                                return null;
                             }
                         })
                         .filter(Objects::nonNull)

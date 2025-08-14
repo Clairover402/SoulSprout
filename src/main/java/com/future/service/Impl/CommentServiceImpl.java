@@ -50,6 +50,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setCreatedAt(LocalDateTime.now());
         comment.setUserId(SecurityUtils.getCurrentUserId());
         int result = commentMapper.insert(comment);
+        /*
         if(result>0)
         {
             if(comment.getParentId()!=0)
@@ -60,7 +61,7 @@ public class CommentServiceImpl implements CommentService {
                 Article article = articleMapper.selectById(comment.getArticleId());
                 notificationService.sendComment(article.getAuthorId(),comment.getId(),"评论了你的文章");
             }
-        }
+        }*/
         return result > 0 ? Result.ok("评论添加成功") : Result.fail("评论添加失败");
     }
 

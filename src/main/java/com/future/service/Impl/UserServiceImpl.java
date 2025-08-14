@@ -272,7 +272,7 @@ public class UserServiceImpl implements UserService {
                 if (update != 1) {
                     throw new RuntimeException("恢复点赞记录失败");
                 }
-                if(existingLike.getTargetType().equals("文章")) {
+                /*if(existingLike.getTargetType().equals("文章")) {
                     Article article = articleMapper.selectById(existingLike.getTargetId());
                     if (article != null) {
                         Long authorId = article.getAuthorId();
@@ -292,7 +292,7 @@ public class UserServiceImpl implements UserService {
                         Long authorId = psychologicalKnowledge.getAuthorId();
                         notificationService.sendLike(authorId,existingLike.getTargetId(),"点赞了你的心理知识");
                     }
-                }
+                }*/
             }
         }
         // 3. 完全不存在记录，新增点赞
@@ -308,7 +308,7 @@ public class UserServiceImpl implements UserService {
                 throw new RuntimeException("点赞记录插入失败");
             }
             System.out.println(TargetTypeEnum.ARTICLE);
-            if(like.getTargetType().equals("文章"))
+           /* if(like.getTargetType().equals("文章"))
             {
                 Article article = articleMapper.selectById(like.getTargetId());
                 if(article!=null) {
@@ -328,7 +328,7 @@ public class UserServiceImpl implements UserService {
                     Long authorId = psychologicalKnowledge.getAuthorId();
                     notificationService.sendLike(authorId, like.getTargetId(), "点赞了你的心理知识");
                 }
-            }
+            }*/
         }
 
         // 4. 乐观锁更新目标对象的点赞数（无论新增还是恢复，都需要+1）
@@ -584,7 +584,7 @@ public class UserServiceImpl implements UserService {
                 if (update != 1) {
                     throw new RuntimeException("恢复收藏记录失败");
                 }
-                if(existingCollection.getTargetType().equals("文章")) {
+                /*if(existingCollection.getTargetType().equals("文章")) {
                     Article article = articleMapper.selectById(existingCollection.getTargetId());
                     if (article != null) {
                         Long authorId = article.getAuthorId();
@@ -596,7 +596,7 @@ public class UserServiceImpl implements UserService {
                     if(psychologicalKnowledge!=null) {
                         Long authorId = psychologicalKnowledge.getAuthorId();
                         notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的心理知识");
-                    }}
+                    }}*/
             }
             }
         // 3. 完全不存在记录，新增收藏
@@ -611,7 +611,7 @@ public class UserServiceImpl implements UserService {
             if (insert != 1) {
                 throw new RuntimeException("收藏记录插入失败");
             }
-            if(collection.getTargetType().equals("文章"))
+            /*if(collection.getTargetType().equals("文章"))
             {
                 Article article = articleMapper.selectById(collection.getTargetId());
                 if(article!=null) {
@@ -625,7 +625,7 @@ public class UserServiceImpl implements UserService {
                     Long authorId = psychologicalKnowledge.getAuthorId();
                     notificationService.sendMark(authorId, collection.getTargetId(), "收藏了你的心理知识");
                 }
-            }
+            }*/
         }
 
         try {

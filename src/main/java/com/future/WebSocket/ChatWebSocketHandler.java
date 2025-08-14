@@ -4,12 +4,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.MessageDTO;
 import com.future.domain.DTO.NotificationDTO;
 import com.future.domain.vo.NotificationType;
 import com.future.mapper.ChatRoomMemberMapper;
 import com.future.service.ChatMemberService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -18,6 +20,7 @@ import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.util.*;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -49,7 +52,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private ChatMemberService chatService;
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
-
+    @Autowired
+    @Qualifier("offlineMessageExecutor") // 指定使用离线消息线程池
+    private ExecutorService offlineExecutor;
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         // 获取用户id
@@ -65,11 +70,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         chatService.updateUserOnlineStatus(userId,1);
         String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + userId;
         stringRedisTemplate.opsForValue().set(onlineKey, "1", 30,TimeUnit.MINUTES);
-        //发送离线消息
+        //推送离线通知
         offNotification(NotificationType.Like.getDescription(),userId,session);
         offNotification(NotificationType.Comment.getDescription(),userId,session);
         offNotification(NotificationType.Mark.getDescription(),userId,session);
         offNotification(NotificationType.Question.getDescription(),userId,session);
+        //推送离线消息
+        offMessage(userId,session);
     }
     //处理离线消息，推送离线消息
         public void offNotification(String notificationType,Long userId,WebSocketSession session)
@@ -85,26 +92,106 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                             return objectMapper.readValue(typedTuple.getValue(), NotificationDTO.class);
                         } catch (JsonProcessingException e) {
                             log.error("解析zset失败" + e);
-                            throw new RuntimeException("解析消息失败");
+                            return null; // 解析失败的通知跳过
                         }
-                    }).collect(Collectors.toList());
-            //发送消息
-            try {
-                if(notificationDtos!=null&&!notificationDtos.isEmpty()) {
-                    for(NotificationDTO notificationDTO:notificationDtos) {
-                        String s = objectMapper.writeValueAsString(notificationDTO);
-                        session.sendMessage(new TextMessage(s));
-                        Thread.sleep(10);
-                    }
-                    //清除redis中的离线消息
-                    stringRedisTemplate.delete(offCommentNotification);
-                }
-            } catch (Exception e) {
-                log.error("发送失败"+e);
-                throw new RuntimeException("发送失败");
+                    })
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (notificationDtos.isEmpty()) {
+                log.info("用户{}无离线{}通知", userId, notificationType);
+                return;
             }
+            // 使用线程池异步推送每条通知
+            // 为避免并发问题，给session加同步锁
+            Object lock = new Object();
+            for (NotificationDTO notificationDTO : notificationDtos) {
+                // 提交任务到线程池
+                offlineExecutor.submit(() -> {
+                    try {
+                        if (!session.isOpen()) {
+                            log.warn("用户{}的WebSocket连接已关闭，无法推送通知", userId);
+                            return;
+                        }
+                        // 同步发送（避免多线程操作session导致异常）
+                        synchronized (lock) {
+                            String json = objectMapper.writeValueAsString(notificationDTO);
+                            session.sendMessage(new TextMessage(json));
+                        }
+                        log.info("用户{}的离线{}通知推送成功，通知ID:{}",
+                                userId, notificationType, notificationDTO.getUserId());
 
+                        // 4. 推送成功后，从ZSet中删除该通知（按value精确匹配）
+                        stringRedisTemplate.opsForZSet().remove(
+                                offCommentNotification,
+                                objectMapper.writeValueAsString(notificationDTO)
+                        );
+
+                    } catch (Exception e) {
+                        log.error("用户{}的离线{}通知推送失败，通知ID:{}",
+                                userId, notificationType, notificationDTO.getUserId(), e);
+                        // 可选：推送失败时将通知重新加入ZSet（需考虑重试次数，避免无限循环）
+                    }
+                });
+            }
         }
+    public void offMessage(Long userId,WebSocketSession session) {
+        //获取有离线消息的房间号
+        String offRoomKey=RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX+userId;
+        Set<Object> keys = stringRedisTemplate.opsForHash().keys(offRoomKey);
+        List<Long> roomIds = keys.stream()
+                .map(roomIdObj -> Long.parseLong(roomIdObj.toString()))
+                .collect(Collectors.toList());
+
+        if(keys==null||keys.isEmpty())
+        {
+            return;
+        }
+
+        //从redis中获取离线消息
+        for(Long roomId:roomIds) {
+            String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId + roomId;
+            List<String> messages = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
+            if (messages == null || messages.isEmpty()) {
+                return;
+            }
+            //反序列化消息列表
+            List<MessageDTO> messageList = messages.stream()
+                    .map(jsonstr -> {
+                        try {
+                            return objectMapper.readValue(jsonstr, MessageDTO.class);
+                        } catch (JsonProcessingException e) {
+                            log.error("消息反序列化失败");
+                            return null;
+                        }
+                    })
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (messageList.isEmpty()) {
+                return;
+            }
+            for (MessageDTO message : messageList) {
+                // 提交任务到线程池
+                offlineExecutor.submit(() -> {
+                    try {
+                        if (session.isOpen()) { // 确保连接未关闭
+                            String jsonMessage = objectMapper.writeValueAsString(message);
+                            session.sendMessage(new TextMessage(jsonMessage));
+                            log.info("离线消息推送成功，userId:{}, messageId:{}", userId, message.getId());
+
+                            //推送成功后，从Redis删除该离线消息
+                            stringRedisTemplate.opsForList().remove(offlineListKey, 1,
+                                    objectMapper.writeValueAsString(message));
+                        } else {
+                            log.warn("WebSocket连接已关闭，无法推送消息，userId:{}", userId);
+                        }
+                    } catch (Exception e) {
+                        log.error("离线消息推送失败，userId:{}, messageId:{}", userId, message.getId(), e);
+
+                    }
+                });
+            }
+        }
+    }
     /**
      *处理消息
      * @param session
