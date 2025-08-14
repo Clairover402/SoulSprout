@@ -21,12 +21,16 @@ import com.future.domain.vo.*;
 import com.future.mapper.AnswerSheetMapper;
 import com.future.mapper.HealthDetailMapper;
 import com.future.mapper.QuestionnaireResponseMapper;
+import com.future.mapper.UserMapper;
+import com.future.service.AdminService;
 import com.future.service.IAnswerSheetService;
+import com.future.service.UserService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 
 import lombok.extern.slf4j.Slf4j;
 
+import org.apache.ibatis.annotations.Param;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -57,6 +61,12 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Resource
     private CacheClient cacheClient;
+
+    @Resource
+    private AdminService adminService;
+
+    @Resource
+    private UserMapper userMapper;
 
 
     /**
@@ -228,42 +238,58 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     }
 
     /**
-     *  分页查询所有用户的健康详情
-     *  @param pageNum  页码
-     *  @param pageSize 每页条数
-     *  @return
+     *  获得所有用户的健康详情
      */
     @Override
-    public Result getHealthTable(Integer pageNum, Integer pageSize,String realName) {
-        // 启动分页查询
+    public Result getHealthTable(Integer pageNum, Integer pageSize,String studentName) {
+
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        //判断当前用户角色
+
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+        if(userRole == null||userRole.isEmpty() ){
+            return Result.fail("用户角色错误");
+        }
+        Long classIdByUserId = 0L;
+        if(!userRole.contains(3)){
+
+             classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+        }
+
         if(!accessPage(pageNum,pageSize)){
-            return Result.fail("页码或者每页大小传递错误");
+            return Result.fail("参数传递错误");
         }
-        PageHelper.startPage(pageNum, pageSize);
-        // 执行查询获取结果集
-        QueryWrapper<HealthDetail> queryWrapper = new QueryWrapper<>();
-        if(realName != null){
-            queryWrapper.like("real_name",realName);
+        int startIndex = (pageNum - 1) * pageSize;
+        int endIndex =  startIndex+pageSize-1;
+        //从redis中查
+
+
+        //从数剧库中查
+        Long finalClassIdByUserId = classIdByUserId;
+        List<HealthDetailVO> healthList = healthDetailMapper.getHealthList(new HashMap<String,Object>(){
+            {
+                put("start_index",startIndex);
+                put("page_size",pageSize);
+                put("real_name",studentName);
+                put("class_id", finalClassIdByUserId);
+            }
+        });
+
+        //总次数
+        Long healthCount = healthDetailMapper.getHealthCount(studentName,finalClassIdByUserId);
+        log.info("healthCount:{}",healthCount);
+        //总页数
+        Long totalPage = Math.round(Math.ceil((double) healthCount / pageSize));
+        log.info("totalPage:{}",totalPage);
+        if(healthList.isEmpty()){
+            return Result.ok(PageDTO.empty(new Page<>()));
         }
-        List<HealthDetail> healthDetails = healthDetailMapper.selectList(queryWrapper);
-        // 封装分页结果
-        List<HealthDetailVO> collect = healthDetails.stream().map(healthDetail -> {
-            Long size = stringRedisTemplate.opsForSet().size(USER_QUESTIONNAIRE_KEY + healthDetail.getUserId());
-            HealthDetailVO healthDetailVO = BeanUtil.copyProperties(healthDetail, HealthDetailVO.class);
-            if(size == null){
-                log.info("缓存出错了");
-                throw new RuntimeException();
-            }
-            if (size > 0) {
-                healthDetailVO.setAverageScore((int) (healthDetail.getScore() / size));
-            } else {
-                healthDetailVO.setAverageScore(healthDetailVO.getAverageScore());
-            }
-            return healthDetailVO;
-        }).collect(Collectors.toList());
-        PageInfo<HealthDetailVO> pageInfo = new PageInfo<>(collect);
-        log.info(JSONUtil.toJsonStr(pageInfo));
-        return Result.ok(pageInfo);
+        //分页
+        PageDTO<HealthDetailVO> pageDTO = new PageDTO<>();
+        pageDTO.setTotalPage(totalPage).setTotal(healthCount).setRows(healthList);
+
+
+        return Result.ok(pageDTO);
     }
     /**
      *  获得单个问卷的学生作答详情

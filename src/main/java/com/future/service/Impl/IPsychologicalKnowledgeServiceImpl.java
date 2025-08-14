@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.ObjectUtil;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -93,12 +94,15 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         log.info("knowledge :{}",knowledge);
         //4.redis缓存浏览量
         if(save){
+            stringRedisTemplate.opsForZSet().add(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, JSONUtil.toJsonStr(knowledge),knowledge.getId());
             stringRedisTemplate.opsForZSet().add(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(knowledge.getId()),0);
+            stringRedisTemplate.expire(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, 7L, TimeUnit.DAYS);
             return Result.ok("发布成功");
         }else {
             return Result.fail("发布失败");
         }
     }
+
 
     @Override
     public Result getKnowledge(Long id) {
@@ -225,10 +229,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
             // 无数据，返回空结果
             return  Result.ok("没有更多的数据");
         }
-        List<PsychologicalKnowledge> collect = records.stream().map(knowledge -> {
-            knowledge.setContent(Base64.decodeStr(knowledge.getContent()));
-            return knowledge;
-        }).collect(Collectors.toList());
+        List<PsychologicalKnowledge> collect = records.stream().peek(knowledge -> knowledge.setContent(Base64.decodeStr(knowledge.getContent()))).collect(Collectors.toList());
         page.setRecords(collect);
         log.info("kowledge :{}", records);
         // 4.有数据，转换

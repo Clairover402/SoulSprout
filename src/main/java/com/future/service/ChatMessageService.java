@@ -17,12 +17,12 @@ public interface ChatMessageService {
     /**
      * 获取聊天室历史消息(分页）
      */
-    Result getMessages(Long roomId, Long lastMessageId, Integer pageSize);
+    Result getMessages(String roomId, String lastMessageId, Integer pageSize);
     //未读消息操作
     /**
      * 获取用户在指定聊天室的未读消息
      */
-    Result getUnrendCountByRoom(Long roomId);
+    Result getUnrendCountByRoom(String roomId);
     /**
      * 获取用户所有聊天室的未读消息数(用户首页红点提示)
      */
@@ -30,5 +30,5 @@ public interface ChatMessageService {
     /**
      * 清零用户在指定聊天室的未读消息数(进入聊天室时调用)
      */
-    Result clearUnReadCount(Long roomId);
+    Result clearUnReadCount(String roomId);
 }

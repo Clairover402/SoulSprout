@@ -322,7 +322,6 @@ public class NotificationServiceImpl implements NotificationService {
                 pageDTO.setRows(notificationDTOS)    // 当前页数据
                         .setTotal(total)              // 总条数
                         .setTotalPage(totalPage);     // 总页数
-
                 //消息存入redis
                if(notificationDTOS!=null)
                {

@@ -23,8 +23,8 @@ public class ChatMessageController {
     @GetMapping("/getmessage")
     @ApiOperation("获取聊天室消息")
     public Result getMessages(
-            @RequestParam("roomId") Long roomId,
-            @RequestParam(value = "lastMessageId", required = false)Long lastMessageId,
+            @RequestParam("roomId") String roomId,
+            @RequestParam(value = "lastMessageId", required = false)String lastMessageId,
             @RequestParam(defaultValue = "20") Integer pageSize) {
         return messageService.getMessages(roomId, lastMessageId, pageSize);
     }
@@ -35,7 +35,7 @@ public class ChatMessageController {
      */
     @GetMapping("/unread-count")
     @ApiOperation("获取用户在指定聊天室的未读消息数")
-    public Result getUnreadCountByRoom( @RequestParam Long roomId) {
+    public Result getUnreadCountByRoom( @RequestParam String roomId) {
         return messageService.getUnrendCountByRoom(roomId);
     }
     /**
@@ -54,7 +54,7 @@ public class ChatMessageController {
      */
     @DeleteMapping("/clear-unread")
     @ApiOperation("清零用户在指定聊天室的未读消息数")
-    public Result clearUnReadCount( @RequestParam Long roomId) {
+    public Result clearUnReadCount( @RequestParam String roomId) {
         return messageService.clearUnReadCount(roomId);
     }
 

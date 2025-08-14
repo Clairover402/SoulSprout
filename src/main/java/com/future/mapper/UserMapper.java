@@ -17,6 +17,7 @@ public interface UserMapper extends BaseMapper<User>{
 
     List<Integer> getUserRole(@Param("user_id") Long userId);
 
+
 }
 
 
