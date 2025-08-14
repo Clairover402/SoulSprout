@@ -12,15 +12,15 @@ public interface ChatMemberService {
     /**
      * 获取聊天室成员列表
      */
-    Result getRoomMembers(Long roomId);
+    Result getRoomMembers(String roomId);
     /**
      * 向聊天室添加成员
      */
-    Result addRoomMember(Long roomId,List<Long>userIds);
+    Result addRoomMember(String roomId,List<String>userIds);
     /**
      * 从聊天室移除成员(群聊管理员功能）
      */
-    Result removeRoomMember(Long userId,Long roomId);
+    Result removeRoomMember(String userId,String roomId);
 
 
     //在线状态操作
@@ -36,7 +36,7 @@ public interface ChatMemberService {
      * 根据用户名查找用户
      */
     Result selectByusername(String username);
-    boolean checkUserInRoom(Long userId,Long roomId);
-    Result unJoinChatRoom(Long roomId, Integer pageNum, Integer pageSize);
-    Result memberCount(Long roomId);
+    boolean checkUserInRoom(Long  userId,Long roomId);
+    Result unJoinChatRoom(String roomId, Integer pageNum, Integer pageSize);
+    Result memberCount(String roomId);
 }
