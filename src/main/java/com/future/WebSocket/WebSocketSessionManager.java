@@ -134,13 +134,12 @@ public class WebSocketSessionManager {
             log.info("聊天室 {} 的成员列表: {}", roomId, members);
         for (Long memberId : userIds) {
             //排除发送者自己
-            if (memberId.equals(messageDTO.getSenderId())) {
+            if (memberId.equals(Long.valueOf(messageDTO.getSenderId()))) {
                 continue;
             }
                 Runnable runnable = () -> {
                     try {
                         sendMessageToUser(memberId, messageDTO);
-                        log.info("消息已发送给在线用户，userId:{}", memberId);
                     } catch (IOException e) {
                         log.error("向用户发送消息失败，userId:{}", memberId, e);
                     }

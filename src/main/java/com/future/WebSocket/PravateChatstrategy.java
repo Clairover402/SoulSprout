@@ -63,6 +63,8 @@ public class PravateChatstrategy implements Chatstrategy{
             BeanUtils.copyProperties(message, messageDTO);
             messageDTO.setSenderName(user.getUsername());
             messageDTO.setSenderAvatar(user.getAvatar());
+            messageDTO.setSenderId(senderId.toString());
+            messageDTO.setChatRoomId(roomId.toString());
             messageService.saveChatMessage(messageDTO);
             // 尝试实时发送消息给接收者
            webSocketSessionManager.broadcastToRoom(roomId,messageDTO);
