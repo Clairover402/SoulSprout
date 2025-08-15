@@ -42,6 +42,8 @@ public class GroupChatstrategy implements Chatstrategy {
     public void handleMessage(WebSocketSession session, ChatMessage message) {
         try {
             Long chatRoomId = message.getChatRoomId();
+            Long roomId=message.getChatRoomId();
+            Long senderId=message.getSenderId();
             Long userId = (Long) session.getAttributes().get("userId");
             User user = userMapper.selectById(userId);
             List<ChatRoomMember> chatRoomMembers = chatRoomMemberMapper.selectMembersByRoomId(chatRoomId);
@@ -55,6 +57,8 @@ public class GroupChatstrategy implements Chatstrategy {
             BeanUtils.copyProperties(message, messageDTO);
             messageDTO.setSenderName(user.getUsername());
             messageDTO.setSenderAvatar(user.getAvatar());
+            messageDTO.setSenderId(senderId.toString());
+            messageDTO.setChatRoomId(roomId.toString());
             messageService.saveChatMessage(messageDTO);
             //发送消息
             webSocketSessionManager.broadcastToRoom(chatRoomId, messageDTO);
