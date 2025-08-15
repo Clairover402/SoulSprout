@@ -99,13 +99,27 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize,idList);
         int total = idList.size();
         double pages = Math.ceil((double) total / pageSize);
-
+        Map<String, Object> map = new HashMap<>();
+        double dif =0;
+        double currentAverage = 0;
+        if(startIndex == 0 && idList.size()>=2){
+            QuestionnaireResponse questionnaireResponse = questionnaireResponses.get(0);
+            QuestionnaireResponse questionnaireResponse1 = questionnaireResponses.get(1);
+             dif = questionnaireResponse.getAverageScore() - questionnaireResponse1.getAverageScore();
+             currentAverage = questionnaireResponse.getAverageScore();
+        }
+        if(idList.size() ==1){
+             currentAverage = questionnaireResponses.get(0).getAverageScore();
+        }
         PageDTO<QuestionnaireResponse> pageDTO = new PageDTO<>();
         pageDTO.setTotal((long) total);
         pageDTO.setRows(questionnaireResponses);
         pageDTO.setTotalPage(Math.round(pages));
-        return Result.ok(pageDTO);
+        map.put("currentAverage", currentAverage);
+        map.put("dif", dif);
+        map.put("pageDTO", pageDTO);
 
+        return Result.ok(map);
     }
 
     @Override
@@ -158,29 +172,41 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         }
         //总次数
         Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        Long totalCount;
+        long totalCount =0L;
+        double dif=0;
+        int currentTotalScore = 0;
         if (members != null && !members.isEmpty()) {
-            totalCount = (long) members.size();
+            totalCount =  members.size();
         }else{
             List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
             if(answerSheets != null && !answerSheets.isEmpty()){
-                totalCount = (long) answerSheets.size();
+                totalCount =  answerSheets.size();
+
                 //重建缓存
                 stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
                 stringRedisTemplate.expire(USER_QUESTIONNAIRE_KEY+currentUserId,7, TimeUnit.DAYS);
             }else{
                 HashMap<String,Object> map = new HashMap<>();
-                map.put("page_size", new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
+                map.put("pageDTO", new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
                 map.put("healthDetail",healthDetail);
                 return Result.ok(map);
             }
         }
         //计算总页数
         Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
+        if(totalCount >=2 && startIndex == 0){
+            SAnswerSheetVo ans1= healthDetailList.get(0);
+            SAnswerSheetVo ans2 = healthDetailList.get(1);
+            dif = (1.0* (double)ans1.getScore()/ans2.getTotalScore()) -( 1.0*ans1.getScore()/ans2.getTotalScore());
+            currentTotalScore = ans1.getScore();
+        }
+
 
         PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
         pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
         Map<String ,Object> map = new HashMap<>();
+        map.put("dif",dif);
+        map.put("currentTotalScore",currentTotalScore);
         map.put("pageDTO",pageDTO);
         map.put("healthDetail",healthDetail);
         return Result.ok(map);
@@ -231,7 +257,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         });
 
         //总次数
-        Long healthCount = healthDetailMapper.getHealthCount(studentName,finalClassIdByUserId);
+        Long healthCount = healthDetailMapper.getHealthCount(studentName,finalClassIdByUserId,0);
+        //警告人数
+        Long warn = healthDetailMapper.getHealthCount(studentName, finalClassIdByUserId, 1);
+
+
         log.info("healthCount:{}",healthCount);
         //总页数
         Long totalPage = Math.round(Math.ceil((double) healthCount / pageSize));
@@ -242,9 +272,13 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         //分页
         PageDTO<HealthDetailVO> pageDTO = new PageDTO<>();
         pageDTO.setTotalPage(totalPage).setTotal(healthCount).setRows(healthList);
+        HashMap<String,Object> map = new HashMap<>();
+        map.put("pageDTO",pageDTO);
+        map.put("warn",warn);
 
 
-        return Result.ok(pageDTO);
+
+        return Result.ok(map);
     }
     /**
      *  获得单个问卷的学生作答详情
@@ -446,6 +480,8 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             }
         });
     }
+
+
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {
         return pageNum >= 1 && pageSize >= 1;
