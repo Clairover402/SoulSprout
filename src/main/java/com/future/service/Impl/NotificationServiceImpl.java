@@ -189,10 +189,9 @@ public class NotificationServiceImpl implements NotificationService {
                 stringRedisTemplate.opsForValue().increment(unReadKey);
                 stringRedisTemplate.expire(unReadKey, 1, TimeUnit.HOURS);
                 //消息存入redis
-                NotificationDTO notificationDTO1 = notificationMapper.selectMarkNotificationDTOById(notification.getId());
+                NotificationDTO notificationDTO1 = notificationMapper.selectQuestionNotificationDTOById(Long.valueOf(notification.getId()));
                 String unread = stringRedisTemplate.opsForValue().get(unReadKey);
-                Integer unreadCount = Integer.parseInt(unread);
-                notificationDTO1.setUnreadCount(unreadCount == null ? 0 : unreadCount);
+                notificationDTO1.setUnreadCount(unread == null ? 0 : Integer.parseInt(unread));
                 String notificatioKey = RedisCacheConstants.NOTIFICATION_MESSAGE + notification.getNotificationType() + ":" + notification.getUserId();
                 String jsonStr = JSONUtil.toJsonStr(notificationDTO1);
                 stringRedisTemplate.opsForZSet().add(notificatioKey, jsonStr, notification.getCreatedAt().getTime());

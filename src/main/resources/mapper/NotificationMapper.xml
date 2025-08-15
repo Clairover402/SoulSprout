@@ -81,7 +81,7 @@
         c.target_id as targetId,
         case
         when c.target_type = 1 then a.title
-        when c.target_type = 2 then m.title
+        when c.target_type = 3 then m.title
         else null
         end as title,
         nfc.notification_type as type,
@@ -100,7 +100,7 @@
         left join comment as c on nfc.related_id = c.id
         left join comment as parent_c on c.parent_id = parent_c.id
         left join article as a on c.target_type = 1 and c.target_id = a.id
-        left join media_resource as m on c.target_type = 2 and c.target_id = m.id
+        left join media_resource as m on c.target_type =3 and c.target_id = m.id
         where nfc.notification_type = '评论'
         and nfc.user_id = #{receiverId}
         order by nfc.created_at desc
