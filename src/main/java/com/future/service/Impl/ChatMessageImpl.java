@@ -54,10 +54,12 @@ public class ChatMessageImpl implements ChatMessageService {
             //消息存入数据库
             ChatMessage chatMessage1 = new ChatMessage();
             BeanUtils.copyProperties(chatMessage, chatMessage1);
+            chatMessage1.setSenderId(Long.valueOf(chatMessage.getSenderId()));
+            chatMessage1.setChatRoomId(Long.valueOf(chatMessage.getChatRoomId()));
             chatMessageMapper.insert(chatMessage1);
             Long messageId=chatMessage1.getId();
             chatMessage.setId(messageId.toString());
-            long roomId = Long.valueOf(chatMessage.getChatRoomId());
+            Long roomId = chatMessage1.getChatRoomId();
             //获取聊天室成员
             //从redis中
             String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
@@ -67,17 +69,17 @@ public class ChatMessageImpl implements ChatMessageService {
             }
             List<Long> userIds = members.stream()
                     .filter(Objects::nonNull)
-                    .map(Long::valueOf)
                     .filter(userId -> !userId.equals(chatMessage.getSenderId()))
+                    .map(Long::valueOf)
                     .collect(Collectors.toList());
             //redis未命中，从数据库中
             if (userIds.isEmpty()) {
-                userIds = roomMemberMapper.selectUserIdByRoomId(Long.valueOf(chatMessage.getChatRoomId())).stream()
-                        .filter(userId -> !userId.equals(chatMessage.getSenderId())) // 排除发送者
+                userIds = roomMemberMapper.selectUserIdByRoomId(roomId).stream()
+                        .filter(userId -> !userId.equals(Long.valueOf(chatMessage.getSenderId()))) // 排除发送者
                         .collect(Collectors.toList());
             }
             //批量添加用户的未读消息数据
-            chatMessageMapper.batchInsert(chatMessage1.getId(), chatMessage1.getChatRoomId(), userIds);
+            chatMessageMapper.batchInsert(messageId, roomId, userIds);
             //把消息存入redis
             String messagekey = RedisCacheConstants.CHAT_MESSAGE_PREFIX + roomId;
             String message = null;
@@ -379,7 +381,8 @@ public class ChatMessageImpl implements ChatMessageService {
             if (!isOnline) { // 离线（值为0）
                 // 离线用户：存储消息到离线列表
                 String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + receiverId+":"+roomId;
-                stringRedisTemplate.opsForList().leftPush(offlineListKey, JSONUtil.toJsonStr(message));
+                String s = objectMapper.writeValueAsString(message);
+                stringRedisTemplate.opsForList().leftPush(offlineListKey, s);
                 stringRedisTemplate.expire(offlineListKey, 7, TimeUnit.DAYS);
                 String offRoomListKey=RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX+receiverId;
                 stringRedisTemplate.opsForHash().put(offRoomListKey,String.valueOf(roomId),String.valueOf(System.currentTimeMillis()));

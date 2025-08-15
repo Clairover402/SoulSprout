@@ -13,8 +13,9 @@ import java.util.Map;
 
 @Mapper
 public interface HealthDetailMapper extends BaseMapper<HealthDetail> {
+    HealthDetailVO getHealthDetail(@Param("user_id") Long id);
 
     List<HealthDetailVO> getHealthList(Map<String,Object> map);
 
-    Long getHealthCount(@Param("real_name") String studentName,@Param("class_id") Long classId);
+    Long getHealthCount(@Param("real_name") String studentName,@Param("class_id") Long classId,@Param("warn") Integer warn);
 }

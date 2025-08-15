@@ -1,5 +1,6 @@
 package com.future.domain.vo;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.future.allUtils.utils.DateUtil;
 import com.future.domain.DTO.CacheQuestionDTO;
@@ -70,5 +71,10 @@ public class QuestionnaireVO {
      *  总分
      */
    private Integer totalScore;
+    /**
+     * 是否作答
+     */
+    @TableField(exist = false)
+    private int status;
 
 }

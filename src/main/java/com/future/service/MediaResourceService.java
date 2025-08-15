@@ -14,12 +14,13 @@ public interface MediaResourceService extends IService<MediaResource> {
     Result deleteMinioMedia(String fileType,String filePath);
     Result deleteMedia(Long id);
     Result getMediaInfo(Long id);
-    Result listByType(String fileType);
-    Result listByUser();
+    Result listByType(String fileType, Integer pageNum, Integer pageSize);
+    Result listByUser(Integer pageNum, Integer pageSize);
     Result downloadMedia(Long id);
-    Result approveMedia(Long id);
 
-    Result listByUserAndType(String fileType);
+    Result listByUserAndType(String fileType, Integer pageNum, Integer pageSize);
 
     Result uploadTODB(MediaResourceDTO mediaResourceDTO);
+
+    Result updateMediaById(Long id, MediaResourceDTO mediaResource);
 }

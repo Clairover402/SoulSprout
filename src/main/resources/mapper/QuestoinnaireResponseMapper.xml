@@ -16,6 +16,14 @@
         from questionnaire_response qr
         left join questionnaire q on qr.questionnaire_id = q.id
         left join user u on q.creator_id = u.id
+        <where>
+            <if test="ids != null and ids.size() > 0">
+                and qr.questionnaire_id in
+                <foreach collection="ids" item="id" open="(" close=")" separator=",">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
         order by q.start_at desc
         limit #{start_index}, #{page_size}
     </select>

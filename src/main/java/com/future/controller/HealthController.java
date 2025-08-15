@@ -53,6 +53,16 @@ public class HealthController {
     }
 
 
+    @GetMapping("/classStudents")
+    @ApiOperation("班级人数：心理医生是获取所有学生的人数")
+    public Result getClassStudents() {
+        return answerSheetService.getClassStudents();
+    }
+
+
+
+
+
 
 
 

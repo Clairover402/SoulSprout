@@ -50,20 +50,25 @@ public class MediaResourceController {
 
     @ApiOperation("获取所有用户的fileType")
     @PostMapping("/type")
-    public Result getByType(@RequestParam String fileType) {
-        return mediaResourceService.listByType(fileType);
+    public Result getByType(@RequestParam String fileType,
+                            @RequestParam(defaultValue = "1") Integer pageNum,
+                            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return mediaResourceService.listByType(fileType, pageNum, pageSize);
     }
 
     @ApiOperation("获取当前用户的所有文件类型")
     @GetMapping("/user")
-    public Result getByUser() {
-        return mediaResourceService.listByUser();
+    public Result getByUser(@RequestParam(defaultValue = "1") Integer pageNum,
+                            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return mediaResourceService.listByUser(pageNum, pageSize);
     }
 
     @ApiOperation("获取当前用户的fileType")
     @PostMapping("/userAndType")
-    public Result getByUserAndType(@RequestParam String fileType) {
-        return mediaResourceService.listByUserAndType(fileType);
+    public Result getByUserAndType(@RequestParam String fileType,
+                                  @RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+        return mediaResourceService.listByUserAndType(fileType, pageNum, pageSize);
     }
 
     @ApiOperation("下载文件")
@@ -93,5 +98,11 @@ public class MediaResourceController {
     @GetMapping("/{id}")
     public Result getMediaById(@PathVariable Long id) {
         return mediaResourceService.getMediaInfo(id);
+    }
+
+    @ApiOperation("当前用户按id修改媒体资源")
+    @PutMapping("/{id}")
+    public Result updateMediaById(@PathVariable Long id, @RequestBody MediaResourceDTO dto) {
+        return mediaResourceService.updateMediaById(id, dto);
     }
 }

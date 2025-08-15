@@ -234,7 +234,6 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         log.info("kowledge :{}", records);
         // 4.有数据，转换
         return Result.ok(PageDTO.pageConvert(page));
-
     }
     /**
      *  随机获取一个心理知识
@@ -278,5 +277,20 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
             return "来源不能为空";
         }
         return "success";
+    }
+
+    public  Result getMyKnowledge(Integer pageNum,Integer pageSize){
+           //1.获取当前用户
+           Long currentUserId = SecurityUtils.getCurrentUserId();
+           //2.查询
+           Page<PsychologicalKnowledge> page = new Page<>(pageNum, pageSize);
+           LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
+           wrapper.eq(PsychologicalKnowledge::getAuthorId,currentUserId);
+           //3.分页查询
+           page(page,wrapper);
+           List<PsychologicalKnowledge> records = page.getRecords();
+           records.forEach(knowledge -> knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
+           //4.返回
+           return Result.ok(PageDTO.pageConvert(page));
     }
 }

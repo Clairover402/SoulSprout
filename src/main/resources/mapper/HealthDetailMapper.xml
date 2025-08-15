@@ -24,6 +24,7 @@
             </if>
         </where>
         order by hd.completed_at desc
+
         limit #{start_index},#{page_size}
       </select>
     <select id="getHealthCount" resultType="java.lang.Long">
@@ -38,6 +39,25 @@
             <if test="class_id != null and class_id != 0">
                 and c.id = #{class_id}
             </if>
+        <if test = "warn == 1">
+            and     hd.score/hd.total_size > 60
+        </if>
         </where>
+    </select>
+    <select id="getHealthDetail" resultType="com.future.domain.vo.HealthDetailVO">
+        select
+        hd.id,
+        hd.total_size,
+        hd.completed_at,
+        hd.score,
+        c.class_name as className,
+        u.real_name as realName,
+        u.id  as userId,
+        u.avatar as avatar
+        from health_detail hd
+        left join user u  on u.id = hd.user_id
+        left join user_class uc on uc.user_id = hd.user_id
+        left join class c on c.id = uc.class_id
+        where hd.user_id = #{user_id}
     </select>
 </mapper>
