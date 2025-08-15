@@ -145,8 +145,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                    totalNum= userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue();
                 }
                 questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()).setTotalNum(totalNum));
-/*
-                List<Long> userIds = chatRoomMemberMapper.selectUserIdByclassName(className);
+
+                List<Long> userIds=new ArrayList<>();
                 if(className == null || "".equals(className)){
                     //如果班级名为空的话,通知所有用户填写调查问卷
                     QueryWrapper<UserClass> queryWrapper=new QueryWrapper<>();
@@ -157,12 +157,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 }else{
                     String[] split = className.split(",");
                     for(String s:split) {
-                        userIds= chatRoomMemberMapper.selectUserIdByclassName(s);
+                       List<Long> Ids= chatRoomMemberMapper.selectUserIdByclassName(s);
+                       userIds.addAll(Ids);
                     }
                 }
                 if(userIds!=null&&!userIds.isEmpty())
                     notificationService.sendQuestionnaire(userIds,questionnaire.getId(),
-                            "《"+questionnaire.getTitle()+"》："+questionnaire.getDescription());*/
+                            "《"+questionnaire.getTitle()+"》："+questionnaire.getDescription());
 
             }
         } catch (Exception e) {
