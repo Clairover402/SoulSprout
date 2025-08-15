@@ -22,6 +22,7 @@ import com.github.pagehelper.PageInfo;
 import kotlin.jvm.internal.Lambda;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -33,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
+import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
 import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
@@ -73,6 +75,7 @@ public class UserServiceImpl implements UserService {
     private PsychologicalKnowledgeMapper psychologicalKnowledgeMapper;
     @Autowired
     private MediaResourceMapper mediaResourceMapper;
+    private UserDetailsServiceAutoConfiguration userDetailsServiceAutoConfiguration;
 
 
     @Override
@@ -87,10 +90,7 @@ public class UserServiceImpl implements UserService {
         if(!dto.getEmail().matches(EMAIL_REGEX)){
             return Result.fail("邮箱格式有误");
         }
-        if(!dto.getPassword().matches(PASSWORD_REGEX)){
-            return Result.fail("密码格式有误,应为8-20位字母、数字、" +
-                    "特殊字符，至少包含大小写字母、数字、特殊字符中的两种");
-        }
+
 
         //校验验证码
         String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + dto.getEmail());
@@ -104,8 +104,13 @@ public class UserServiceImpl implements UserService {
 
         //逻辑删除用户 status=3
         user.setStatus(3);
+        user.setAccount(String.valueOf(user.getId()));
+        user.setEmail(String.valueOf(user.getId()));
         int i = userMapper.updateById(user);
 
+        //删除redis信息
+        cacheClient.deleteByPattern(LOGIN_USER_KEY + user.getId());
+        cacheClient.deleteByPattern(USER_INFO_PREFIX + user.getId());
         return i>0?Result.ok():Result.fail("注销失败");
     }
 

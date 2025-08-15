@@ -37,8 +37,8 @@ public class UserController {
     }
 
     @ApiOperation("注销账号")
-    @GetMapping("/deleteAccount")
-    public Result deleteAccount(UserLoginDTO dto) {
+    @PostMapping("/deleteAccount")
+    public Result deleteAccount(@RequestBody UserLoginDTO dto) {
         return userService.deleteAccount(dto);
     }
 
