@@ -1,6 +1,7 @@
 package com.future.controller;
 
 
+import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.*;
 import com.future.domain.Result;
 import com.future.service.UserService;
@@ -21,10 +22,25 @@ public class UserController {
     @GetMapping("getUserInfo")
     @ApiOperation("前端获取当前用户信息")
     public Result getUserInfo() {
-        return userService.getUserInfo();
+        // 获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+        if (userId == null) {
+            return Result.fail("请重新登录");
+        }
+        return userService.getUserInfo(userId);
     }
 
+    @ApiOperation("按id获取其他用户信息")
+    @GetMapping("/getOtherUserInfo/{id}")
+    public Result getUserInfo(@PathVariable Long id) {
+        return userService.getUserInfo(id);
+    }
 
+    @ApiOperation("注销账号")
+    @GetMapping("/deleteAccount")
+    public Result deleteAccount(UserLoginDTO dto) {
+        return userService.deleteAccount(dto);
+    }
 
     @ApiOperation("用户角色认证")
     @PostMapping("/roleCertification")

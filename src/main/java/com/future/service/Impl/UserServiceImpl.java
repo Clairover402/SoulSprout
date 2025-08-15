@@ -36,7 +36,7 @@ import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
 import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
-
+import static com.future.allUtils.utils.RegexPatterns.PASSWORD_REGEX;
 
 
 @Slf4j
@@ -74,6 +74,40 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private MediaResourceMapper mediaResourceMapper;
 
+
+    @Override
+    public Result deleteAccount(UserLoginDTO dto) {
+        User user = SecurityUtils.getCurrentUser().getUser();
+        if(user==null){
+            return Result.fail("请先登录");
+        }
+
+
+        //邮箱格式校验
+        if(!dto.getEmail().matches(EMAIL_REGEX)){
+            return Result.fail("邮箱格式有误");
+        }
+        if(!dto.getPassword().matches(PASSWORD_REGEX)){
+            return Result.fail("密码格式有误,应为8-20位字母、数字、" +
+                    "特殊字符，至少包含大小写字母、数字、特殊字符中的两种");
+        }
+
+        //校验验证码
+        String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + dto.getEmail());
+        if(!StringUtils.hasText(captcha)){
+            return Result.fail("验证码错误");
+        }
+        if(!captcha.equals(dto.getCaptcha())){
+            return Result.fail("验证码错误");
+        }
+
+
+        //逻辑删除用户 status=3
+        user.setStatus(3);
+        int i = userMapper.updateById(user);
+
+        return i>0?Result.ok():Result.fail("注销失败");
+    }
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -124,12 +158,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public Result getUserInfo() {
-        // 获取当前用户ID
-        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
-        if (userId == null) {
-            return Result.fail("请重新登录");
-        }
+    public Result getUserInfo(Long userId) {
 
         // 使用缓存工具类查询用户信息（解决缓存穿透）
         UserDTO userDTO = cacheClient.queryWithPassThrough(
@@ -189,6 +218,8 @@ public class UserServiceImpl implements UserService {
         }
         return Result.ok(userDTO);
     }
+
+
 
 
     @Override
