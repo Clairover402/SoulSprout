@@ -4,9 +4,11 @@ import com.future.domain.DTO.*;
 import com.future.domain.Result;
 
 public interface UserService {
+    Result deleteAccount(UserLoginDTO dto);
     Result roleCertification(RoleCertificationDTO dto);
 
-    Result getUserInfo();
+    Result getUserInfo(Long userId);
+
 
     Result updatePassword(PasswordDTO dto);
 
@@ -30,4 +32,6 @@ public interface UserService {
     Result quitClass(StudentClassAuthenticationDTO dto);
 
     Result updateUser(UserDTO userDTO);
+
+
 }
