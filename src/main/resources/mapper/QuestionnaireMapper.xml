@@ -124,12 +124,7 @@
             <if test="user_id != null and user_id != ''">
              and qn.creator_id = #{user_id}
             </if>
-            <if test="ids != null and ids.size() > 0">
-                and qn.id not in
-                <foreach collection="ids" item="id" open="(" close=")" separator=",">
-                    #{id}
-                </foreach>
-            </if>
+
         </where>
     </select>
     <select id="selectQuestionnaireVoForT" resultType="com.future.domain.vo.PageQuestionnaireVoForT">

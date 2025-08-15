@@ -110,6 +110,19 @@
         order by ans.completed_at desc
         limit #{start_index},#{page_size}
     </select>
+    <select id="getById" resultType="com.future.domain.vo.AnswerSheetVO">
+        select
+            ans.user_id,
+            ans.suggestion,
+            ans.total_score,
+            ans.completed_at,
+            u.avatar,
+            u.real_name
+            from answer_sheet ans
+        left join  user u  on  u.id = ans.user_id
+        where ans.user_id = #{id} and ans.questionnaire_id = #{qId}
+
+    </select>
 
 
 </mapper>

@@ -602,31 +602,13 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //  获取用户角色 : 判断是不是学生
         List<Integer> userRole = userMapper.getUserRole(currentUserId);
         boolean flag=false;
-        for(Integer roleId : userRole){
-            if(RoleEnum.STUDENT.getRoleName().equals(RoleEnum.getByRoleId(roleId.intValue()).getRoleName())){
-                flag=true;
-            }
+        if(userRole.contains(1) ){
+             flag=true;
         }
         //  从缓存中查询问卷信息
         QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
                 questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
-        //学生端逻辑 ： 判断是否做过了
-        if(flag){
-            Boolean member = stringRedisTemplate.opsForSet().isMember(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
-            log.info("member:{}",member);
-            if(BooleanUtil.isTrue(member)){
-                String jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString()).toString();
-                if(StrUtil.isNotBlank(jsonStr)){
-                    GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(jsonStr, GetAnswerSheetVO.class);
-                    map.put("answerSheetVO",answerSheetVO);
-                }else{
-                    AnswerSheet answerSheet = answerSheetMapper.selectOne(new LambdaQueryWrapper<AnswerSheet>().eq(AnswerSheet::getQuestionnaireId, questionnaireId).eq(AnswerSheet::getUserId, currentUserId));
-                    GetAnswerSheetVO getAnswerSheetVO = BeanUtil.copyProperties(answerSheet, GetAnswerSheetVO.class);
-                    map.put("answerSheetVO",getAnswerSheetVO);
-                }
-                map.put("msg","已提交");
-            }
-        }
+
         if(questionnaireVO == null){
             questionnaireVO = questionnaireMapper.selectQuestionnaireById(questionnaireId);
             log.info("questionnaireVO:{}",questionnaireVO);
@@ -634,6 +616,24 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 return Result.fail("问卷不存在");
             }
             cacheClient.setWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX+questionnaireId,questionnaireVO,CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
+        }
+        //学生端逻辑 ： 判断是否做过了
+        if(flag){
+            List<Long> finishedQID = cacheClient.getFinishedQID(currentUserId);
+
+            if(!finishedQID.isEmpty() && finishedQID.contains(questionnaireId)){
+
+                questionnaireVO.setStatus(1);
+                Object jsonStr = stringRedisTemplate.opsForHash().get(ANSWER_SHEET_PREFIX+ questionnaireId, currentUserId.toString());
+                if(ObjectUtil.isNotNull(jsonStr)){
+                    GetAnswerSheetVO answerSheetVO = JSONUtil.toBean(JSONUtil.toJsonStr(jsonStr), GetAnswerSheetVO.class);
+                    map.put("answerSheetVO",answerSheetVO);
+                }else{
+                    AnswerSheetVO byId = answerSheetMapper.getById(currentUserId,questionnaireId);
+                    GetAnswerSheetVO getAnswerSheetVO = BeanUtil.copyProperties(byId, GetAnswerSheetVO.class);
+                    map.put("answerSheetVO",getAnswerSheetVO);
+                }
+            }
         }
         //判断问卷是否截止 : 学生阻止 ，老师不阻止
         boolean before = questionnaireVO.getExpiredAt().isBefore(LocalDateTime.now());
@@ -662,24 +662,24 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(className==null){
             className="";
         }
-        Set<String> ids = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        List<Long> collect = ids.stream().map(Long::valueOf).collect(Collectors.toList());
+        List<Long> finishedQID = cacheClient.getFinishedQID(currentUserId);
         String finalClassName = className;
         List<PageQuestionnaireVOForS> list = questionnaireMapper.getByPage(new HashMap<String,Object>(){
             {
                 put("start_index",startIndex);
                 put("page_size",pageSize);
                 put("class_name", finalClassName);
-                put("ids",collect);
             }
         });
+        list.forEach(item->{
+           if(finishedQID.contains(item.getId()))  item.setStatus(1);
+        });
         log.info("list:{}",list);
-        log.info("ids:{}",ids);
+        log.info("ids:{}",finishedQID);
         //总条数
         Long count = questionnaireMapper.count(new HashMap<String,Object>(){
             {
                 put("class_name", finalClassName);
-                put("ids",collect);
                 put("publish_status",1);
             }
         });

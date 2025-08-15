@@ -5,7 +5,11 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.future.domain.AnswerSheet;
 import com.future.domain.Result;
+import com.future.mapper.AnswerSheetMapper;
+import com.future.service.IAnswerSheetService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -23,6 +27,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.future.allUtils.constants.RedisCacheConstants.CACHE_NULL_TTL_RANDOM;
+import static com.future.allUtils.constants.RedisConstants.USER_QUESTIONNAIRE_KEY;
 
 
 /**
@@ -43,6 +48,8 @@ public class CacheClient {
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+    @Resource
+    private AnswerSheetMapper answerSheetMapper;
 
     private static final String LOCK_PREFIX = "cache:lock:";
 
@@ -221,4 +228,32 @@ public class CacheClient {
         }
         return Collections.emptyList();
     }
+
+
+    /**
+     * 获取用户做的问卷的id
+     * @Param  Long userId
+     */
+    public List<Long> getFinishedQID(Long userId){
+        String key = USER_QUESTIONNAIRE_KEY + userId;
+        Set<String> members = stringRedisTemplate.opsForSet().members(key);
+        if( members ==null || members.isEmpty() ){
+            //查询数据库
+            List<Object> objects = answerSheetMapper.selectObjs(new LambdaQueryWrapper<AnswerSheet>().select(AnswerSheet::getQuestionnaireId).eq(AnswerSheet::getUserId, userId));
+            List<Long> questionnaireIds = objects.stream()
+                    .map(obj -> (Long) obj)
+                    .collect(Collectors.toList());
+            if( questionnaireIds.isEmpty()){
+                return Collections.emptyList();
+            }else{
+                //重建缓存
+                stringRedisTemplate.opsForSet().add(key,questionnaireIds.stream()
+                        .map(Object::toString)
+                        .toArray(String[]::new));
+                return questionnaireIds;
+            }
+        }
+        return members.stream().map(Long::parseLong).collect(Collectors.toList());
+    }
+
 }
