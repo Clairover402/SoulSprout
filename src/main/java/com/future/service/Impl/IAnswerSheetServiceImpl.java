@@ -34,6 +34,7 @@ import javax.annotation.Resource;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.PERSONAL_HEALTH_PREFIX;
@@ -90,6 +91,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         if(idList.isEmpty()){
             return Result.ok(PageDTO.empty(new Page<>()));
         }
+        log.info(idList.toString());
 
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("页码传递错误");
@@ -99,27 +101,13 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         List<QuestionnaireResponse> questionnaireResponses = questionnaireResponseMapper.selectByPage(startIndex, pageSize,idList);
         int total = idList.size();
         double pages = Math.ceil((double) total / pageSize);
-        Map<String, Object> map = new HashMap<>();
-        double dif =0;
-        double currentAverage = 0;
-        if(startIndex == 0 && idList.size()>=2){
-            QuestionnaireResponse questionnaireResponse = questionnaireResponses.get(0);
-            QuestionnaireResponse questionnaireResponse1 = questionnaireResponses.get(1);
-             dif = questionnaireResponse.getAverageScore() - questionnaireResponse1.getAverageScore();
-             currentAverage = questionnaireResponse.getAverageScore();
-        }
-        if(idList.size() ==1){
-             currentAverage = questionnaireResponses.get(0).getAverageScore();
-        }
+
         PageDTO<QuestionnaireResponse> pageDTO = new PageDTO<>();
         pageDTO.setTotal((long) total);
         pageDTO.setRows(questionnaireResponses);
         pageDTO.setTotalPage(Math.round(pages));
-        map.put("currentAverage", currentAverage);
-        map.put("dif", dif);
-        map.put("pageDTO", pageDTO);
 
-        return Result.ok(map);
+        return Result.ok(pageDTO);
     }
 
     @Override
@@ -165,16 +153,19 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 }
             });
             log.info("healthDetail:{}",healthDetailList);
-            //重建缓存
-            stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
-            //设置过期时间
-            stringRedisTemplate.expire(ANSWER_SHEET_PREFIX + currentUserId,7, TimeUnit.DAYS);
+            if(healthDetailList != null && !healthDetailList.isEmpty()){
+                //重建缓存
+                stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
+                //设置过期时间
+                stringRedisTemplate.expire(ANSWER_SHEET_PREFIX + currentUserId,7, TimeUnit.DAYS);
+            }else{
+                return Result.ok(PageDTO.empty(new Page<>()));
+            }
+
         }
         //总次数
         Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
         long totalCount =0L;
-        double dif=0;
-        int currentTotalScore = 0;
         if (members != null && !members.isEmpty()) {
             totalCount =  members.size();
         }else{
@@ -194,19 +185,10 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         }
         //计算总页数
         Long totalPages = Math.round(Math.ceil((double) totalCount / pageSize));
-        if(totalCount >=2 && startIndex == 0){
-            SAnswerSheetVo ans1= healthDetailList.get(0);
-            SAnswerSheetVo ans2 = healthDetailList.get(1);
-            dif = (1.0* (double)ans1.getScore()/ans2.getTotalScore()) -( 1.0*ans1.getScore()/ans2.getTotalScore());
-            currentTotalScore = ans1.getScore();
-        }
-
 
         PageDTO<SAnswerSheetVo> pageDTO = new PageDTO<>();
         pageDTO.setTotalPage(totalPages).setTotal(totalCount).setRows(healthDetailList);
         Map<String ,Object> map = new HashMap<>();
-        map.put("dif",dif);
-        map.put("currentTotalScore",currentTotalScore);
         map.put("pageDTO",pageDTO);
         map.put("healthDetail",healthDetail);
         return Result.ok(map);
@@ -366,31 +348,43 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Override
     public Result getNoted(Integer pageNum, Integer pageSize) {
-        //检查问卷参数
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+
+        // 分页查询
+        // 检查问卷参数
         if(!accessPage(pageNum, pageSize)){
             return Result .fail("参数传递错误");
         }
 
-        // 分页查询
         Page<HealthDetail> healthDetailPage = null;
-        try {
+        if(userRole.contains(3)){
+                healthDetailPage = healthDetailMapper.selectPage(
+                        new Page<>(pageNum, pageSize),
+                        new QueryWrapper<HealthDetail>()
+                                .orderByAsc("score")
+                                .lt( "score /total_size", 60)
+                );
+        }else{
+            Long classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+            List<Long> ids   = userClassMapper.selectList(new QueryWrapper<UserClass>().eq("class_id", classIdByUserId)).stream().map(UserClass::getUserId).collect(Collectors.toList());
             healthDetailPage = healthDetailMapper.selectPage(
                     new Page<>(pageNum, pageSize),
                     new QueryWrapper<HealthDetail>()
-                            .orderByAsc("score")
                             .lt( "score /total_size", 60)
+                            .in("user_id",ids)
             );
-        } catch (Exception e) {
-            log.error("分页查询重点关注学生失败", e);
-            return Result.fail("分页查询重点关注学生失败");
         }
+
+
+
+
 
         //  封装分页结果
         PageDTO<HealthDetail> pageDTO = new PageDTO<>();
         pageDTO.setRows(healthDetailPage.getRecords());
         pageDTO.setTotal(healthDetailPage.getTotal());
         pageDTO.setTotalPage(healthDetailPage.getPages());
-
 
         return Result.ok(pageDTO);
 

@@ -502,8 +502,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         );
         log.info("creatorName,",questionnaire.getCreatorName());
 
-        SAnswerSheetVo sAnswerSheetVo = BeanUtil.copyProperties(answerSheet, SAnswerSheetVo.class);
-        stringRedisTemplate.opsForList().leftPush(ANSWER_SHEET_PREFIX+currentUserId,JSONUtil.toJsonStr(     sAnswerSheetVo.setCreatorName(questionnaire.getCreatorName())));
         //redis 缓存
         GetAnswerSheetVO answerSheetVO = new GetAnswerSheetVO();
         answerSheetVO
@@ -515,9 +513,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 .setClassName(className)
                 .setAvatar(currentUser.getUser().getAvatar())
                 .setAnswerSheetId(answerSheet.getId());
+        SAnswerSheetVo sAnswerSheetVo1 = BeanUtil.copyProperties(answerSheetVO, SAnswerSheetVo.class);
+        sAnswerSheetVo1.setCreatorName(questionnaire.getCreatorName()).setTotalScore(questionnaire.getTotalScore()).setScore(total.intValue()).setCompletedAt(LocalDateTime.now());
         //存储回答过的问卷的id 和答卷
         stringRedisTemplate.opsForHash().putIfAbsent(ANSWER_SHEET_PREFIX + questionnaireId, currentUserId.toString(), JSONUtil.toJsonStr(answerSheetVO));
         stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
+        stringRedisTemplate.opsForList().leftPush(ANSWER_SHEET_PREFIX+currentUserId, JSONUtil.toJsonStr(answerSheetVO));
         //保存答案详情数据库中
         List<AnswerDetail> answerDetails = answerList.stream().map(answerDTO -> {
                 AnswerDetail answerDetail = new AnswerDetail();
