@@ -43,7 +43,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private BCryptPasswordEncoder bCryptPasswordEncoder;
     @Autowired
     private CacheClient cacheClient;
-
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
      */  @Override
@@ -296,8 +295,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Transactional
     public Result updateUserStatus(Long userId, Integer status) {
         // 1. 校验状态合法性
-        if (status != 0 && status != 1) {
-            return Result.fail("状态值必须为0（禁言）或1（正常）");
+        if (status != 0 && status != 1&&status!=2) {
+            return Result.fail("状态值必须为0（禁言）或1（正常）或2（禁用）");
         }
 
         // 2. 校验用户存在性
@@ -358,7 +357,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 若未提供新密码，保持原密码不变（避免覆盖为空）
             user.setPassword(existingUser.getPassword());
         }
-        if (user.getStatus() !=0 && user.getStatus() !=1){
+        if ((user.getStatus() !=0 && user.getStatus() !=1)||user.getStatus()==null){
             return Result.fail("状态值必须为0（禁用）或1（正常）");
         }
         user.setCreatedAt(existingUser.getCreatedAt());
@@ -377,6 +376,22 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Override
     public Long getClassIdByUserId(Long userId) {
         return baseMapper.getClassIdByUserId(userId);
+    }
+
+    @Override
+    public Result getClassNumByClassId(Long classId) {
+        if (classId==null||classId<=0){
+            return Result.fail("班级ID不能为空");
+        }
+        try {
+            Long studentCount = userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>()
+                    .eq(UserClass::getClassId,classId)
+                    .inSql(UserClass::getUserId,"select ur.user_id from user_role ur where ur.role_id=1"));
+            return  Result.ok(studentCount);
+        } catch (Exception e) {
+            log.error("查询班级人数失败", e);
+            return Result.fail("查询班级人数失败");
+        }
     }
 
     /**

@@ -647,6 +647,68 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
     }
 
+    @Override
+    public Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title) {
+        // 1. 校验标题参数
+        if (StringUtils.isEmpty(title)) {
+            return Result.fail("标题不能为空，请输入查询关键词");
+        }
+        // 校验作者ID
+        if (authorId == null || authorId <= 0) {
+            return Result.fail("作者ID无效，请提供有效的作者ID");
+        }
+
+        // 2. 构建缓存Key（包含作者ID、标题关键词、分页参数，确保唯一性）
+        long pageNum = page.getCurrent();
+        long pageSize = page.getSize();
+        String cacheKey = "article:author:" + authorId + ":title:" + title + ":page:" + pageNum + ":size:" + pageSize;
+
+        // 3. 先查缓存（复用项目现有缓存逻辑，如queryWithLogicalExpire）
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> null, 30L, TimeUnit.MINUTES  // 30分钟逻辑过期
+        );
+        if (cachedResult != null) {
+            return cachedResult;  // 缓存命中，直接返回
+        }
+
+        // 4. 缓存未命中，执行数据库分页查询
+        LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Article::getAuthorId, authorId)  // 按作者ID筛选
+                .like(Article::getTitle, title)      // 标题模糊匹配
+                .orderByDesc(Article::getCreatedAt); // 按创建时间倒序
+
+        IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
+        List<Article> articles = resultPage.getRecords();
+
+        // 5. 处理文章标签ID（复用现有标签关联逻辑）
+        if (!articles.isEmpty()) {
+            List<Long> articleIds = articles.stream()
+                    .map(Article::getId)
+                    .collect(Collectors.toList());
+
+            List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
+            Map<Long, List<Long>> articleTagMap = new HashMap<>();
+            for (ArticleTagVO vo : articleTagVOs) {
+                Long tagId = vo.getTagId();
+                if (tagId != null) {
+                    articleTagMap.computeIfAbsent(vo.getArticleId(), k -> new ArrayList<>())
+                            .add(tagId);
+                }
+            }
+
+            for (Article article : articles) {
+                article.setTagIds(articleTagMap.getOrDefault(article.getId(), Collections.emptyList()));
+            }
+        }
+
+        // 6. 结果存入缓存（设置逻辑过期，避免缓存与数据库数据长期不一致）
+        Result result = Result.ok(resultPage);
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        return result;
+    }
+
     private Result dbFallback(Long articleId) {
         Article article = articleMapper.selectById(articleId);
         if (article == null) {

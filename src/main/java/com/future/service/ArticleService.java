@@ -31,4 +31,5 @@ public interface ArticleService extends IService<Article> {
     Result deleteArticle(Long articleId);
 
     Result getArticleByArticleId(Long articleId);
+    Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title);
 }

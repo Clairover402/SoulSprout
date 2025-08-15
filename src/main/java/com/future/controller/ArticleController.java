@@ -140,4 +140,16 @@ public class ArticleController {
     public Result likeArticle(@PathVariable Long articleId) {
         return articleService.getArticleLikeCount(articleId);
     }
+    /**
+     * 根据作者ID和标题获取文章列表（分页）
+     */
+    @GetMapping("/author/{authorId}/title")
+    public Result getArticlesByAuthorIdAndTitle(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @PathVariable Long authorId,
+            @RequestParam String title) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByAuthorIdAndTitle(page, authorId, title);
+    }
 }
