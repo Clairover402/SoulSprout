@@ -1,25 +1,30 @@
 package com.future.service.Impl;
 
+import cn.hutool.core.lang.TypeReference;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
-import com.future.allUtils.utils.UploadUtils;
 import com.future.domain.DTO.MediaResourceDTO;
 import com.future.domain.MediaResource;
+import com.future.domain.Result;
 import com.future.domain.vo.MediaResourceVO;
 import com.future.exception.ServiceException;
-import com.future.domain.Result;
 import com.future.mapper.MediaResourceMapper;
 import com.future.service.MediaResourceService;
 import io.minio.*;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.InsufficientDataException;
-import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,43 +32,58 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
-
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
 public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, MediaResource> implements MediaResourceService {
-    @Autowired
-    private UploadUtils uploadUtils;
+    // 缓存键前缀常量
+    private static final String CACHE_MEDIA_INFO_KEY = "media:info:";       // 单个媒体信息缓存键前缀
+    private static final String CACHE_MEDIA_TYPE_KEY = "media:type:";     // 按类型分页缓存键前缀
+    private static final String CACHE_MEDIA_USER_KEY = "media:user:";     // 按用户分页缓存键前缀
+    private static final String CACHE_MEDIA_USER_TYPE_KEY = "media:user:type:"; // 按用户+类型分页缓存键前缀
+
     @Autowired
     private MinioClient minioClient;
     @Autowired
     private MediaResourceMapper mediaResourceMapper;
+    @Autowired // 注入缓存工具类
+    private CacheClient cacheClient;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
-    // 异常处理方法
+
+    // ---------------------- 通用转换方法 ----------------------
+    private MediaResourceVO convertToVO(MediaResource media) {
+        MediaResourceVO vo = new MediaResourceVO();
+        BeanUtils.copyProperties(media, vo);
+        return vo;
+    }
+
+    private List<MediaResourceVO> convertToVOList(List<MediaResource> mediaList) {
+        List<MediaResourceVO> voList = new ArrayList<>();
+        for (MediaResource media : mediaList) {
+            voList.add(convertToVO(media));
+        }
+        return voList;
+    }
+
+    // ---------------------- 异常处理/工具方法 ----------------------
     private void handleUploadException(Exception e, String bucketName, String objectName) {
-        // 1. 记录原始异常
-
         log.error("文件上传失败: {}", e.getMessage());
-        // 2. 尝试清理已上传的部分
         if (objectName != null) {
             try {
-                minioClient.removeObject(
-                        RemoveObjectArgs.builder()
-                                .bucket(bucketName)
-                                .object(objectName)
-                                .build()
-                );
+                minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
                 log.info("已清理未完成的上传: {}", objectName);
             } catch (Exception cleanupEx) {
                 log.error("清理上传文件失败: {}", cleanupEx.getMessage());
             }
         }
-
-        // 3. 转换特定异常类型
         if (e instanceof InsufficientDataException) {
             throw new ServiceException("上传数据不完整，请重试");
         } else if (e instanceof ErrorResponseException) {
@@ -81,7 +101,6 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         }
     }
 
-    // 辅助方法：获取文件扩展名
     private String getFileExtension(String filename) {
         if (filename == null || filename.lastIndexOf('.') == -1) {
             return "";
@@ -89,22 +108,23 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         return filename.substring(filename.lastIndexOf('.') + 1);
     }
 
-    // 辅助方法：生成唯一对象名
     private String generateObjectName(String extension) {
         String uuid = UUID.randomUUID().toString().replace("-", "");
-        return StringUtils.isNotBlank(extension) ?
-                uuid + "." + extension.toLowerCase() :
-                uuid;
+        return StringUtils.isNotBlank(extension) ? uuid + "." + extension.toLowerCase() : uuid;
     }
 
-    //只存minio作为预览
+    // ---------------------- 业务方法（带缓存逻辑） ----------------------
+
+    /**
+     * 1. 上传媒体到MinIO（无数据库存储，无缓存）
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result uploadMedia(MultipartFile file,int type) {
-        if (file.isEmpty()){
+    public Result uploadMedia(MultipartFile file, int type) {
+        if (file.isEmpty()) {
             return Result.fail("请选择文件");
         }
-        if (type != 1 && type != 2){
+        if (type != 1 && type != 2) {
             return Result.fail("请选择正确的文件类型");
         }
 
@@ -115,11 +135,9 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         String objectName = null;
 
         try {
-            // 1. 准备上传参数
             String fileExtension = getFileExtension(originalFilename);
             objectName = generateObjectName(fileExtension);
 
-            // 2. 使用 putObject 进行上传（SDK 内部自动处理分片）
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
@@ -129,10 +147,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
                             .build()
             );
 
-            // 3. 构建访问路径
             filePath = "http://47.110.147.12:19000/" + bucketName + "/" + objectName;
-
-            // 4.
             MediaResource media = new MediaResource();
             media.setFileName(originalFilename);
             media.setFilePath(filePath);
@@ -143,177 +158,258 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
             media.setDownloadCount(0);
             media.setCreatedAt(new Date());
 
-
             return Result.ok(convertToVO(media));
-
         } catch (Exception e) {
-            // 统一异常处理
             handleUploadException(e, bucketName, objectName);
             throw new ServiceException("文件上传失败: " + e.getMessage());
         }
     }
 
-
-
+    /**
+     * 2. 仅删除MinIO文件（无数据库操作，无缓存）
+     */
     @Override
-    public Result deleteMinioMedia(String fileType,String filePath) {
-
-        //  从MinIO删除文件
+    public Result deleteMinioMedia(String fileType, String filePath) {
         String bucketName = fileType.equals("图片") ? "picture" : "video";
         String objectName = filePath.substring(filePath.lastIndexOf("/") + 1);
 
         try {
-            minioClient.removeObject(
-                    RemoveObjectArgs.builder()
-                            .bucket(bucketName)
-                            .object(objectName)
-                            .build()
-            );
+            minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
         } catch (Exception e) {
             throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
         }
-
         return Result.ok();
     }
 
-    //TODO 视频图片文件插入数据库 类似于发布文章的逻辑
     /**
-     * 上传媒体资源信息到数据库（完整发布逻辑）
-     * 前提：文件已通过 uploadMedia 方法上传至 MinIO，且返回的 filePath 有效
+     * 3. 上传媒体到数据库（新增操作，删除用户相关缓存）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result uploadTODB(MediaResourceDTO mediaResourceDTO) {
-        // 1. 参数校验
-        if (mediaResourceDTO == null) {
-            throw new ServiceException("参数不能为空");
-        }
-        if (StringUtils.isBlank(mediaResourceDTO.getTitle())) {
-            throw new ServiceException("资源名称不能为空");
-        }
-        if (StringUtils.isBlank(mediaResourceDTO.getFilePath())) {
-            throw new ServiceException("文件路径不能为空，请先上传文件");
-        }
-        if (mediaResourceDTO.getFileType() == null) {
-            throw new ServiceException("文件类型不能为空");
+        // 参数校验
+        if (mediaResourceDTO == null || StringUtils.isBlank(mediaResourceDTO.getTitle())
+                || StringUtils.isBlank(mediaResourceDTO.getFilePath()) || mediaResourceDTO.getFileType() == null) {
+            throw new ServiceException("参数不完整，请检查后重试");
         }
 
-        // 2. 获取当前登录用户ID（上传者）
         Long uploaderId = SecurityUtils.getCurrentUserId();
         if (uploaderId == null) {
             throw new ServiceException("未获取到当前用户信息，请登录");
         }
 
-        // 3. 构建 MediaResource 实体（复制DTO属性并补充默认值）
-        MediaResource mediaResource = new MediaResource();
-        BeanUtils.copyProperties(mediaResourceDTO, mediaResource);
-
-        // 补充必要字段
-        mediaResource.setUploaderId(uploaderId);
-        mediaResource.setIsApproved(0); // 默认未审核
-        mediaResource.setDownloadCount(0);
-        mediaResource.setViews(0L); // 初始浏览量为0
-        mediaResource.setLikeCount(0L); // 初始点赞数为0
-        mediaResource.setCollectionCount(0L); // 初始收藏数为0
-        mediaResource.setCreatedAt(new Date()); // 发布时间为当前时间
-
-        // 4. 验证文件路径合法性（检查MinIO中是否存在该文件）
+        // 验证MinIO文件存在
+        String bucketName = mediaResourceDTO.getFileType().equals("图片") ? "picture" : "video";
+        String objectName = mediaResourceDTO.getFilePath().substring(mediaResourceDTO.getFilePath().lastIndexOf("/") + 1);
         try {
-            String bucketName = mediaResourceDTO.getFileType().equals("图片") ? "picture" : "video";
-            String objectName = mediaResourceDTO.getFilePath().substring(mediaResourceDTO.getFilePath().lastIndexOf("/") + 1);
-
-            // 检查文件是否存在于MinIO
-            minioClient.statObject(
-                    StatObjectArgs.builder()
-                            .bucket(bucketName)
-                            .object(objectName)
-                            .build()
-            );
+            minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
         } catch (Exception e) {
             log.error("文件不存在或验证失败: {}", e.getMessage());
             throw new ServiceException("文件不存在，请重新上传");
         }
 
-        // 5. 存入数据库
+        // 构建实体并保存
+        MediaResource mediaResource = new MediaResource();
+        BeanUtils.copyProperties(mediaResourceDTO, mediaResource);
+        mediaResource.setUploaderId(uploaderId);
+        mediaResource.setIsApproved(0);
+        mediaResource.setDownloadCount(0);
+        mediaResource.setViews(0L);
+        mediaResource.setLikeCount(0L);
+        mediaResource.setCollectionCount(0L);
+        mediaResource.setCreatedAt(new Date());
+
         boolean saveSuccess = this.save(mediaResource);
         if (!saveSuccess) {
             throw new ServiceException("数据库存储失败");
         }
 
+        // 缓存更新策略：删除用户相关的分页缓存（避免新增数据不显示）
+        String userCachePattern = CACHE_MEDIA_USER_KEY + uploaderId + ":*"; // 匹配用户所有分页缓存
+        String userTypeCachePattern = CACHE_MEDIA_USER_TYPE_KEY + uploaderId + ":" + mediaResourceDTO.getFileType() + ":*"; // 用户+类型分页缓存
+        cacheClient.deleteByPattern(userCachePattern);
+        cacheClient.deleteByPattern(userTypeCachePattern);
+
+        // 删除类型分页缓存（避免新增数据不显示）
+        String typeCachePattern = CACHE_MEDIA_TYPE_KEY + mediaResourceDTO.getFileType() + ":*";
+        cacheClient.deleteByPattern(typeCachePattern);
+
         return Result.ok(convertToVO(mediaResource));
     }
 
+    /**
+     * 4. 完整删除（MinIO+数据库，删除所有相关缓存）
+     */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Result deleteMedia(Long id) {
-        // 1. 获取媒体信息
+        // 1. 查询媒体信息
         MediaResource media = this.getById(id);
-        if (media == null) return Result.fail("数据库未获取到媒体信息");
-        
-        // 2. 从MinIO删除文件
-        String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
+        if (media == null) {
+            return Result.fail("数据库未获取到媒体信息");
+        }
+        Long uploaderId = media.getUploaderId();
+        String fileType = media.getFileType();
+
+        // 2. 删除MinIO文件
+        String bucketName = fileType.equals("图片") ? "picture" : "video";
         String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
-        
         try {
-            minioClient.removeObject(
-                RemoveObjectArgs.builder()
-                    .bucket(bucketName)
-                    .object(objectName)
-                    .build()
-            );
+            minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
         } catch (Exception e) {
             throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
         }
-        
-        // 3. 从数据库删除记录
+
+        // 3. 删除数据库记录
         boolean deleted = this.removeById(id);
-        return deleted ? Result.ok() : Result.fail("删除失败");
+        if (!deleted) {
+            return Result.fail("数据库删除失败");
+        }
+
+        // 4. 缓存更新策略：删除所有相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个媒体信息缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + uploaderId + ":*"); // 用户分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_TYPE_KEY + uploaderId + ":" + fileType + ":*"); // 用户+类型分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + fileType + ":*"); // 类型分页缓存
+
+        return Result.ok();
     }
 
+    /**
+     * 5. 获取媒体详情（带缓存，解决穿透+击穿）
+     */
     @Override
     public Result getMediaInfo(Long id) {
-        //浏览数+1
-        MediaResource media = this.getById(id);
+        // 1. 使用缓存工具类查询（解决穿透+击穿，缓存时间1小时）
+        MediaResource media = cacheClient.queryWithLogicalExpire(
+                CACHE_MEDIA_INFO_KEY,  // 缓存键前缀
+                id,                    // 业务ID
+                MediaResource.class,   // 返回类型
+                this::getById,         // 数据库查询回调（MyBatis-Plus自带getById）
+                3600L,                 // 基础过期时间（1小时）
+                TimeUnit.SECONDS       // 时间单位
+        );
+
+        if (media == null) {
+            return Result.fail("媒体资源不存在");
+        }
+
+        // 2. 浏览量+1（更新操作，先更新数据库再删除缓存）
         media.setViews(media.getViews() + 1);
         this.updateById(media);
-        return Result.ok(mediaResourceMapper.selectMediaResourceById(id));
+        // 缓存更新策略：删除该媒体的详情缓存（下次查询重新加载最新数据）
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id);
+
+        // 3. 返回VO
+        MediaResourceVO vo = convertToVO(media);
+        return Result.ok(vo);
     }
 
+    /**
+     * 6. 按类型分页查询（带缓存，解决穿透）
+     */
     @Override
-    public Result listByType(String fileType) {
+    public Result listByType(String fileType, Integer pageNum, Integer pageSize) {
+        // 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
+
+        // 缓存键：media:type:图片:1:10（类型+页码+页大小）
+        String cacheKey = CACHE_MEDIA_TYPE_KEY + fileType + ":" + pageNum + ":" + pageSize;
+
+        // 1. 先查缓存
+        String json = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StringUtils.isNotBlank(json)) {
+            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
+            }, true);
+            return Result.ok(voPage);
+        }
+
+        // 2. 缓存未命中，查数据库
+        Page<MediaResource> page = new Page<>(pageNum, pageSize);
         QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
-        wrapper.eq("file_type", fileType);
-        List<MediaResourceVO> result = convertToVOList(this.list(wrapper));
-        return Result.ok(result);
+        wrapper.eq("file_type", fileType)
+                .orderByDesc("views", "like_count", "collection_count", "created_at");
+        Page<MediaResource> resultPage = this.page(page, wrapper);
+
+        // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移避免雪崩）
+        IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        long randomTime = cacheClient.randomObjectTimes(1800L); // 30分钟+1-10秒随机
+        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+
+        return Result.ok(voPage);
     }
 
+    /**
+     * 7. 按用户分页查询（带缓存，解决穿透）
+     */
     @Override
-    public Result listByUser() {
+    public Result listByUser(Integer pageNum, Integer pageSize) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            return Result.fail("未获取到当前用户信息，请登录");
+        }
+
+        // 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
+
+        // 缓存键：media:user:123:1:10（用户ID+页码+页大小）
+        String cacheKey = CACHE_MEDIA_USER_KEY + userId + ":" + pageNum + ":" + pageSize;
+
+        // 1. 先查缓存
+        String json = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StringUtils.isNotBlank(json)) {
+            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
+            }, true);
+            return Result.ok(voPage);
+        }
+
+        // 2. 缓存未命中，查数据库
+        Page<MediaResource> page = new Page<>(pageNum, pageSize);
         QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
-        wrapper.eq("uploader_id", SecurityUtils.getCurrentUserId());
-        List<MediaResourceVO> result = convertToVOList(this.list(wrapper));
-        return Result.ok(result);
+        wrapper.eq("uploader_id", userId)
+                .orderByDesc("created_at", "views", "like_count", "collection_count");
+        Page<MediaResource> resultPage = this.page(page, wrapper);
+
+        // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移）
+        IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        long randomTime = cacheClient.randomObjectTimes(1800L);
+        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+
+        return Result.ok(voPage);
     }
 
+    /**
+     * 8. 下载媒体资源（更新下载量，删除缓存）
+     */
     @Override
     public Result downloadMedia(Long id) {
         // 1. 获取媒体信息
         MediaResource media = this.getById(id);
-        if (media == null) return Result.fail("数据库未获取到媒体信息");
-        
+        if (media == null) {
+            return Result.fail("数据库未获取到媒体信息");
+        }
+
         // 2. 更新下载次数
         media.setDownloadCount(media.getDownloadCount() + 1);
         this.updateById(media);
-        
-        // 3. 从MinIO下载文件
+
+        // 3. 缓存更新策略：删除相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + media.getFileType() + ":*"); // 类型分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + media.getUploaderId() + ":*"); // 用户分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_TYPE_KEY + media.getUploaderId() + ":" + media.getFileType() + ":*"); // 用户+类型缓存
+
+        // 4. 从MinIO下载文件
         String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
         String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
-        
+
         try (InputStream stream = minioClient.getObject(
-            GetObjectArgs.builder()
-                .bucket(bucketName)
-                .object(objectName)
-                .build()
+                GetObjectArgs.builder()
+                        .bucket(bucketName)
+                        .object(objectName)
+                        .build()
         )) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             int nRead;
@@ -328,40 +424,98 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         }
     }
 
+    /**
+     * 9. 按用户+类型分页查询（带缓存，解决穿透）
+     */
     @Override
-    public Result approveMedia(Long id) {
-        MediaResource media = this.getById(id);
-        if (media == null) return Result.fail("数据库未获取到媒体信息");
-        
-        media.setIsApproved(1);
-        boolean updated = this.updateById(media);
-        return updated ? Result.ok(true) : Result.fail("更新失败");
-    }
-
-    private MediaResourceVO convertToVO(MediaResource media) {
-        MediaResourceVO vo = new MediaResourceVO();
-        BeanUtils.copyProperties(media, vo);
-        return vo;
-    }
-
-    private List<MediaResourceVO> convertToVOList(List<MediaResource> mediaList) {
-        List<MediaResourceVO> voList = new ArrayList<>();
-        for (MediaResource media : mediaList) {
-            voList.add(convertToVO(media));
+    public Result listByUserAndType(String fileType, Integer pageNum, Integer pageSize) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            return Result.fail("未获取到当前用户信息，请登录");
         }
-        return voList;
-    }
 
-    @Override
-    public Result listByUserAndType(String fileType) {
+        // 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
+
+        // 缓存键：media:user:type:123:图片:1:10（用户ID+类型+页码+页大小）
+        String cacheKey = CACHE_MEDIA_USER_TYPE_KEY + userId + ":" + fileType + ":" + pageNum + ":" + pageSize;
+
+        // 1. 先查缓存
+        String json = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StringUtils.isNotBlank(json)) {
+            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
+            }, true);
+            return Result.ok(voPage);
+        }
+
+        // 2. 缓存未命中，查数据库
+        Page<MediaResource> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<MediaResource> lqw = new LambdaQueryWrapper<>();
-        lqw.eq(MediaResource::getUploaderId, SecurityUtils.getCurrentUserId());
-        lqw.eq(MediaResource::getFileType, fileType);
-        List<MediaResource> mediaResources = mediaResourceMapper.selectList(lqw);
-        if (mediaResources.isEmpty()){
-            return Result.ok(new ArrayList<>());
+        lqw.eq(MediaResource::getUploaderId, userId)
+                .eq(MediaResource::getFileType, fileType)
+                .orderByDesc(MediaResource::getCreatedAt,
+                        MediaResource::getViews,
+                        MediaResource::getLikeCount,
+                        MediaResource::getCollectionCount);
+        Page<MediaResource> resultPage = this.page(page, lqw);
+
+        // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移）
+        IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        long randomTime = cacheClient.randomObjectTimes(1800L);
+        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+
+        return Result.ok(voPage);
+    }
+
+    /**
+     * 10. 更新媒体资源（更新操作，删除缓存）
+     */
+    @Override
+    public Result updateMediaById(Long id, MediaResourceDTO dto) {
+        // 1. 基础参数校验
+        if (ObjectUtils.isEmpty(id) || ObjectUtils.isEmpty(dto)) {
+            return Result.fail("参数不能为空");
         }
-        System.out.println("mediaResources = " + mediaResources);
-        return Result.ok(convertToVOList(mediaResources));
+
+        // 2. 获取当前登录用户ID
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (ObjectUtils.isEmpty(userId)) {
+            return Result.fail("未获取到当前登录用户信息，请重新登录");
+        }
+
+        // 3. 查询当前用户名下的目标媒体资源
+        LambdaQueryWrapper<MediaResource> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(MediaResource::getUploaderId, userId)
+                .eq(MediaResource::getId, id);
+        MediaResource mediaResource = this.getOne(lqw);
+
+        // 4. 校验资源是否存在
+        if (ObjectUtils.isEmpty(mediaResource)) {
+            return Result.fail("未找到该媒体资源，或您无权限修改此资源");
+        }
+
+        try {
+            // 拷贝DTO属性到实体
+            BeanUtils.copyProperties(dto, mediaResource);
+        } catch (Exception e) {
+            log.error("DTO数据拷贝到实体时发生异常", e);
+            return Result.fail("数据处理失败，请稍后重试");
+        }
+
+        // 5. 执行更新操作
+        boolean updateSuccess = this.updateById(mediaResource);
+        if (!updateSuccess) {
+            return Result.fail("媒体资源更新失败，请重试");
+        }
+
+        // 6. 缓存更新策略：删除所有相关缓存
+        String fileType = mediaResource.getFileType();
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + fileType + ":*"); // 类型分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + userId + ":*"); // 用户分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_TYPE_KEY + userId + ":" + fileType + ":*"); // 用户+类型缓存
+
+        return Result.ok("媒体资源更新成功");
     }
 }

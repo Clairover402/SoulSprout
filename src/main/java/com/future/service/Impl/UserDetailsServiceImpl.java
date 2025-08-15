@@ -4,10 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.Role;
 import com.future.domain.User;
+import com.future.exception.AccountDisabledException;
 import com.future.mapper.PermissionMapper;
 import com.future.mapper.AdminMapper;
 import com.future.mapper.RoleMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -64,6 +66,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 .or()
                 .eq(User::getEmail, accountOrEmail);
         User user = userMapper.selectOne(qw);
+        if (user.getStatus()==3){
+            throw new AccountDisabledException("禁用注销账号");
+        }
         //没有查到用户就抛出异常
         if(Objects.isNull(user)){
             throw new RuntimeException();

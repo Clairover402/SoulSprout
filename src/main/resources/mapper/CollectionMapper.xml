@@ -28,6 +28,7 @@
                  left join user u on u.id = a.author_id
                  left join category c on c.id = a.category_id
         where a.is_approved = 1
+        order by c.created_at
     </select>
     <select id="selectCollectionMediaResourceList" resultType="com.future.domain.vo.CollectionTargetVO">
         select
@@ -49,6 +50,7 @@
             and c.is_deleted = 0
                  left join user u on u.id = mr.uploader_id
         where mr.is_approved = 1
+        order by c.created_at
     </select>
 
 </mapper>

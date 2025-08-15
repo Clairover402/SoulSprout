@@ -149,9 +149,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
         //从redis中获取离线消息
         for(Long roomId:roomIds) {
-            String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId + roomId;
+            String offlineListKey = RedisCacheConstants.CHAT_OFFLINE_MESSAGE_LIST_PREFIX + userId +":"+ roomId;
             List<String> messages = stringRedisTemplate.opsForList().range(offlineListKey, 0, -1);
             if (messages == null || messages.isEmpty()) {
+                log.info("用户无离线消息");
                 return;
             }
             //反序列化消息列表
@@ -169,19 +170,21 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             if (messageList.isEmpty()) {
                 return;
             }
+            final Object sendLock = new Object();
+
             for (MessageDTO message : messageList) {
-                // 提交任务到线程池
                 offlineExecutor.submit(() -> {
                     try {
-                        if (session.isOpen()) { // 确保连接未关闭
+                        if (session!=null&&session.isOpen()) {
+                        synchronized (sendLock) {
                             String jsonMessage = objectMapper.writeValueAsString(message);
                             session.sendMessage(new TextMessage(jsonMessage));
                             log.info("离线消息推送成功，userId:{}, messageId:{}", userId, message.getId());
-
                             //推送成功后，从Redis删除该离线消息
-                            stringRedisTemplate.opsForList().remove(offlineListKey, 1,
-                                    objectMapper.writeValueAsString(message));
-                        } else {
+                            stringRedisTemplate.opsForList().remove(offlineListKey, 1,jsonMessage);
+                            log.info("删除推送过的离线消息"+jsonMessage);
+                        }
+                        }else {
                             log.warn("WebSocket连接已关闭，无法推送消息，userId:{}", userId);
                         }
                     } catch (Exception e) {

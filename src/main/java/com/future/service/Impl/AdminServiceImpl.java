@@ -12,6 +12,7 @@ import com.future.domain.*;
 import com.future.domain.DTO.StudentClassDTO;
 import com.future.mapper.*;
 import com.future.service.AdminService;
+import com.future.service.ChatMemberService;
 import com.future.service.ChatRoomService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -43,6 +45,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private BCryptPasswordEncoder bCryptPasswordEncoder;
     @Autowired
     private CacheClient cacheClient;
+    @Autowired
+    private ChatRoomMapper chatRoomMapper;
+    @Autowired
+    private ChatMemberService chatMemberService;
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -553,10 +559,18 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 userClass.setClassId(apply.getClassId());
                 userClass.setJoinedAt(LocalDateTime.now());
                 userClassMapper.insert(userClass);
-
+                //添加到班级聊天室
                 Long classId = apply.getClassId();
-                LambdaQueryWrapper<ChatRoom> lambdaQueryWrapper = new LambdaQueryWrapper<>();
-                lambdaQueryWrapper.eq(ChatRoom::getClassId, classId);
+                LambdaQueryWrapper<ChatRoom> chatQueryWrapper = new LambdaQueryWrapper<>();
+                chatQueryWrapper.eq(ChatRoom::getClassId, classId);
+                ChatRoom chatRoom = chatRoomMapper.selectOne(chatQueryWrapper);
+                if(chatRoom!=null)
+                {
+                    Long chatRoomId = chatRoom.getId();
+                    List<String> userIds=new ArrayList<>();
+                    userIds.add(apply.getStudentId().toString());
+                    chatMemberService.addRoomMember(chatRoomId.toString(),userIds);
+                }
             }
             return Result.ok("审核成功");
         } else {
@@ -625,7 +639,17 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                         .eq(UserClass::getClassId, apply.getClassId());
 
                 userClassMapper.delete(userClassWrapper);
-
+                //退出班级聊天室
+                Long classId = apply.getClassId();
+                LambdaQueryWrapper<ChatRoom> chatQueryWrapper = new LambdaQueryWrapper<>();
+                chatQueryWrapper.eq(ChatRoom::getClassId, classId);
+                ChatRoom chatRoom = chatRoomMapper.selectOne(chatQueryWrapper);
+                if(chatRoom!=null)
+                {
+                    Long chatRoomId = chatRoom.getId();
+                    String userId = apply.getStudentId().toString();
+                    chatMemberService.removeRoomMember(userId,chatRoomId.toString());
+                }
             }
             return Result.ok("审核成功");
         } else {
