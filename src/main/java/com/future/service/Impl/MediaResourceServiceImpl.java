@@ -39,6 +39,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import static com.future.allUtils.constants.RedisCacheConstants.CACHE_NORMAL_TTL;
+
 @Slf4j
 @Service
 public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, MediaResource> implements MediaResourceService {
@@ -113,10 +115,10 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         return StringUtils.isNotBlank(extension) ? uuid + "." + extension.toLowerCase() : uuid;
     }
 
-    // ---------------------- 业务方法（带缓存逻辑） ----------------------
+    // ---------------------- 业务方法 ----------------------
 
     /**
-     * 1. 上传媒体到MinIO（无数据库存储，无缓存）
+     * 1. 上传媒体到MinIO
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -166,7 +168,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     }
 
     /**
-     * 2. 仅删除MinIO文件（无数据库操作，无缓存）
+     * 2. 仅删除MinIO文件
      */
     @Override
     public Result deleteMinioMedia(String fileType, String filePath) {
@@ -281,12 +283,12 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     @Override
     public Result getMediaInfo(Long id) {
         // 1. 使用缓存工具类查询（解决穿透+击穿，缓存时间1小时）
-        MediaResource media = cacheClient.queryWithLogicalExpire(
+        MediaResource media = cacheClient.queryWithPassThrough(
                 CACHE_MEDIA_INFO_KEY,  // 缓存键前缀
                 id,                    // 业务ID
                 MediaResource.class,   // 返回类型
-                this::getById,         // 数据库查询回调（MyBatis-Plus自带getById）
-                3600L,                 // 基础过期时间（1小时）
+                this::getById,         // 数据库查询回调
+                CACHE_NORMAL_TTL,      // 基础过期时间（1小时）
                 TimeUnit.SECONDS       // 时间单位
         );
 
@@ -320,9 +322,18 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         // 1. 先查缓存
         String json = stringRedisTemplate.opsForValue().get(cacheKey);
         if (StringUtils.isNotBlank(json)) {
-            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
-            }, true);
-            return Result.ok(voPage);
+            try {
+                // 使用具体的Page类而非IPage接口进行反序列化
+                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {
+                }, true);
+                if (voPage != null && voPage.getRecords() != null) {
+                    return Result.ok(voPage);
+                } else {
+                    log.warn("缓存数据格式异常，键：{}", cacheKey);
+                }
+            } catch (Exception e) {
+                log.error("缓存反序列化失败，键：{}", cacheKey, e);
+            }
         }
 
         // 2. 缓存未命中，查数据库
@@ -334,8 +345,13 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移避免雪崩）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
-        long randomTime = cacheClient.randomObjectTimes(1800L); // 30分钟+1-10秒随机
-        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        if (voPage != null && voPage.getRecords() != null) {
+            log.info("缓存写入成功，键：{}", cacheKey);
+            long randomTime = cacheClient.randomObjectTimes(1800L); // 30分钟+1-10秒随机
+            cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        } else {
+            log.warn("查询结果为空，不写入缓存，键：{}", cacheKey);
+        }
 
         return Result.ok(voPage);
     }
@@ -360,9 +376,18 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         // 1. 先查缓存
         String json = stringRedisTemplate.opsForValue().get(cacheKey);
         if (StringUtils.isNotBlank(json)) {
-            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
-            }, true);
-            return Result.ok(voPage);
+            try {
+                // 使用具体的Page类而非IPage接口进行反序列化
+                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {
+                }, true);
+                if (voPage != null && voPage.getRecords() != null) {
+                    return Result.ok(voPage);
+                } else {
+                    log.warn("缓存数据格式异常，键：{}", cacheKey);
+                }
+            } catch (Exception e) {
+                log.error("缓存反序列化失败，键：{}", cacheKey, e);
+            }
         }
 
         // 2. 缓存未命中，查数据库
@@ -374,8 +399,13 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
-        long randomTime = cacheClient.randomObjectTimes(1800L);
-        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        if (voPage != null && voPage.getRecords() != null) {
+            log.info("缓存写入成功，键：{}", cacheKey);
+            long randomTime = cacheClient.randomObjectTimes(1800L);
+            cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        } else {
+            log.warn("查询结果为空，不写入缓存，键：{}", cacheKey);
+        }
 
         return Result.ok(voPage);
     }
@@ -444,10 +474,20 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         // 1. 先查缓存
         String json = stringRedisTemplate.opsForValue().get(cacheKey);
         if (StringUtils.isNotBlank(json)) {
-            IPage<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<IPage<MediaResourceVO>>() {
-            }, true);
-            return Result.ok(voPage);
+            try {
+                // 使用具体的Page类而非IPage接口进行反序列化
+                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {
+                }, true);
+                if (voPage != null && voPage.getRecords() != null) {
+                    return Result.ok(voPage);
+                } else {
+                    log.warn("缓存数据格式异常，键：{}", cacheKey);
+                }
+            } catch (Exception e) {
+                log.error("缓存反序列化失败，键：{}", cacheKey, e);
+            }
         }
+
 
         // 2. 缓存未命中，查数据库
         Page<MediaResource> page = new Page<>(pageNum, pageSize);
@@ -462,8 +502,13 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
-        long randomTime = cacheClient.randomObjectTimes(1800L);
-        cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        if (voPage != null && voPage.getRecords() != null) {
+            log.info("缓存写入成功，键：{}", cacheKey);
+            long randomTime = cacheClient.randomObjectTimes(1800L);
+            cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        } else {
+            log.warn("查询结果为空，不写入缓存，键：{}", cacheKey);
+        }
 
         return Result.ok(voPage);
     }
