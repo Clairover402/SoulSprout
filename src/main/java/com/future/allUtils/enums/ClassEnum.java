@@ -31,4 +31,13 @@ public enum ClassEnum {
     @EnumValue
     private final Integer classId;
 
+    public static String getClassNameByClassId(Integer classId){
+        for (ClassEnum classEnum : ClassEnum.values()) {
+            if(classEnum.getClassId().equals(classId)){
+                return classEnum.className;
+            }
+        }
+        return null;
+    }
+
 }
