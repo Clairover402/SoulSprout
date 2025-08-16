@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -520,6 +521,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 for (Article article : articles) {
                     List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                     article.setTagIds(tagIds);
+                    article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
                 }
             }
 
@@ -590,60 +592,58 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     @Override
     public Result getArticleByArticleId(Long articleId) {
-        // 1. 校验文章ID有效性
+        // 1. 参数校验
         if (articleId == null || articleId <= 0) {
-            return Result.fail("文章ID无效，请提供有效的文章ID");
+            return Result.fail("文章ID无效");
         }
 
-        // 缓存前缀（用于构建唯一key）
-        String keyPrefix = "article:detail:";
-        String cacheKey = keyPrefix + articleId; // 显式定义完整缓存key
+        final String keyPrefix = "article:detail:";
+        final String cacheKey = keyPrefix + articleId;
 
         try {
-            // 2. 查询缓存（逻辑过期策略）
-            Result cachedResult = cacheClient.queryWithLogicalExpire(
-                    keyPrefix,  // 缓存前缀
-                    articleId,  // ID参数
-                    Result.class,  // 返回类型
-                    // dbFallback：缓存过期时执行数据库查询逻辑
-                    id -> {
-                        // 查询文章
-                        Article article = articleMapper.selectById(id);
-                        if (article == null) {
-                            return null; // 文章不存在，返回null
-                        }
-                        // 查询并设置标签ID
-                        List<Long> articleIds = Collections.singletonList(id);
-                        List<ArticleTagVO> articleTagVOs = articleTagMapper.selectArticleTagIdsByArticleIds(articleIds);
-                        List<Long> tagIds = articleTagVOs.stream()
-                                .map(ArticleTagVO::getTagId)
-                                .filter(Objects::nonNull)
-                                .collect(Collectors.toList());
-                        article.setTagIds(tagIds);
-                        return Result.ok(article); // 返回封装后的文章结果
-                    },
-                    30L,  // 过期时间
-                    TimeUnit.MINUTES  // 时间单位
-            );
+            // 2. 定义统一的数据库查询逻辑
+            Function<Long, Result> dbQuery = id -> {
+                Article article = articleMapper.selectById(id);
+                if (article == null) return null;
 
-            // 3. 缓存命中（包括未过期/已过期但自动更新的情况）
-            if (cachedResult != null) {
-                return cachedResult;
-            }
+                // 设置标签ID
+                List<Long> tagIds = articleTagMapper.selectArticleTagIdsByArticleIds(Collections.singletonList(id))
+                        .stream()
+                        .map(ArticleTagVO::getTagId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList());
+                article.setTagIds(tagIds);
+
+                // 关键点：设置authorIdStr
+                article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
+
+                return Result.ok(article);
+            };
+
+            // 3. 先尝试从缓存获取（包含逻辑过期处理）
+            Result cachedResult = cacheClient.queryWithLogicalExpire(
+                    keyPrefix,
+                    articleId,
+                    Result.class,
+                    dbQuery,  // 传入统一的查询逻辑
+                    30L,
+                    TimeUnit.MINUTES
+            );
+            if (cachedResult != null) return cachedResult;
 
             // 4. 缓存未命中：手动执行数据库查询
-            Result dbResult = dbFallback(articleId); // 复用dbFallback逻辑
+            Result dbResult = dbQuery.apply(articleId);  // 复用相同逻辑
             if (dbResult == null) {
-                return Result.fail("文章不存在或已被删除");
+                return Result.fail("文章不存在");
             }
 
-            // 5. 缓存未命中且文章存在：写入缓存
+            // 5. 将新结果写入缓存
             cacheClient.setWithLogicalExpire(cacheKey, dbResult, 30L, TimeUnit.MINUTES);
             return dbResult;
 
         } catch (Exception e) {
             log.error("查询文章详情失败", e);
-            return Result.fail("查询文章详情失败，请重试");
+            return Result.fail("系统错误");
         }
     }
 
