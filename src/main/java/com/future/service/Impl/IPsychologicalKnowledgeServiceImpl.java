@@ -51,8 +51,6 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
      private StringRedisTemplate stringRedisTemplate;
      @Resource
      private CacheClient cacheClient;
-     @Resource
-     private UserMapper userMapper;
 
     @Override
     public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
@@ -279,13 +277,13 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         return "success";
     }
 
-    public  Result getMyKnowledge(Integer pageNum,Integer pageSize){
+    public  Result getMyKnowledge(Integer pageNum,Integer pageSize,String title){
            //1.获取当前用户
            Long currentUserId = SecurityUtils.getCurrentUserId();
            //2.查询
            Page<PsychologicalKnowledge> page = new Page<>(pageNum, pageSize);
            LambdaQueryWrapper<PsychologicalKnowledge> wrapper = new LambdaQueryWrapper<>();
-           wrapper.eq(PsychologicalKnowledge::getAuthorId,currentUserId);
+           wrapper.eq(PsychologicalKnowledge::getAuthorId,currentUserId).like(title !=null &&!title.isEmpty()  ,PsychologicalKnowledge::getTitle,title);
            //3.分页查询
            page(page,wrapper);
            List<PsychologicalKnowledge> records = page.getRecords();
