@@ -125,7 +125,7 @@ public class ChatMessageImpl implements ChatMessageService {
             List<MessageDTO> messageDTOS = new ArrayList<>();
             Long end=0L;
             Long start=0L;
-            Long currentLastId = null;
+            String currentLastId = null;
             boolean hasMore = false;
             if (totalSize != null && totalSize > 0) {
 
@@ -157,7 +157,7 @@ public class ChatMessageImpl implements ChatMessageService {
                 hasMore = end < totalSize - 1;
                 // 记录下一页的lastMessageId（当前页最后一条消息的ID，即反转前的第一条）
                 if (!messageDTOS.isEmpty()) {
-                    currentLastId = Long.valueOf(messageDTOS.get(messageDTOS.size() - 1).getId()); // 取列表最后一个元素的ID
+                    currentLastId =messageDTOS.get(messageDTOS.size() - 1).getId(); // 取列表最后一个元素的ID
                 }
 
                 }
@@ -190,9 +190,9 @@ public class ChatMessageImpl implements ChatMessageService {
                 }
                 stringRedisTemplate.expire(messageKey, 7, TimeUnit.DAYS);
                 //计算当前页的最后一条消息id
-               currentLastId = Long.valueOf(messageDTOS.get(messageDTOS.size() - 1).getId());
+               currentLastId =messageDTOS.get(messageDTOS.size() - 1).getId();
                 //判断是否还有更多数据
-                Integer remaining = chatMessageMapper.countMessagesAfterCursor(roomId, currentLastId);
+                Integer remaining = chatMessageMapper.countMessagesAfterCursor(roomId, Long.valueOf(currentLastId));
                hasMore = remaining > 0;
             }
             Long currentUserId = SecurityUtils.getCurrentUserId();
