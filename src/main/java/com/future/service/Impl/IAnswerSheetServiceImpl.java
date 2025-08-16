@@ -34,6 +34,7 @@ import javax.annotation.Resource;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.PERSONAL_HEALTH_PREFIX;
@@ -90,6 +91,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         if(idList.isEmpty()){
             return Result.ok(PageDTO.empty(new Page<>()));
         }
+        log.info(idList.toString());
 
         if(!accessPage(pageNum,pageSize)){
             return Result.fail("页码传递错误");
@@ -104,8 +106,8 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         pageDTO.setTotal((long) total);
         pageDTO.setRows(questionnaireResponses);
         pageDTO.setTotalPage(Math.round(pages));
-        return Result.ok(pageDTO);
 
+        return Result.ok(pageDTO);
     }
 
     @Override
@@ -151,26 +153,32 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 }
             });
             log.info("healthDetail:{}",healthDetailList);
-            //重建缓存
-            stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
-            //设置过期时间
-            stringRedisTemplate.expire(ANSWER_SHEET_PREFIX + currentUserId,7, TimeUnit.DAYS);
+            if(healthDetailList != null && !healthDetailList.isEmpty()){
+                //重建缓存
+                stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
+                //设置过期时间
+                stringRedisTemplate.expire(ANSWER_SHEET_PREFIX + currentUserId,7, TimeUnit.DAYS);
+            }else{
+                return Result.ok(PageDTO.empty(new Page<>()));
+            }
+
         }
         //总次数
         Set<String> members = stringRedisTemplate.opsForSet().members(USER_QUESTIONNAIRE_KEY + currentUserId);
-        Long totalCount;
+        long totalCount =0L;
         if (members != null && !members.isEmpty()) {
-            totalCount = (long) members.size();
+            totalCount =  members.size();
         }else{
             List<AnswerSheet> answerSheets = answerSheetMapper.selectList(new QueryWrapper<AnswerSheet>().eq("user_id", currentUserId));
             if(answerSheets != null && !answerSheets.isEmpty()){
-                totalCount = (long) answerSheets.size();
+                totalCount =  answerSheets.size();
+
                 //重建缓存
                 stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, answerSheets.stream().map(AnswerSheet::getQuestionnaireId).map(String::valueOf).distinct().toArray(String[]::new));
                 stringRedisTemplate.expire(USER_QUESTIONNAIRE_KEY+currentUserId,7, TimeUnit.DAYS);
             }else{
                 HashMap<String,Object> map = new HashMap<>();
-                map.put("page_size", new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
+                map.put("pageDTO", new PageDTO<>().setRows(Collections.emptyList()).setTotalPage(0L).setTotal(0L));
                 map.put("healthDetail",healthDetail);
                 return Result.ok(map);
             }
@@ -231,7 +239,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         });
 
         //总次数
-        Long healthCount = healthDetailMapper.getHealthCount(studentName,finalClassIdByUserId);
+        Long healthCount = healthDetailMapper.getHealthCount(studentName,finalClassIdByUserId,0);
+        //警告人数
+        Long warn = healthDetailMapper.getHealthCount(studentName, finalClassIdByUserId, 1);
+
+
         log.info("healthCount:{}",healthCount);
         //总页数
         Long totalPage = Math.round(Math.ceil((double) healthCount / pageSize));
@@ -242,9 +254,13 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         //分页
         PageDTO<HealthDetailVO> pageDTO = new PageDTO<>();
         pageDTO.setTotalPage(totalPage).setTotal(healthCount).setRows(healthList);
+        HashMap<String,Object> map = new HashMap<>();
+        map.put("pageDTO",pageDTO);
+        map.put("warn",warn);
 
 
-        return Result.ok(pageDTO);
+
+        return Result.ok(map);
     }
     /**
      *  获得单个问卷的学生作答详情
@@ -332,31 +348,43 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
     @Override
     public Result getNoted(Integer pageNum, Integer pageSize) {
-        //检查问卷参数
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        List<Integer> userRole = userMapper.getUserRole(currentUserId);
+
+        // 分页查询
+        // 检查问卷参数
         if(!accessPage(pageNum, pageSize)){
             return Result .fail("参数传递错误");
         }
 
-        // 分页查询
         Page<HealthDetail> healthDetailPage = null;
-        try {
+        if(userRole.contains(3)){
+                healthDetailPage = healthDetailMapper.selectPage(
+                        new Page<>(pageNum, pageSize),
+                        new QueryWrapper<HealthDetail>()
+                                .orderByAsc("score")
+                                .lt( "score /total_size", 60)
+                );
+        }else{
+            Long classIdByUserId = adminService.getClassIdByUserId(currentUserId);
+            List<Long> ids   = userClassMapper.selectList(new QueryWrapper<UserClass>().eq("class_id", classIdByUserId)).stream().map(UserClass::getUserId).collect(Collectors.toList());
             healthDetailPage = healthDetailMapper.selectPage(
                     new Page<>(pageNum, pageSize),
                     new QueryWrapper<HealthDetail>()
-                            .orderByAsc("score")
                             .lt( "score /total_size", 60)
+                            .in("user_id",ids)
             );
-        } catch (Exception e) {
-            log.error("分页查询重点关注学生失败", e);
-            return Result.fail("分页查询重点关注学生失败");
         }
+
+
+
+
 
         //  封装分页结果
         PageDTO<HealthDetail> pageDTO = new PageDTO<>();
         pageDTO.setRows(healthDetailPage.getRecords());
         pageDTO.setTotal(healthDetailPage.getTotal());
         pageDTO.setTotalPage(healthDetailPage.getPages());
-
 
         return Result.ok(pageDTO);
 
@@ -446,6 +474,8 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             }
         });
     }
+
+
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {
         return pageNum >= 1 && pageSize >= 1;

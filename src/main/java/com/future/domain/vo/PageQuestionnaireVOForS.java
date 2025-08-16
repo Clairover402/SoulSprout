@@ -45,4 +45,8 @@ public class PageQuestionnaireVOForS {
      *  问卷结束时间
      */
     private LocalDateTime expiredAt;
+    /**
+     * 问卷是否作答 1: 已做答 0：未作答
+     */
+    private  int status;
 }

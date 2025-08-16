@@ -39,6 +39,9 @@
             <if test="class_id != null and class_id != 0">
                 and c.id = #{class_id}
             </if>
+        <if test = "warn == 1">
+            and     hd.score/hd.total_size > 60
+        </if>
         </where>
     </select>
     <select id="getHealthDetail" resultType="com.future.domain.vo.HealthDetailVO">

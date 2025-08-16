@@ -25,6 +25,9 @@ public interface AnswerSheetMapper extends BaseMapper<AnswerSheet> {
     //历史问卷得分
     List<SAnswerSheetVo> getHistory(Map<String,Object> mp);
 
+    AnswerSheetVO getById(@Param("id") Long id,@Param("qId") Long qId);
+
+
 
 
 
