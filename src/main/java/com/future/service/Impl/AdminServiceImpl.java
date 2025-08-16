@@ -1,15 +1,21 @@
 package com.future.service.Impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.controller.UserController;
 import com.future.domain.*;
+import com.future.domain.DTO.RegisterUserDTO;
 import com.future.domain.DTO.StudentClassDTO;
+import com.future.domain.DTO.UserDTO;
+import com.future.domain.vo.StudentBackEndVO;
 import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.ChatMemberService;
@@ -22,6 +28,8 @@ import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import static com.future.allUtils.utils.RegexPatterns.*;
 
 @Service
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements AdminService {
@@ -49,6 +57,12 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private ChatRoomMapper chatRoomMapper;
     @Autowired
     private ChatMemberService chatMemberService;
+    @Autowired
+    private BCryptPasswordEncoder passwordEncoder;
+    @Autowired
+    private AdminMapper adminMapper;
+    @Autowired
+    private UserController user;
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -718,5 +732,76 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         return Result.ok(result);
     }
 
+    @Override
+    public Result addStudent(RegisterUserDTO dto) {
+        //邮箱格式校验
+        if(!dto.getEmail().matches(EMAIL_REGEX)){
+            return Result.fail("邮箱格式有误,请输入正确邮箱");
+        }
+        //密码格式校验
+        if(!dto.getPassword().matches(PASSWORD_REGEX)){
+            return Result.fail("密码格式有误,应为8-20位字母、数字、" +
+                    "特殊字符，至少包含大小写字母、数字、特殊字符中的两种");
+        }
 
+        //账号格式校验
+        if(!dto.getAccount().matches(ACCOUNT_REGEX)){
+            return Result.fail("账号格式有误,应为6-20位字母、数字、" +
+                    "特殊字符，只能包含字母、数字、特殊字符,不以数字开头");
+        }
+
+        //通过枚举校验角色是否有效
+        String roleName = dto.getRole();
+        RoleEnum roleEnum = RoleEnum.getByRoleName(roleName);
+        if (roleEnum == null) {
+            return Result.fail("无效的角色类型，请选择：学生、教师、心理医生");
+        }
+
+        // 2. 校验邮箱是否已存在
+        LambdaQueryWrapper<User> emailWrapper = new LambdaQueryWrapper<>();
+        emailWrapper.eq(User::getEmail, dto.getEmail());
+        if(userMapper.selectCount(emailWrapper)>0){
+            return Result.fail("邮箱已被注册，请更换邮箱");
+        }
+
+       //校验账号是否已存在
+        LambdaQueryWrapper<User> accountWrapper = new LambdaQueryWrapper<>();
+        accountWrapper.eq(User::getAccount, dto.getAccount());
+        if (userMapper.selectCount(accountWrapper) > 0) {
+            return Result.fail("账号已被注册，请更换账号");
+        }
+
+
+        User user = new User();
+        BeanUtil.copyProperties(dto, user);
+        user.setPassword(passwordEncoder.encode(dto.getPassword())); // 使用BCrypt加密密码
+
+        // 4. 插入数据库
+        int insert = userMapper.insert(user);
+
+        // 5.将user的身份插入user_role表
+        //通过枚举获取角色ID，插入user_role表
+        UserRole userRole = new UserRole();
+        userRole.setUserId(user.getId());
+        userRole.setRoleId(roleEnum.getRoleId());
+        userRole.setCreatedAt(LocalDateTime.now());
+        userRoleMapper.insert(userRole);
+        return insert > 0 ? Result.ok("添加成功") : Result.fail("添加失败");
+    }
+
+    @Override
+    public Result getStudent(Integer pageNum, Integer pageSize) {
+        // 处理分页参数默认值
+        pageNum = pageNum == null ? 1 : pageNum;
+        pageSize = pageSize == null ? 10 : pageSize;
+
+        // 创建分页对象
+        Page<User> page = new Page<>(pageNum, pageSize);
+
+        // 使用AdminMapper查询学生角色的用户
+        // 这里使用XML配置的方式实现联表查询
+        Page<StudentBackEndVO> userPage = adminMapper.selectStudentsPage(page);
+
+        return Result.ok(userPage);
+    }
 }

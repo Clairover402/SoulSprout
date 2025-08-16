@@ -4,7 +4,9 @@ package com.future.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.domain.Article;
+import com.future.domain.DTO.RegisterUserDTO;
 import com.future.domain.DTO.StudentClassDTO;
+import com.future.domain.DTO.UserDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.service.AdminService;
@@ -145,6 +147,8 @@ public class AdminController {
             @RequestParam(defaultValue = "10") Integer pageSize) {
         return adminService.getPendingStudentClassApplications(pageNum, pageSize);
     }
+
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @ApiOperation(value = "创建班级")
     @PostMapping("/contributeClass")
     public Result contributeClass (StudentClassDTO dto){
@@ -159,6 +163,21 @@ public class AdminController {
     @GetMapping("/classNumByClassId")
     public Result getClassNumByClassId(@RequestParam Long classId){
         return adminService.getClassNumByClassId(classId);
+    }
+
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @ApiOperation(value = "管理员添加学生账号")
+    @PostMapping("/addStudent")
+    public Result addStudent(@RequestBody RegisterUserDTO dto){
+        return adminService.addStudent(dto);
+    }
+
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @ApiOperation("查询学生")
+    @GetMapping("/getStudent")
+    public Result getStudent(@RequestParam(defaultValue = "1") Integer pageNum,
+                             @RequestParam(defaultValue = "10") Integer pageSize){
+        return adminService.getStudent(pageNum, pageSize);
     }
 
 }

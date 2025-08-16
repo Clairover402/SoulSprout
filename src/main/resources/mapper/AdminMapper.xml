@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.future.mapper.AdminMapper">
+
+    <!-- 分页查询所有学生 -->
+    <select id="selectStudentsPage" resultType="com.future.domain.vo.StudentBackEndVO">
+        SELECT
+            u.id,
+            u.account,
+            u.username,
+            u.email,
+            u.gender,
+            u.id_card as idCard,
+            u.phone,
+            u.avatar,
+            u.address,
+            u.bio,
+            u.status,
+            u.is_certified as isCertified,
+            r.role_name as roles
+        FROM user u
+        JOIN user_role ur ON u.id = ur.user_id
+        JOIN role r ON ur.role_id = r.id
+        WHERE r.role_name = '学生'
+        ORDER BY u.created_at DESC
+    </select>
+
+</mapper>
