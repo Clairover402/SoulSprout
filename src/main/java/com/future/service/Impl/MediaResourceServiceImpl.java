@@ -204,7 +204,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         String bucketName = mediaResourceDTO.getFileType().equals("图片") ? "picture" : "video";
         String objectName = mediaResourceDTO.getFilePath().substring(mediaResourceDTO.getFilePath().lastIndexOf("/") + 1);
         try {
-            minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
+             minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
         } catch (Exception e) {
             log.error("文件不存在或验证失败: {}", e.getMessage());
             throw new ServiceException("文件不存在，请重新上传");

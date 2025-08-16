@@ -4,7 +4,9 @@ package com.future.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.domain.Article;
+import com.future.domain.DTO.RegisterUserDTO;
 import com.future.domain.DTO.StudentClassDTO;
+import com.future.domain.DTO.UserDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
 import com.future.service.AdminService;
@@ -145,10 +147,17 @@ public class AdminController {
             @RequestParam(defaultValue = "10") Integer pageSize) {
         return adminService.getPendingStudentClassApplications(pageNum, pageSize);
     }
+
     @ApiOperation(value = "创建班级")
     @PostMapping("/contributeClass")
     public Result contributeClass (StudentClassDTO dto){
         return adminService.contributeClass(dto);
+    }
+
+    @ApiOperation(value = "管理员添加学生账号")
+    @PostMapping("/addStudent")
+    public Result addStudent(@RequestBody RegisterUserDTO dto){
+        return adminService.addStudent(dto);
     }
 
 }

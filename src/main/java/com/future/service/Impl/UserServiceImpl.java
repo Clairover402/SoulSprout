@@ -37,8 +37,7 @@ import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
-import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
-import static com.future.allUtils.utils.RegexPatterns.PASSWORD_REGEX;
+import static com.future.allUtils.utils.RegexPatterns.*;
 
 
 @Slf4j
@@ -1087,6 +1086,36 @@ public class UserServiceImpl implements UserService {
       if (user==null){
           return Result.fail("用户不存在");
       }
+        if (userDTO.getAccount() != null && !userDTO.getAccount().trim().isEmpty()) {
+            // 账号格式校验（复用你添加用户时的ACCOUNT_REGEX）
+            if (!userDTO.getAccount().matches(ACCOUNT_REGEX)) {
+                return Result.fail("账号格式有误，应为6-20位字母、数字、下划线，首位不能为数字");
+            }
+            //检查新账号是否已被其他用户使用
+            LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(User::getAccount, userDTO.getAccount());
+            User existingUser = userMapper.selectOne(queryWrapper);
+            if (existingUser != null && !existingUser.getId().equals(userId)) {
+                return Result.fail("账号已存在，请更换账号");
+            }
+            user.setAccount(userDTO.getAccount().trim());
+        }
+        // 邮箱
+        if (userDTO.getEmail() != null && !userDTO.getEmail().trim().isEmpty()) {
+            // 邮箱格式校验（使用标准邮箱正则）
+            if (!userDTO.getEmail().matches(EMAIL_REGEX)) {
+                return Result.fail("邮箱格式不正确");
+            }
+            // 检查邮箱是否已被其他用户使用
+            LambdaQueryWrapper<User> emailWrapper = new LambdaQueryWrapper<>();
+            emailWrapper.eq(User::getEmail, userDTO.getEmail().trim());
+            User existingEmailUser = userMapper.selectOne(emailWrapper);
+            if (existingEmailUser != null && !existingEmailUser.getId().equals(userId)) {
+                return Result.fail("该邮箱已被其他账号使用");
+            }
+            user.setEmail(userDTO.getEmail().trim());
+        }
+
       if (userDTO.getUsername() !=null &&!userDTO.getUsername().trim().isEmpty()){
           if (!userDTO.getUsername().matches(RegexPatterns.USERNAME_REGEX)){
               return Result.fail("用户名格式错误（2-16位，支持汉字、字母、数字、下划线）");
