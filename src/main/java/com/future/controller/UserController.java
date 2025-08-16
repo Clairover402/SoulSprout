@@ -143,4 +143,5 @@ public class UserController {
     public Result updateUser(@RequestBody UserDTO userDTO) {
         return userService.updateUser(userDTO);
     }
+
 }

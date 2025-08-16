@@ -38,6 +38,8 @@ public interface AdminService extends IService<User> {
 
     Long getClassIdByUserId(Long userId);
 
+    Result getClassNumByClassId(Long classId);
+
 
     Result auditCertification(Long certificationId, Integer status, String rejectReason);
 

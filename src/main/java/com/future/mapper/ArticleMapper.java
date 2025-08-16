@@ -1,9 +1,11 @@
 package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.domain.Article;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
@@ -34,4 +36,17 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int updateCollectionCount(@Param("articleId") Long articleId,
                               @Param("oldCount") Long oldCount,
                               @Param("newCount") long newCount);
+
+    /**
+     * 搜索文章
+     * @param page 分页参数
+     * @param keyword 搜索关键词
+     * @return 分页文章列表
+     */
+    @Select("SELECT * FROM article " +
+            "WHERE is_approved = 1 " +
+            "AND (title LIKE CONCAT('%', #{keyword}, '%') " +
+            "     OR content LIKE CONCAT('%', #{keyword}, '%')) " +
+            "ORDER BY created_at DESC")
+    Page<Article> searchArticles(Page<Article> page, @Param("keyword") String keyword);
 }
