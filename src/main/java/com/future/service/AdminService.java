@@ -53,4 +53,6 @@ public interface AdminService extends IService<User> {
 
 
     Result addStudent(RegisterUserDTO dto);
+
+    Result getStudent(Integer pageNum, Integer pageSize);
 }

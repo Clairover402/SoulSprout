@@ -162,4 +162,12 @@ public class AdminController {
         return adminService.addStudent(dto);
     }
 
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
+    @ApiOperation("查询学生")
+    @GetMapping("/getStudent")
+    public Result getStudent(@RequestParam(defaultValue = "1") Integer pageNum,
+                             @RequestParam(defaultValue = "10") Integer pageSize){
+        return adminService.getStudent(pageNum, pageSize);
+    }
+
 }
