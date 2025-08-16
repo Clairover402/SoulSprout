@@ -148,12 +148,14 @@ public class AdminController {
         return adminService.getPendingStudentClassApplications(pageNum, pageSize);
     }
 
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "', '" + PermissionConstants.TEACHER_STUDENT_MANAGE + "')")
     @ApiOperation(value = "创建班级")
     @PostMapping("/contributeClass")
     public Result contributeClass (StudentClassDTO dto){
         return adminService.contributeClass(dto);
     }
 
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @ApiOperation(value = "管理员添加学生账号")
     @PostMapping("/addStudent")
     public Result addStudent(@RequestBody RegisterUserDTO dto){

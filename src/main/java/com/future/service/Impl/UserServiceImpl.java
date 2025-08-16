@@ -1152,6 +1152,7 @@ public class UserServiceImpl implements UserService {
         userMapper.updateById(user);
 
         // 6. 清除用户信息缓存（保持缓存一致性）
+        cacheClient.deleteByPattern("user:info:vo:" + userId);
         cacheClient.deleteByPattern("user:info:vo:" + userId + ":*");
 
         return Result.ok("个人信息更新成功");
