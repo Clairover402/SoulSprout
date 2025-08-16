@@ -11,6 +11,7 @@ import java.util.List;
 @NoArgsConstructor
 public class UserDTO {
     private Long id;
+    private String idStr;
     private String account;
     private String email;
     private List<String> roles;

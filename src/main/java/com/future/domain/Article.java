@@ -26,6 +26,10 @@ public class Article {
     private String content;
     @ApiModelProperty("作者ID")
     private Long authorId;
+
+    @TableField(exist = false)
+    private String authorIdStr;
+
     @ApiModelProperty("作者角色")
     private String authorRole;
     @ApiModelProperty("文章分类")
