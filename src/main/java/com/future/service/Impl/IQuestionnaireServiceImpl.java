@@ -832,7 +832,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         Long total = questionnaireMapper.selectCount(new QueryWrapper<Questionnaire>()
                 .eq("creator_id", currentUserId)
                 .eq("is_published", 1)
-                .like(title!=null|| title != " ","title", title));
+                .like(title!=null && title != " ","title", title));
+        log.info("total:{}",total);
         PageDTO<QuestionnaireResponseVOForT> pageDTO = new PageDTO<>();
         pageDTO.setRows(questionnaireResponseVOForTS).setTotal(total).setTotalPage(Math.round(Math.ceil((double)total / pageSize)));
         return Result.ok(pageDTO);

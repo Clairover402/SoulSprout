@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -82,11 +83,14 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
 
-        List<Integer> userRole = userMapper.getUserRole(currentUserId);
         
 
         //查发布的问卷
-        List<Object> objects = questionnaireMapper.selectObjs(new LambdaQueryWrapper<Questionnaire>().eq(Questionnaire::getPublishStatus, 1).eq(Questionnaire::getCreatorId, currentUserId).select(Questionnaire::getId));
+        List<Object> objects = questionnaireMapper.selectObjs(new LambdaQueryWrapper<Questionnaire>()
+                .eq(Questionnaire::getPublishStatus, 1)
+                .eq(Questionnaire::getCreatorId, currentUserId)
+                .lt(Questionnaire::getExpiredAt, LocalDateTime.now())
+                .select(Questionnaire::getId));
         List<Long> idList = objects.stream().map(o -> (Long) o).collect(Collectors.toList());
         if(idList.isEmpty()){
             return Result.ok(PageDTO.empty(new Page<>()));
