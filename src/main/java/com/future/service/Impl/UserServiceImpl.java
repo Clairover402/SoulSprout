@@ -211,6 +211,8 @@ public class UserServiceImpl implements UserService {
                     dto.setCreatedAt(String.valueOf(user.getCreatedAt()));
                     dto.setUpdatedAt(String.valueOf(user.getUpdatedAt()));
                     dto.setAddress(user.getAddress());
+                    dto.setId(userId);
+                    dto.setIdStr(String.valueOf(userId));
                     return dto;
                 },
                 30L,  // 基础过期时间30分钟
