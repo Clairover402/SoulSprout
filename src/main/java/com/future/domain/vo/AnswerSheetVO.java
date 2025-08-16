@@ -2,6 +2,7 @@ package com.future.domain.vo;
 
 
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -22,6 +23,8 @@ public class AnswerSheetVO {
      * 学生的id
      */
     private Long userId;
+    private String userIdStr;
+
     /**
      * 学生姓名
      */
@@ -45,9 +48,9 @@ public class AnswerSheetVO {
     /**
      * 完成时间
      */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime completedAt;
-    /**
-     * 问卷创建者姓名
-     */
-    private String creatorName;
+    public String getUserIdStr(){
+        return userId.toString();
+    }
 }

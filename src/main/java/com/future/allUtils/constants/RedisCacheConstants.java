@@ -106,6 +106,12 @@ public class RedisCacheConstants {
     public static final String CLASS_INFO_PREFIX = "class:info" + KEY_SEPARATOR;
 
     /**
+     * 班级问卷列表缓存Key前缀
+     * 格式：class:questionnaire:{classId} → 存储班级关联的问卷ID列表（如[1001,1002]）
+     */
+    public static final String CLASS_QUESTIONNAIRE_PREFIX = "class:questionnaire" + KEY_SEPARATOR;
+
+    /**
      * 班级学生列表缓存Key前缀
      * 格式：class:students:{classId} → 存储班级关联的学生ID列表（如[1001,1002]）
      */

@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 import com.future.domain.Questionnaire;
 import com.future.domain.vo.PageQuestionnaireVOForS;
-import com.future.domain.vo.PageQuestionnaireVoForT;
+
 import com.future.domain.vo.QuestionnaireVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -20,7 +20,7 @@ public interface QuestionnaireMapper extends BaseMapper<Questionnaire> {
    List<PageQuestionnaireVOForS> getByPage(Map<String,Object> map);
    Long count(Map<String,Object> map);
 
-   List<PageQuestionnaireVoForT> selectQuestionnaireVoForT(Map<String,Object> map);
+
 
 
 

@@ -29,6 +29,7 @@ import com.future.domain.vo.*;
 import com.future.mapper.*;
 import com.future.service.*;
 
+import io.swagger.models.auth.In;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -663,7 +664,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     /**
      *   学生端逻辑：
-     *   查询没有填写过的问卷
+     *   查询接受到的所有的问卷
      */
     @Override
     public Result getAllQuestionnaireByPage(Integer pageNum,Integer pageSize) {
@@ -671,6 +672,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(startIndex ==-1){
             return Result.fail("页码或每页大小传递错误");
         }
+        int endIndex = startIndex+pageSize -1;
         //获取当前登录用户的信息
         Long currentUserId = SecurityUtils.getCurrentUserId();
         //获取用户的班级名称
@@ -680,6 +682,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         List<Long> finishedQID = cacheClient.getFinishedQID(currentUserId);
         String finalClassName = className;
+        List<String> range = stringRedisTemplate.opsForList().range("questionnaire:class:" + finalClassName, startIndex, endIndex);
+
         List<PageQuestionnaireVOForS> list = questionnaireMapper.getByPage(new HashMap<String,Object>(){
             {
                 put("start_index",startIndex);
@@ -726,6 +730,29 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result getAverageScore() {
         List<AverageScore> averageScores = averageScoreMapper.selectList(null);
         return Result.ok(averageScores);
+    }
+
+    private List<PageQuestionnaireVOForS> test( int pageNum,int pageSize,String className){
+         //1.处理分页参数
+         pageNum =  pageNum <1 ? 1 :pageNum;
+         pageSize = pageSize <10 ? 1 :pageSize;
+         int startIndex =   (pageNum-1) * pageSize;
+         int endIndex = startIndex + pageSize -1;
+         //2.查询redis
+        Set<String> range = stringRedisTemplate.opsForZSet().range(CLASS_QUESTIONNAIRE_PREFIX + className, startIndex, endIndex);
+        //2.1 ： redis中为空
+        if(range.isEmpty()) {
+            //查询数据库 ：
+            int finalPageSize = pageSize;
+            List<PageQuestionnaireVOForS> list = questionnaireMapper.getByPage(new HashMap<String, Object>() {
+                {
+                    put("start_index", startIndex);
+                    put("page_size", finalPageSize);
+                    put("class_name", className);
+                }
+            });
+        }
+        return null;
     }
 
 

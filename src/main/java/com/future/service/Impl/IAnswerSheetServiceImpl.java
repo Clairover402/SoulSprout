@@ -82,9 +82,6 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     @Override
     public Result getEveryAverage(Integer pageNum, Integer pageSize) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
-
-        
-
         //查发布的问卷
         List<Object> objects = questionnaireMapper.selectObjs(new LambdaQueryWrapper<Questionnaire>()
                 .eq(Questionnaire::getPublishStatus, 1)
@@ -287,12 +284,15 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
                 put("questionnaire_id",id);
             }
         });
+        Long total = answerSheetMapper.selectCount(new LambdaQueryWrapper<AnswerSheet>().eq(AnswerSheet::getQuestionnaireId, id));
+
 
         Long num = answerSheetMapper.selectCount(new QueryWrapper<AnswerSheet>().lt("total_score", 45).eq("questionnaire_id", id));
+
         PageDTO<AnswerSheetVO> pageDTO = new PageDTO<>();
         pageDTO.setRows(healthDetailByPage)
-                .setTotalPage(Math.round(Math.ceil((double) num /healthDetailByPage.size())))
-                .setTotal(num);
+                .setTotalPage(Math.round(Math.ceil((double) total /pageSize)))
+                .setTotal(total);
         return Result.ok(new HashMap<String,Object>(){
             {
                 put("pageDTO",pageDTO);
