@@ -3,16 +3,19 @@ package com.future.service.Impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.future.allUtils.enums.RoleEnum;
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
+import com.future.controller.UserController;
 import com.future.domain.*;
 import com.future.domain.DTO.RegisterUserDTO;
 import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.DTO.UserDTO;
+import com.future.domain.vo.StudentBackEndVO;
 import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.ChatMemberService;
@@ -56,6 +59,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private ChatMemberService chatMemberService;
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
+    @Autowired
+    private AdminMapper adminMapper;
+    @Autowired
+    private UserController user;
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -757,5 +764,21 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         userRole.setCreatedAt(LocalDateTime.now());
         userRoleMapper.insert(userRole);
         return insert > 0 ? Result.ok("添加成功") : Result.fail("添加失败");
+    }
+
+    @Override
+    public Result getStudent(Integer pageNum, Integer pageSize) {
+        // 处理分页参数默认值
+        pageNum = pageNum == null ? 1 : pageNum;
+        pageSize = pageSize == null ? 10 : pageSize;
+
+        // 创建分页对象
+        Page<User> page = new Page<>(pageNum, pageSize);
+
+        // 使用AdminMapper查询学生角色的用户
+        // 这里使用XML配置的方式实现联表查询
+        Page<StudentBackEndVO> userPage = adminMapper.selectStudentsPage(page);
+
+        return Result.ok(userPage);
     }
 }
