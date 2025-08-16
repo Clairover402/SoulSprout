@@ -16,6 +16,9 @@ public interface ArticleService extends IService<Article> {
     Result getAuditArticles(IPage<Article> page);
 
     Result getArticlesByCategoryName(IPage<Article> page, String categoryName);
+
+    Result getArticlesByAuthorAndTitle(IPage<Article> page, String title);
+
     Result getArticlesByTitle(IPage<Article> page, String title);
 
     Result getArticlesByCategoryId(IPage<Article> page, Long categoryId);
@@ -32,4 +35,6 @@ public interface ArticleService extends IService<Article> {
 
     Result getArticleByArticleId(Long articleId);
     Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title);
+
+
 }

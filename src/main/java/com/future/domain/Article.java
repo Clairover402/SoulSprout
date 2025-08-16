@@ -48,5 +48,8 @@ public class Article {
     private List<Long> tagIds;
     @ApiModelProperty("文章图片")
     private String imageUrl;
+    @TableField(exist = false)
+    @ApiModelProperty("作者名称")
+    private String authorName;
 
 }

@@ -152,4 +152,15 @@ public class ArticleController {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getArticlesByAuthorIdAndTitle(page, authorId, title);
     }
+    /**
+     * 根据标题获取本人文章列表（分页）
+     */
+    @GetMapping("/author/title")
+    public Result getArticlesByAuthorAndTitle(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam String title) {
+        IPage<Article> page = new Page<>(pageNum, pageSize);
+        return articleService.getArticlesByAuthorAndTitle(page, title);
+    }
 }

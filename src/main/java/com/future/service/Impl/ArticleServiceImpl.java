@@ -41,6 +41,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private CacheClient cacheClient;
     @Autowired
     private  MediaResourceMapper mediaResourceMapper;
+    @Autowired
+    private UserMapper userMapper;
 
     @Override
     @Transactional
@@ -190,8 +192,12 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             // ③ 失效「已审核文章」的所有分页缓存（通配符匹配）
             String approvedPattern = "article:approved:page:*:size:*";
             cacheClient.deleteByPattern(approvedPattern);
-
-            return Result.ok("审核成功");
+            // 根据审核结果返回不同提示信息
+            if (isApproved == 1) {
+                return Result.ok("审核通过");
+            } else {
+                return Result.ok("审核不通过，请修改内容后重新提交");
+            }
         } else {
             return Result.fail("审核失败，请重试");
         }
@@ -241,6 +247,25 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             for (Article article : articles) {
                 List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                 article.setTagIds(tagIds);
+            }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct() // 去重作者ID，减少查询次数
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                // 批量查询作者信息
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                // 构建作者ID到用户名的映射
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                // 为每个文章设置作者名称
+                for (Article article : articles) {
+                    String authorName = authorNameMap.getOrDefault(article.getAuthorId(), "未知作者");
+                    article.setAuthorName(authorName);
+                }
+
             }
         }
 
@@ -296,6 +321,24 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             for (Article article : articles) {
                 List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                 article.setTagIds(tagIds);
+            }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct() // 去重作者ID，减少查询次数
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                // 批量查询作者信息
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                // 构建作者ID到用户名的映射
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                // 为每个文章设置作者名称
+                for (Article article : articles) {
+                    String authorName = authorNameMap.getOrDefault(article.getAuthorId(), "未知作者");
+                    article.setAuthorName(authorName);
+                }
             }
         }
 
@@ -368,6 +411,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                 article.setTagIds(tagIds);
             }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                for (Article article : articles) {
+                    article.setAuthorName(authorNameMap.getOrDefault(article.getAuthorId(), "未知作者"));
+                }
+            }
         }
 
         // 结果存入Redis（设置30分钟逻辑过期）
@@ -431,6 +488,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             for (Article article : articles) {
                 List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                 article.setTagIds(tagIds);
+            }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                for (Article article : articles) {
+                    article.setAuthorName(authorNameMap.getOrDefault(article.getAuthorId(), "未知作者"));
+                }
             }
         }
 
@@ -520,6 +591,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 for (Article article : articles) {
                     List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                     article.setTagIds(tagIds);
+                }
+                List<Long> authorIds = articles.stream()
+                        .map(Article::getAuthorId)
+                        .distinct()
+                        .collect(Collectors.toList());
+
+                if (!authorIds.isEmpty()) {
+                    List<User> authors = userMapper.selectBatchIds(authorIds);
+                    Map<Long, String> authorNameMap = authors.stream()
+                            .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                    for (Article article : articles) {
+                        article.setAuthorName(authorNameMap.getOrDefault(article.getAuthorId(), "未知作者"));
+                    }
                 }
             }
 
@@ -700,6 +785,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             for (Article article : articles) {
                 article.setTagIds(articleTagMap.getOrDefault(article.getId(), Collections.emptyList()));
             }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                for (Article article : articles) {
+                    article.setAuthorName(authorNameMap.getOrDefault(article.getAuthorId(), "未知作者"));
+                }
+            }
         }
 
         // 6. 结果存入缓存（设置逻辑过期，避免缓存与数据库数据长期不一致）
@@ -707,6 +806,15 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
 
         return result;
+    }
+    @Override
+    public Result getArticlesByAuthorAndTitle(IPage<Article> page,String title) {
+        // 校验标题参数
+        if (StringUtils.isEmpty(title)) {
+            return Result.fail("标题不能为空，请输入查询关键词");
+        }
+        Long authorId = SecurityUtils.getCurrentUserId();
+        return getArticlesByAuthorIdAndTitle(page,authorId,title);
     }
 
     private Result dbFallback(Long articleId) {
@@ -721,6 +829,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
         article.setTagIds(tagIds);
+        User author = userMapper.selectById(article.getAuthorId());
+        String authorName = author != null ? author.getUsername() : "未知作者";
+        article.setAuthorName(authorName);
         return Result.ok(article);
     }
     @Override
@@ -777,6 +888,20 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             for (Article article : articles) {
                 List<Long> tagIds = articleTagMap.getOrDefault(article.getId(), Collections.emptyList());
                 article.setTagIds(tagIds);
+            }
+            List<Long> authorIds = articles.stream()
+                    .map(Article::getAuthorId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            if (!authorIds.isEmpty()) {
+                List<User> authors = userMapper.selectBatchIds(authorIds);
+                Map<Long, String> authorNameMap = authors.stream()
+                        .collect(Collectors.toMap(User::getId, User::getUsername, (existing, replacement) -> existing));
+
+                for (Article article : articles) {
+                    article.setAuthorName(authorNameMap.getOrDefault(article.getAuthorId(), "未知作者"));
+                }
             }
         }
 

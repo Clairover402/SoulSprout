@@ -150,8 +150,6 @@ public class AdminController {
     public Result contributeClass (StudentClassDTO dto){
         return adminService.contributeClass(dto);
     }
-
-
     @ApiOperation(value = "根据用户ID获取班级ID")
     @GetMapping("/classIdByUserId")
     public Long getClassIdByUserId(@RequestParam Long userId){
