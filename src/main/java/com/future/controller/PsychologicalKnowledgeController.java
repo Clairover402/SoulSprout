@@ -1,6 +1,7 @@
 package com.future.controller;
 
 
+import com.future.allUtils.constants.PermissionConstants;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
@@ -23,7 +24,7 @@ public class PsychologicalKnowledgeController {
 
     @PostMapping("/publish")
     @ApiOperation("发布心理知识")
-    //@PreAuthorize("hasAuthority('psychologist:article:publish') or hasAuthority('teacher:article:publish')")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.PSYCHOLOGIST_ARTICLE_PUBLISH + "') or hasAuthority('" + PermissionConstants.TEACHER_ARTICLE_PUBLISH + "')")
     public Result add(@RequestBody PsychologicalKnowledgeDTO knowledge){
         return psychologicalKnowledgeService.saveKnowledge(knowledge);
     }
@@ -36,7 +37,7 @@ public class PsychologicalKnowledgeController {
 
     @DeleteMapping("/delete/{id}")
     @ApiOperation("删除心理知识")
-   // @PreAuthorize("hasAuthority('psychologist:article:publish') or hasAuthority('teacher:article:publish')")
+    @PreAuthorize("hasAuthority('psychologist:article:publish') or hasAuthority('teacher:article:publish')")
     public Result delete(@PathVariable("id") Long id) {
         return psychologicalKnowledgeService.removeKnowledge(id);
     }
@@ -74,8 +75,11 @@ public class PsychologicalKnowledgeController {
 
    @GetMapping("/getById/{pageNum}/{pageSize}")
    @ApiOperation("获取自个的心理知识")
-   public Result getById(@PathVariable("pageNum") Integer pageNum,@PathVariable("pageSize") Integer pageSize) {
-       return psychologicalKnowledgeService.getMyKnowledge(pageNum,pageSize);
+   public Result getById(@PathVariable("pageNum") Integer pageNum,
+                         @PathVariable("pageSize") Integer pageSize,
+                         @RequestParam(required = false) String title
+   ) {
+       return psychologicalKnowledgeService.getMyKnowledge(pageNum,pageSize,title);
    }
 
 

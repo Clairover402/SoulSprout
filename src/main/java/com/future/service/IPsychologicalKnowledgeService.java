@@ -16,7 +16,7 @@ public interface IPsychologicalKnowledgeService extends IService<PsychologicalKn
     Result updateKnowledge(PsychologicalKnowledgeDTO knowledge,Long id);
     Result listByPage(PsyKnowledgeQuery query);
 
-    Result getMyKnowledge(Integer pageNum,Integer pageSize);
+    Result getMyKnowledge(Integer pageNum,Integer pageSize,String title);
 
     Result PsyKnowledge(String type);
 

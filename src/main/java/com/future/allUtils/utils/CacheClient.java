@@ -219,8 +219,8 @@ public class CacheClient {
                 });
                 return list;
             }catch (Exception e) {
-                    log.error(e.getMessage());
-                  return Collections.emptyList();
+                log.error(e.getMessage());
+                return Collections.emptyList();
             } finally{
                     //释放互斥锁
                     tryUnLock(key);
@@ -255,5 +255,6 @@ public class CacheClient {
         }
         return members.stream().map(Long::parseLong).collect(Collectors.toList());
     }
+
 
 }

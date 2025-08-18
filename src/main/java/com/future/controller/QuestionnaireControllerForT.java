@@ -27,23 +27,15 @@ public class QuestionnaireControllerForT {
 
     @PostMapping("/publish")
     @ApiOperation("发布调查问卷")
-
-//    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
+    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result add(@RequestBody QuestionnaireDTO questionnaire) {
         return questionnaireService.publish(questionnaire);
     }
 
-   /* @PutMapping("/update/{questionnaireId}")
-    @ApiOperation("更新问卷")
 
-   // @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
-    public Result update(@RequestBody QuestionnaireDTO questionnaireDTO , @PathVariable Long questionnaireId) {
-        return questionnaireService.updateQuestionnaire(questionnaireDTO,questionnaireId);
-    }
-*/
     @PutMapping("/update")
     @ApiOperation("更新问卷")
-  //  @PreAuthorize("hasAuthority('psychologist:questionnaire:update') or hasAuthority('teacher:questionnaire:update')")
+    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result update(@RequestBody QuestionnaireVO questionnaire) {
         return questionnaireService.updateQuestionnaire1(questionnaire);
     }
@@ -53,7 +45,6 @@ public class QuestionnaireControllerForT {
 
     @GetMapping("/get/{questionnaireId}")
     @ApiOperation("获取问卷信息")
-   // @PreAuthorize("hasAuthority('student:health:fill')")
     public Result getQuestionnaire(@PathVariable Long questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
     }
@@ -104,6 +95,7 @@ public class QuestionnaireControllerForT {
 
     @PutMapping("/suggest/{answerSheetId}")
     @ApiOperation("给学生建议")
+    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result suggest(@PathVariable("answerSheetId") Long id,
                           @RequestParam String suggestion) {
         return answerSheetService.updateByT(id,suggestion);
@@ -111,6 +103,7 @@ public class QuestionnaireControllerForT {
 
     @DeleteMapping("/delete/{id}")
     @ApiOperation("删除问卷")
+    @PreAuthorize("hasAuthority('psychologist:questionnaire:publish') or hasAuthority('teacher:questionnaire:publish')")
     public Result delete(@PathVariable("id") Long id) {
         return questionnaireService.deleteById(id);
     }
