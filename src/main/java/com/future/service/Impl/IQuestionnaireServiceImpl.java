@@ -203,7 +203,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Transactional(rollbackFor = Exception.class)
     public Result updateQuestionnaire1(QuestionnaireVO questionnaireVO) {
-        Long questionnaireId = questionnaireVO.getQuestionnaireId();
+        Long questionnaireId = Long.valueOf(questionnaireVO.getQuestionnaireId());
         log.info("questionnaireVO:{}", questionnaireVO);
 
         Long currentUserId = SecurityUtils.getCurrentUserId();
@@ -601,7 +601,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         //  从缓存中查询问卷信息
         QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class, id ->
-                questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.DAYS);
+                questionnaireMapper.selectQuestionnaireById(id), CACHE_QUESTIONNAIRE_TTL,TimeUnit.SECONDS);
 
         if(questionnaireVO == null){
             questionnaireVO = questionnaireMapper.selectQuestionnaireById(questionnaireId);
