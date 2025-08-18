@@ -16,6 +16,8 @@ spring:
   redis:
     host: 47.110.147.12  # Redis服务器地址
     port: 6379           # Redis服务器端口
+    password: 123456
+    timeout: 3000
 
   mail:
     host: smtp.qq.com           #QQ邮箱SMTP服务器地址，统一用这个
