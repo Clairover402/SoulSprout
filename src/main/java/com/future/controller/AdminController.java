@@ -154,6 +154,16 @@ public class AdminController {
     public Result contributeClass (StudentClassDTO dto){
         return adminService.contributeClass(dto);
     }
+    @ApiOperation(value = "根据用户ID获取班级ID")
+    @GetMapping("/classIdByUserId")
+    public Long getClassIdByUserId(@RequestParam Long userId){
+        return adminService.getClassIdByUserId(userId);
+    }
+    @ApiOperation(value = "根据班级ID获取班级人数")
+    @GetMapping("/classNumByClassId")
+    public Result getClassNumByClassId(@RequestParam Long classId){
+        return adminService.getClassNumByClassId(classId);
+    }
 
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_USER_MANAGE + "')")
     @ApiOperation(value = "管理员添加学生账号")

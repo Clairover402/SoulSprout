@@ -399,6 +399,29 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         return baseMapper.getClassIdByUserId(userId);
     }
 
+    @Override
+    public Result getClassNumByClassId(Long classId) {
+        // 1. 校验班级ID有效性
+        if (classId == null || classId <= 0) {
+            return Result.fail("班级ID无效，请提供有效的班级ID");
+        }
+
+        try {
+            // 2. 统计指定班级中具有学生角色的用户数量（复用getClassStudents的连表逻辑）
+            Long studentCount = userMapper.selectCount(new LambdaQueryWrapper<User>()
+                    .inSql(User::getId,
+                            "SELECT ur.user_id FROM user_role ur " +
+                                    "JOIN user_class uc ON ur.user_id = uc.user_id " +
+                                    "WHERE ur.role_id = " + RoleEnum.STUDENT.getRoleId() +  // 学生角色ID
+                                    " AND uc.class_id = " + classId)  // 指定班级ID
+            );
+
+            return Result.ok(studentCount);
+        } catch (Exception e) {
+            log.error("查询班级学生数量失败", e);
+            return Result.fail("查询班级学生数量失败");
+        }
+    }
     /**
      * 审核用户角色认证申请
      * @param certificationId 认证记录ID
