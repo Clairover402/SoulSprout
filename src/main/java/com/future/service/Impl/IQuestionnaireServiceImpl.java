@@ -53,10 +53,10 @@ import static com.future.allUtils.constants.RedisConstants.*;
 @Slf4j
 @Service
 public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, Questionnaire> implements IQuestionnaireService {
-    @Value("${server.port}")
-    private String port;
+  //  @Value("${server.port}")
+    private String port = "9090";
    // @Value("${server.address}")
-    private String address = "localhost";
+    private String address = "47.110.147.12";
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
     @Resource
