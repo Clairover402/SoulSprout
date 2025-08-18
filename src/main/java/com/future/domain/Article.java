@@ -56,4 +56,10 @@ public class Article {
     @ApiModelProperty("作者名称")
     private String authorName;
 
+    @ApiModelProperty("当前用户是否点赞")
+    @TableField(exist = false)
+    private Boolean isLiked;
+    @ApiModelProperty("当前用户是否收藏")
+    @TableField(exist = false)
+    private Boolean isCollected;
 }

@@ -44,6 +44,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private  MediaResourceMapper mediaResourceMapper;
     @Autowired
     private UserMapper userMapper;
+    @Autowired
+    private LikeMapper likeMapper;
 
     @Override
     @Transactional
@@ -701,7 +703,10 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
                 // 关键点：设置authorIdStr
                 article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
-
+                int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
+                article.setIsLiked(isLike > 0);
+                int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
+                article.setIsCollected(isCollected > 0);
                 return Result.ok(article);
             };
 

@@ -6,12 +6,24 @@ import com.future.domain.Like;
 import com.future.domain.vo.LikeTargetVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-
-import java.util.List;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface LikeMapper extends BaseMapper<Like> {
     Page<LikeTargetVO> selectLikeArticleList(Page<LikeTargetVO> page, @Param("userId") Long userId);
 
     Page<LikeTargetVO> selectLikeMediaResourceList(Page<LikeTargetVO> page,@Param("userId") Long userId);
+
+
+    @Select("SELECT count(*) FROM `like` " +
+            "WHERE target_id = #{articleId} " +
+            "and user_id=#{userId} " +
+            "and target_type='文章'")
+    int selectLikeOrNotByArticleId(Long articleId, Long userId);
+
+    @Select("SELECT count(*) FROM collection " +
+            "WHERE target_id = #{articleId} " +
+            "and user_id=#{userId} " +
+            "and target_type='文章'")
+    int selectCollectOrNotByArticleId(Long articleId, Long userId);
 }

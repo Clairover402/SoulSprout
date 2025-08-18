@@ -200,7 +200,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     }
 
     /**
-     * 将用户ID列表转换为UserDTO列表
+     * 将用户ID列表转换为UserDTO列表（修复空指针异常）
      */
     private List<UserDTO> convertToUserDTOList(List<Long> userIds) {
         List<UserDTO> userDTOList = new ArrayList<>();
@@ -210,16 +210,49 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
 
         try {
             for (Long id : userIds) {
-                User user = userMapper.selectById(id);
-                if (user != null) {
-                    UserDTO userDTO = new UserDTO();
-                    BeanUtils.copyProperties(user, userDTO);
-
-                    List<Integer> roles = userMapper.getUserRole(id);
-                    List<String> roleNames=roles.stream().map(roleId -> RoleEnum.getByRoleId(roleId).getRoleName()).collect(Collectors.toList());
-                    userDTO.setRoles(roleNames);
-                    userDTOList.add(userDTO);
+                // 1. 校验用户ID非空
+                if (id == null) {
+                    logger.warn("用户ID为空，跳过处理");
+                    continue;
                 }
+
+                // 2. 查询用户信息，校验非空
+                User user = userMapper.selectById(id);
+                if (user == null) {
+                    logger.warn("用户不存在，userId={}", id);
+                    continue;
+                }
+
+                // 3. 转换为DTO
+                UserDTO userDTO = new UserDTO();
+                BeanUtils.copyProperties(user, userDTO);
+
+                // 4. 处理角色列表（非空判断）
+                List<Integer> roles = userMapper.getUserRole(id);
+                if (roles != null) {
+                    List<String> roleNames = roles.stream()
+                            .map(roleId -> {
+                                // 4.1 校验roleId非空
+                                if (roleId == null) {
+                                    logger.warn("用户角色ID为空，userId={}", id);
+                                    return "未知角色";
+                                }
+                                // 4.2 校验枚举存在性
+                                RoleEnum roleEnum = RoleEnum.getByRoleId(roleId);
+                                if (roleEnum == null) {
+                                    logger.warn("未定义的角色ID: roleId={}, userId={}", roleId, id);
+                                    return "未知角色"; // 用默认值避免空指针
+                                }
+                                return roleEnum.getRoleName();
+                            })
+                            .collect(Collectors.toList());
+                    userDTO.setRoles(roleNames);
+                } else {
+                    userDTO.setRoles(new ArrayList<>());
+                    logger.info("用户无角色信息，userId={}", id);
+                }
+
+                userDTOList.add(userDTO);
             }
         } catch (Exception e) {
             logger.error("转换用户列表失败", e);
