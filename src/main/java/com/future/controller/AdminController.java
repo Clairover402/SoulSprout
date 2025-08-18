@@ -9,8 +9,10 @@ import com.future.domain.DTO.StudentClassDTO;
 import com.future.domain.DTO.UserDTO;
 import com.future.domain.Result;
 import com.future.domain.User;
+import com.future.mapper.UserMapper;
 import com.future.service.AdminService;
 import com.future.allUtils.constants.PermissionConstants;
+import com.future.service.MediaResourceService;
 import io.swagger.annotations.ApiOperation;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,8 @@ public class AdminController {
 
     @Autowired
     private AdminService adminService;
+    @Autowired
+    private MediaResourceService mediaResourceService;
 
     /**
      * 教师查询班级学生信息
@@ -178,6 +182,18 @@ public class AdminController {
     public Result getStudent(@RequestParam(defaultValue = "1") Integer pageNum,
                              @RequestParam(defaultValue = "10") Integer pageSize){
         return adminService.getStudent(pageNum, pageSize);
+    }
+
+    @ApiOperation("管理员审核媒体资源")
+    @PutMapping("/approve/{id}")
+    public Result approveMedia(@PathVariable Long id, @RequestParam Integer approved, @RequestParam String reason) {
+        return mediaResourceService.approveMedia(id, approved, reason);
+    }
+    @ApiOperation("管理员获取待审核媒体资源")
+    @GetMapping("/pending")
+    public Result getPendingMedia(@RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize){
+        return mediaResourceService.getPendingMedia(pageNum, pageSize);
     }
 
 }

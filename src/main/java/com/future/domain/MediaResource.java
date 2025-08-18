@@ -26,6 +26,8 @@ public class MediaResource {
     private Long uploaderId;
     @TableField("is_approved")
     private int isApproved;
+    @TableField("reason")
+    private String reason;
     @TableField("download_count")
     private Integer downloadCount;
     @TableField("created_at")

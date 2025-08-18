@@ -67,6 +67,101 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         return vo;
     }
 
+    /**
+     * 审核媒体资源
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result approveMedia(Long id, Integer approved, String reason) {
+        // 参数校验
+        if (id == null || approved == null || (approved != 0 && approved != 1  && approved != 2)) {
+            return Result.fail("参数无效，请检查后重试");
+        }
+
+        // 查询媒体资源
+        MediaResource media = this.getById(id);
+        if (media == null) {
+            return Result.fail("媒体资源不存在");
+        }
+
+        // 已经审核过的资源不再处理
+        if (media.getIsApproved() != 0) {
+            return Result.fail("该资源已审核，无需重复操作");
+        }
+
+        // 更新审核状态
+        media.setIsApproved(approved);
+        media.setReason(reason);
+        boolean updateSuccess = this.updateById(media);
+        if (!updateSuccess) {
+            return Result.fail("审核操作失败");
+        }
+
+        // 记录审核日志
+        if (approved == 1) {
+            log.info("媒体资源 [{}] 审核通过", id);
+        } else {
+            log.info("媒体资源 [{}] 审核拒绝，原因：{}", id, reason);
+        }
+
+        // 缓存更新策略：删除相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + media.getFileType() + ":*"); // 类型分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + media.getUploaderId() + ":*"); // 用户分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_TYPE_KEY + media.getUploaderId() + ":" + media.getFileType() + ":*"); // 用户+类型缓存
+
+        return Result.ok(approved == 1 ? "审核通过" : "审核拒绝");
+    }
+
+    /**
+     * 获取待审核的媒体资源列表
+     */
+    @Override
+    public Result getPendingMedia(Integer pageNum, Integer pageSize) {
+        // 处理分页参数
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1) ? 10 : pageSize;
+
+        // 缓存键：media:pending:1:10（页码+页大小）
+        String cacheKey = "media:pending:" + pageNum + ":" + pageSize;
+
+        // 1. 先查缓存
+        String json = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StringUtils.isNotBlank(json)) {
+            try {
+                // 使用具体的Page类而非IPage接口进行反序列化
+                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {},
+                        true);
+                if (voPage != null && voPage.getRecords() != null) {
+                    return Result.ok(voPage);
+                } else {
+                    log.warn("缓存数据格式异常，键：{}", cacheKey);
+                }
+            } catch (Exception e) {
+                log.error("缓存反序列化失败，键：{}", cacheKey, e);
+            }
+        }
+
+        // 2. 缓存未命中，查数据库
+        Page<MediaResource> page = new Page<>(pageNum, pageSize);
+        QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_approved", 0)
+                .orderByAsc("created_at"); // 按上传时间升序，先上传的先审核
+        Page<MediaResource> resultPage = this.page(page, wrapper);
+
+        // 3. 转换为VO并写入缓存（缓存时间10分钟，随机偏移）
+        IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        if (voPage != null && voPage.getRecords() != null) {
+            log.info("缓存写入成功，键：{}", cacheKey);
+            long randomTime = cacheClient.randomObjectTimes(600L); // 10分钟+随机偏移
+            cacheClient.set(cacheKey, voPage, randomTime, TimeUnit.SECONDS);
+        } else {
+            log.warn("查询结果为空，不写入缓存，键：{}", cacheKey);
+        }
+
+        return Result.ok(voPage);
+    }
+
     private List<MediaResourceVO> convertToVOList(List<MediaResource> mediaList) {
         List<MediaResourceVO> voList = new ArrayList<>();
         for (MediaResource media : mediaList) {
@@ -338,9 +433,10 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 2. 缓存未命中，查数据库
         Page<MediaResource> page = new Page<>(pageNum, pageSize);
-        QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
-        wrapper.eq("file_type", fileType)
-                .orderByDesc("views", "like_count", "collection_count", "created_at");
+        LambdaQueryWrapper<MediaResource> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq( MediaResource::getFileType, fileType)
+                .eq(MediaResource::getIsApproved, 1)
+                .orderByDesc(MediaResource::getViews, MediaResource::getLikeCount, MediaResource::getCollectionCount, MediaResource::getCreatedAt);
         Page<MediaResource> resultPage = this.page(page, wrapper);
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移避免雪崩）

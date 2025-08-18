@@ -102,7 +102,11 @@
             <artifactId>spring-web</artifactId>
             <version>5.3.19</version>
         </dependency>
-
+<!--       Spring Data Redis-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
 
 
         <!-- 导入hutool工具包 -->
@@ -193,27 +197,6 @@
             <artifactId>pagehelper-spring-boot-starter</artifactId>
             <version>1.4.6</version>
         </dependency>
-
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-            <exclusions>
-                <!-- 排除默认的 6.1.8.RELEASE 版本，避免冲突 -->
-                <exclusion>
-                    <groupId>io.lettuce</groupId>
-                    <artifactId>lettuce-core</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <!-- 引入兼容 Redis 7.0+ 的 Lettuce 版本 -->
-        <dependency>
-            <groupId>io.lettuce</groupId>
-            <artifactId>lettuce-core</artifactId>
-            <version>6.2.6.RELEASE</version>
-        </dependency>
-
 
     </dependencies>
 

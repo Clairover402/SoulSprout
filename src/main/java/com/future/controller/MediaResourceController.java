@@ -48,7 +48,7 @@ public class MediaResourceController {
     }
 
 
-    @ApiOperation("获取所有用户的fileType")
+    @ApiOperation("前台获取所有用户的fileType")
     @PostMapping("/type")
     public Result getByType(@RequestParam String fileType,
                             @RequestParam(defaultValue = "1") Integer pageNum,
