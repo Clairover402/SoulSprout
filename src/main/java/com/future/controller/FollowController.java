@@ -59,9 +59,10 @@ public class FollowController {
      */
     @ApiOperation("获取关注列表")
     @GetMapping("/following")
-    public Result getFollowingList() {
+    public Result getFollowingList(@RequestParam(defaultValue = "1")Integer pageNum
+                                ,  @RequestParam(defaultValue = "10")Integer pageSize) {
         Long userId = SecurityUtils.getCurrentUserId();
-        List<UserDTO> followingList = followService.getFollowingList(userId);
+        List<UserDTO> followingList = followService.getFollowingList(userId, pageNum, pageSize);
         return Result.ok(followingList);
     }
 
@@ -70,9 +71,10 @@ public class FollowController {
      */
     @ApiOperation("获取粉丝列表")
     @GetMapping("/followers")
-    public Result getFollowerList() {
+    public Result getFollowerList(@RequestParam(defaultValue = "1")Integer pageNum
+            ,  @RequestParam(defaultValue = "10")Integer pageSize) {
         Long userId = SecurityUtils.getCurrentUserId();
-        List<UserDTO> followerList = followService.getFollowerList(userId);
+        List<UserDTO> followerList = followService.getFollowerList(userId, pageNum, pageSize);
         return Result.ok(followerList);
     }
 
