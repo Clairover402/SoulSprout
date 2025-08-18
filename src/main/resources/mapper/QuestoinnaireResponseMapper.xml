@@ -6,11 +6,13 @@
 
     <select id="selectByPage" resultType="com.future.domain.QuestionnaireResponse">
         select
+            qr.id,
             qr.total_num,
             qr.answered_num,
             qr.score,
             qr.questionnaire_id,
             q.start_at,
+            q.expired_at,
             u.real_name as creatorName,
             qr.score /qr.answered_num as averageScore
         from questionnaire_response qr

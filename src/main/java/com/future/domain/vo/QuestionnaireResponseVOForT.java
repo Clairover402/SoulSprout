@@ -1,6 +1,7 @@
 package com.future.domain.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,7 +20,9 @@ public class QuestionnaireResponseVOForT {
     private Integer answeredNum;
     private Integer totalScore;
     private Integer averageScore;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime expiredAt;
     public double getAverageScore(){
         if(answeredNum == 0){

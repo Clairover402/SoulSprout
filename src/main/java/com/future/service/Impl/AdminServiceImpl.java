@@ -219,6 +219,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (!teacherClassId.equals(studentClassId)) {
             return Result.fail("无权修改其他班级的学生信息");
         }
+        if(student.getStatus()==3){
+            return Result.fail("该账号已被封号无权限修改");
+        }
         // 8.1 用户名校验
         if (student.getUsername() != null && !student.getUsername().trim().isEmpty()) {
             if (!student.getUsername().matches(RegexPatterns.USERNAME_REGEX)) { // 假设USERNAME_REGEX已定义（如：^[\\u4e00-\\u9fa5a-zA-Z0-9_]{2,16}$）
@@ -316,8 +319,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Transactional
     public Result updateUserStatus(Long userId, Integer status) {
         // 1. 校验状态合法性
-        if (status != 0 && status != 1) {
-            return Result.fail("状态值必须为0（禁言）或1（正常）");
+        if (status != 0 && status != 1&&status!=3) {
+            return Result.fail("状态值必须为0（禁言）或1（正常）或3（封号）");
         }
 
         // 2. 校验用户存在性
@@ -378,8 +381,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 若未提供新密码，保持原密码不变（避免覆盖为空）
             user.setPassword(existingUser.getPassword());
         }
-        if (user.getStatus() !=0 && user.getStatus() !=1){
-            return Result.fail("状态值必须为0（禁用）或1（正常）");
+        if (user.getStatus() !=0 && user.getStatus() !=1&&user.getStatus()!=3){
+            return Result.fail("状态值必须为0（禁用）或1（正常）或3（封号）");
         }
         user.setCreatedAt(existingUser.getCreatedAt());
         user.setUpdatedAt(LocalDateTime.now());

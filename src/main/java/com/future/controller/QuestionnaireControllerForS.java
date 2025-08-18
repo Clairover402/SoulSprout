@@ -1,11 +1,12 @@
 package com.future.controller;
 
-
+import com.future.allUtils.constants.PermissionConstants;
 import com.future.domain.DTO.AnswerDetailDTO;
 import com.future.domain.Result;
 import com.future.service.IQuestionnaireService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
@@ -21,8 +22,7 @@ public class QuestionnaireControllerForS {
 
     @PostMapping("/judge/{questionnaireId}")
     @ApiOperation("提交问卷，进行评分")
-
-   // @PreAuthorize("hasAuthority('student:questionnaire:judge')")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.STUDENT_HEALTH_FILL + "')")
     public Result judge(@RequestBody List<AnswerDetailDTO> answerList, @PathVariable Long questionnaireId) throws Exception {
         return questionnaireService.judge(answerList,questionnaireId);
     }
@@ -36,7 +36,7 @@ public class QuestionnaireControllerForS {
      */
     @GetMapping("/getByPage")
     @ApiOperation("分页查询，获取没有填写的问卷信息")
-    //@PreAuthorize("hasAuthority('student:health:view')")
+    @PreAuthorize("hasAuthority('" + PermissionConstants.STUDENT_HEALTH_VIEW + "')")
     public Result getByPage(Integer pageNum, Integer pageSize) {
         return questionnaireService.getAllQuestionnaireByPage(pageNum, pageSize);
     }

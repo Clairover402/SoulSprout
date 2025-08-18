@@ -48,5 +48,10 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "AND (title LIKE CONCAT('%', #{keyword}, '%') " +
             "     OR content LIKE CONCAT('%', #{keyword}, '%')) " +
             "ORDER BY created_at DESC")
-    Page<Article> searchArticles(Page<Article> page, @Param("keyword") String keyword);
+    Page<Article> receptionSearchArticles(Page<Article> page, @Param("keyword") String keyword);
+    @Select("SELECT * FROM article " +
+            "WHERE (title LIKE CONCAT('%', #{keyword}, '%') " +
+            "     OR content LIKE CONCAT('%', #{keyword}, '%')) " +
+            "ORDER BY created_at DESC")
+    Page<Article> backgroundSearchArticles(Page<Article> page, @Param("keyword") String keyword);
 }

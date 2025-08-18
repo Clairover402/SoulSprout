@@ -127,36 +127,6 @@
 
         </where>
     </select>
-    <select id="selectQuestionnaireVoForT" resultType="com.future.domain.vo.PageQuestionnaireVoForT">
-        select
-            qn.id,
-            qn.title,
-            qn.description,
-            qn.creator_id,
-            qn.start_at,
-            qn.expired_at,
-            qn.created_at,
-            qn.updated_at,
-            qn.total_score,
-            u.username as creatorName,
-            u.avatar as creatorAvatar,
-            qn.class_name
-        from
-            questionnaire qn
-        left join
-            user u on qn.creator_id = u.id
-        <where>
-            <if test="class_name != null and class_name != ''">
-                and qn.class_name like  concat('%',#{class_name},'%')
-            </if>
-            <if test="publish_status != null and publish_status !=''">
-                and qn.is_published = #{publish_status}
-            </if>
-            <if test="true">
-                and qn.creator_id = #{user_id}
-            </if>
-        </where>
-    </select>
 
 
 </mapper>
