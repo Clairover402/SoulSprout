@@ -108,29 +108,22 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         LoginUserDetails currentUser = SecurityUtils.getCurrentUser();
         Long currentUserId = currentUser.getUser().getId();
         List<Integer> userRole = userMapper.getUserRole(currentUserId);
+        //下发班级 ： 心理医生所有班级 ，老师：自己管理的班级
         String className = "";
-        if(userRole.contains(3)) className ="";
-        else{
+        if(!userRole.contains(3)){
             Long classIdByUserId = adminService.getClassIdByUserId(currentUserId);
             if(classIdByUserId != null){
                 className = ClassEnum.getClassNameByClassId(classIdByUserId.intValue());
             }else{
                 className = "";
             }
-
         }
 
-
-        log.info("currentUser:{}",currentUser);
-        if(currentUser == null) {
-            return Result.fail("请先登录");
-        }
         //检查参数
         String msg = checkQuestionnaire(questionnaireDTO);
         if(!msg.equals("ok")) {
             return Result.fail(msg);
         }
-
         //设置问卷的基本参数
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
@@ -320,6 +313,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             List<QuestionDTO> questions = questionnaireDTO.getQuestions();
             List<Question> questionList = new ArrayList<>();
             List<Option> optionList = new ArrayList<>();
+
             for (QuestionDTO questionDTO : questions) {
                 Question question = new Question();
                 BeanUtil.copyProperties(questionDTO, question);
@@ -358,6 +352,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
      * @return
      */
     private  String checkQuestionnaire(QuestionnaireDTO questionnaireDTO ) {
+        if(ObjectUtil.isNull(questionnaireDTO.getTitle())){
+            return "请输入问卷标题";
+        }
+        if(ObjectUtil.isNull(questionnaireDTO.getDescription())){
+            return "请输入问卷描述";
+        }
          if (ObjectUtil.isNull(questionnaireDTO.getStartAt())  ) {
              return "请选择问卷开始时间";
          }
@@ -373,21 +373,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
          if(questionnaireDTO.getPublishStatus() !=0 && questionnaireDTO.getPublishStatus() !=1){
              return "问卷状态设置错误 1：发布 0：暂存草稿";
          }
-         log.info("className:{}",questionnaireDTO.getClassName());
-         if(questionnaireDTO.getClassName() !=null && !questionnaireDTO.getClassName().isEmpty()){
-             String className = questionnaireDTO.getClassName();
-
-             String[] split = className.split(",");
-             log.info("className:{}",Arrays.toString(split));
-             for(int i=0;i<split.length;i++){
-                 try {
-                     ClassEnum classEnum = ClassEnum.valueOf(split[i]);
-                 } catch (IllegalArgumentException e) {
-                     return "班级不存在";
-                 }
-             }
-         }
-
          //检查问题的类型
          for (QuestionDTO questionDTO : questionnaireDTO.getQuestions()) {
              if (questionDTO.getQuestionType().equals(QuestionType.SINGE)) {
@@ -411,6 +396,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
          return "ok";
      }
     private  String checkQuestionnaireVO (QuestionnaireVO questionnaireDTO ) {
+        if(ObjectUtil.isNull(questionnaireDTO.getTitle())){
+            return "请输入问卷标题";
+        }
+        if(ObjectUtil.isNull(questionnaireDTO.getDescription())){
+            return "请输入问卷描述";
+        }
         if (ObjectUtil.isNull(questionnaireDTO.getStartAt())  ) {
             return "请选择问卷开始时间";
         }
@@ -425,20 +416,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         }
         if(questionnaireDTO.getPublishStatus() !=0 && questionnaireDTO.getPublishStatus() !=1){
             return "问卷状态设置错误 1：发布 0：暂存草稿";
-        }
-        log.info("className:{}",questionnaireDTO.getClassName());
-        if(questionnaireDTO.getClassName() !=null && !questionnaireDTO.getClassName().isEmpty()){
-            String className = questionnaireDTO.getClassName();
-
-            String[] split = className.split(",");
-            log.info("className:{}",Arrays.toString(split));
-            for(int i=0;i<split.length;i++){
-                try {
-                    ClassEnum classEnum = ClassEnum.valueOf(split[i]);
-                } catch (IllegalArgumentException e) {
-                    return "班级不存在";
-                }
-            }
         }
         //检查问题的类型
         for (CacheQuestionDTO questionDTO : questionnaireDTO.getQuestions()) {

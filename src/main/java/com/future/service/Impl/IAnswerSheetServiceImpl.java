@@ -1,7 +1,6 @@
 package com.future.service.Impl;
 
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.json.JSONUtil;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -9,22 +8,18 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+
 import com.future.allUtils.utils.CacheClient;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.PageDTO;
-import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.*;
 import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.IAnswerSheetService;
-import com.future.service.UserService;
-import com.github.pagehelper.PageHelper;
-import com.github.pagehelper.PageInfo;
 
 import lombok.extern.slf4j.Slf4j;
 
-import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -35,7 +30,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-import java.util.stream.LongStream;
 
 import static com.future.allUtils.constants.RedisCacheConstants.ANSWER_SHEET_PREFIX;
 import static com.future.allUtils.constants.RedisCacheConstants.PERSONAL_HEALTH_PREFIX;
@@ -118,17 +112,10 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         //获取个人的健康详情
         HealthDetailVO healthDetail = cacheClient.queryWithPassThrough(PERSONAL_HEALTH_PREFIX, currentUserId, HealthDetailVO.class, id -> healthDetailMapper.getHealthDetail(currentUserId), 7L, TimeUnit.DAYS);
         if(healthDetail == null) {
-            //没有健康详情，返回空数据
-            PageDTO<HealthDetailVO> pageDTO = new PageDTO<>();
-            pageDTO.setRows(Collections.emptyList());
-            pageDTO.setTotalPage(0L);
-            pageDTO.setTotal(0L);
-            HealthDetailVO healthDetailVO = new HealthDetailVO();
-
             return Result.ok(
                     new HashMap<String,Object>(){{
-                        put("pageDTO",pageDTO);
-                        put("healthDetail",healthDetailVO);
+                        put("pageDTO",PageDTO.empty(new Page<>()));
+                        put("healthDetail",healthDetail);
                     }}
             );
         }
