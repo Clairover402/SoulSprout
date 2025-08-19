@@ -3,6 +3,23 @@
 
 <mapper namespace="com.future.mapper.AnswerSheetMapper">
 
+
+    <resultMap id="getAnswerSheetResultMap" type="com.future.domain.vo.GetAnswerSheetVO">
+        <result property="completedAt" column="answer_sheet_completed_at"/>
+        <result property="suggestion" column="answer_sheet_suggestion"/>
+        <result property="totalScore" column="answer_sheet_total_score"/>
+        <result property="userId" column="answer_sheet_user_id"/>
+        <result property="realName" column="user_real_name"/>
+        <result property="avatar" column="user_avatar"/>
+        <result property="classId" column="user_class_class_id"/>
+        <result property="answerSheetId" column="answer_sheet_id"/>
+        <result property="QSCore" column="questionnaire_total_score"/>
+        <collection property="answerList" ofType="AnswerDetailDTO">
+            <result property="questionId" column="answer_detail_question_id"/>
+            <result property="sortOrder" column="answer_detail_sort_order"/>
+        </collection>
+    </resultMap>
+
     <select id="getByCondition" resultType="com.future.domain.vo.AnswerSheetVO">
         select
             as.total_score,
@@ -121,6 +138,29 @@
         left join  user u  on  u.id = ans.user_id
         where ans.user_id = #{id} and ans.questionnaire_id = #{qId}
 
+    </select>
+    <select id="getAnswerSheet" resultMap="getAnswerSheetResultMap">
+        select
+            ans.completed_at as answer_sheet_completed_at,
+            ans.suggestion as answer_sheet_suggestion,
+            ans.total_score as answer_sheet_total_score,
+            ans.id as answer_sheet_id,
+            ans.user_id as answer_sheet_user_id,
+
+            q.total_score as questionnaire_total_score,
+
+            ad.question_id as answer_detail_question_id,
+            ad.sort_order as answer_detail_sort_order,
+
+            u.real_name as user_real_name,
+            u.avatar as user_avatar,
+            uc.class_id as user_class_class_id
+        from answer_sheet as ans
+        left join questionnaire q on ans.questionnaire_id = q.id
+        left join soulsprout.answer_detail ad on ans.id = ad.answer_sheet_id
+        left join user u on ans.user_id = u.id
+        left join user_class uc on u.id = uc.user_id
+        where ans.questionnaire_id = #{questionnaire_id} and ans.user_id =#{userId}
     </select>
 
 

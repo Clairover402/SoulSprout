@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Announcement> implements AnnouncementService {
+
+
     @Autowired
     private AnnouncementMapper announcementMapper;
     @Autowired
@@ -164,4 +166,27 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         return result;
     }
 
+    @Override
+    public Result top(Long id) {
+        Announcement announcement = announcementMapper.selectById(id);
+        if (announcement == null) {
+            return Result.fail("公告不存在");
+        }
+        announcement.setIsPinned(1);
+        int success = announcementMapper.updateById(announcement);
+        cacheClient.deleteByPattern("announcement:*");
+        return success > 0 ? Result.ok("公告置顶成功") : Result.fail("公告置顶失败");
+    }
+
+    @Override
+    public Result cancelTop(Long id) {
+        Announcement announcement = announcementMapper.selectById(id);
+        if (announcement == null) {
+            return Result.fail("公告不存在");
+        }
+        announcement.setIsPinned(0);
+        int success = announcementMapper.updateById(announcement);
+        cacheClient.deleteByPattern("announcement:*");
+        return success > 0 ? Result.ok("取消置顶成功") : Result.fail("取消置顶失败");
+    }
 }

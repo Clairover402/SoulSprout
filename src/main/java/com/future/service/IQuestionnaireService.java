@@ -16,9 +16,9 @@ public interface IQuestionnaireService extends IService<Questionnaire> {
 
     Result updateQuestionnaire(QuestionnaireDTO questionnaireDTO, Long questionnaireId);
 
-    Result judge(List<AnswerDetailDTO> answerList, Long questionnaireId) throws Exception;
+    Result judge(List<AnswerDetailDTO> answerList, String questionnaireId) throws Exception;
 
-    Result getQuestionnaire(Long questionnaireId);
+    Result getQuestionnaire(String questionnaireId);
 
 
     Result getAllQuestionnaireByPage(Integer pageNum ,Integer pageSize);

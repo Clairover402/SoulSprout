@@ -21,9 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -140,13 +138,40 @@ public class CommentServiceImpl implements CommentService {
     }
 
     @Override
+    public Result getTopLevelComments(Long targetId, Integer targetType, int pageNum, int pageSize) {
+        // 参数校验
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (targetId == null) {
+            return Result.fail("目标ID不能为空");
+        }
+        if (targetType == null) {
+            return Result.fail("目标类型不能为空");
+        }
+
+        // 1. 创建MyBatis-Plus分页对象
+        Page<CommentVO> page = new Page<>(pageNum, pageSize);
+
+        // 2. 调用Mapper层方法（自动分页）
+        Page<CommentVO> commentPage = commentMapper.getTopLevelComments(page, targetId, targetType);
+
+        // 3. 转换为自定义PageDTO
+        PageDTO<CommentVO> pageDTO = new PageDTO<CommentVO>()
+                .setRows(commentPage.getRecords())
+                .setTotal(commentPage.getTotal())
+                .setTotalPage(commentPage.getPages());
+
+        return Result.ok(pageDTO);
+    }
+
+    @Override
     public Result getCommentsByArticle(Long articleId, int pageNum, int pageSize) {
         // 保持向后兼容性，调用新方法并设置目标类型为1（文章）
         return getCommentsByTarget(articleId, TargetTypeEnum.ARTICLE.getTargetTypeId(), pageNum, pageSize);
     }
 
     @Override
-    public Result getChildComments(Long parentId, int pageNum, int pageSize) {
+    public Result getChildComments(Long parentId, int pageNum, int pageSize,Long targetTypeId) {
         // 参数校验
         if (pageNum < 1) pageNum = 1;
         if (pageSize < 1) pageSize = 5;
@@ -158,7 +183,7 @@ public class CommentServiceImpl implements CommentService {
         Page<CommentVO> page = new Page<>(pageNum, pageSize);
 
         // 2. 调用mapper方法自动分页
-        Page<CommentVO> childPage = commentMapper.getChildComments(page, parentId);
+        Page<CommentVO> childPage = commentMapper.getChildComments(page, parentId,targetTypeId);
 
         // 3. 转换为PageDTO返回
         return Result.ok(PageDTO.pageConvert(childPage));
@@ -186,25 +211,53 @@ public class CommentServiceImpl implements CommentService {
         Map<Long, List<CommentVO>> commentMap = allComments.stream()
                 .collect(Collectors.groupingBy(CommentVO::getParentId));
 
-        // 构建顶级评论（parentId=0）并递归添加子评论
-        return commentMap.getOrDefault(0L, Collections.emptyList())
-                .stream()//处理每一个顶级评论
-                .map(topVo -> {//类型转换
-                    buildChildren(topVo, commentMap); // 递归填充子评论
-                    return topVo;
-                })
-                .collect(Collectors.toList());
-    }
+        // 获取所有评论ID集合
+        Set<Long> commentIds = allComments.stream()
+                .map(CommentVO::getId)
+                .collect(Collectors.toSet());
 
-    // 递归为父评论添加子评论
-    private void buildChildren(CommentVO parentVo, Map<Long, List<CommentVO>> commentMap) {
+        // 构建顶级评论（包括孤儿评论）
+        List<CommentVO> topLevelComments = new ArrayList<>();
+        for (CommentVO vo : allComments) {
+            Long parentId = vo.getParentId();
+            // 满足以下任一条件即为顶级评论：
+            // 1. 无父评论（parentId=0）
+            // 2. 父评论不在当前查询结果中（孤儿评论）
+            if (parentId == 0 || !commentIds.contains(parentId)) {
+                topLevelComments.add(vo);
+            }
+        }
+
+        // 递归构建树形结构
+        for (CommentVO topVo : topLevelComments) {
+            buildChildrenRecursive(topVo, commentMap);
+        }
+
+        return topLevelComments;
+    }
+    
+    private void buildChildrenRecursive(CommentVO parentVo, Map<Long, List<CommentVO>> commentMap) {
         Long parentId = parentVo.getId();
         List<CommentVO> children = commentMap.getOrDefault(parentId, Collections.emptyList());
 
-        if (!children.isEmpty()) {
-            parentVo.setChildren(children); // 直接设置子评论列表
-            // 递归处理子评论的子评论
-            children.forEach(childVo -> buildChildren(childVo, commentMap));
+        // 设置子评论（即使为空，也显式设置为null或空列表）
+        parentVo.setChildren(children);
+
+        // 递归处理子评论
+        for (CommentVO childVo : children) {
+            buildChildrenRecursive(childVo, commentMap);
         }
     }
+
+//    // 递归为父评论添加子评论
+//    private void buildChildren(CommentVO parentVo, Map<Long, List<CommentVO>> commentMap) {
+//        Long parentId = parentVo.getId();
+//        List<CommentVO> children = commentMap.getOrDefault(parentId, Collections.emptyList());
+//
+//        if (!children.isEmpty()) {
+//            parentVo.setChildren(children); // 直接设置子评论列表
+//            // 递归处理子评论的子评论
+//            children.forEach(childVo -> buildChildren(childVo, commentMap));
+//        }
+//    }
 }

@@ -15,10 +15,16 @@ public interface CommentMapper extends BaseMapper<Comment> {
     // 获取目标评论树（一级评论）
     Page<CommentVO> getCommentsByTarget
             (Page<CommentVO> page, @Param("targetId") Long targetId, @Param("targetType") Integer targetType);
+
+    // 分页查询顶级评论
+    Page<CommentVO> getTopLevelComments
+            (Page<CommentVO> page, @Param("targetId") Long targetId, @Param("targetType") Integer targetType);
+
     // 子评论查询方法
     Page<CommentVO> getChildComments(
             Page<CommentVO> page,
-            @Param("parentId") Long parentId
+            @Param("parentId") Long parentId,
+            @Param("targetTypeId") Long targetTypeId
 
     );
 

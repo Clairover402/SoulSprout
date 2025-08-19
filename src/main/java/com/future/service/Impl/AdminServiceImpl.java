@@ -15,6 +15,7 @@ import com.future.controller.UserController;
 import com.future.domain.*;
 import com.future.domain.DTO.RegisterUserDTO;
 import com.future.domain.DTO.StudentClassDTO;
+import com.future.domain.DTO.UserBackEndDTO;
 import com.future.domain.DTO.UserDTO;
 import com.future.domain.vo.StudentBackEndVO;
 import com.future.mapper.*;
@@ -307,13 +308,58 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
      */
     @Override
     public Result getAllUsers(Integer pageNum, Integer pageSize) {
+        // 1. 分页参数校验与默认值处理
+        pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        pageSize = (pageSize == null || pageSize < 1 || pageSize > 100) ? 10 : pageSize;
+
         try {
+            // 2. 构建分页对象
             Page<User> page = new Page<>(pageNum, pageSize);
-            Page<User> userPage = baseMapper.selectPage(page, new QueryWrapper<>());
-            return Result.ok(userPage);
+
+            // 3.只查询DTO需要的字段
+            LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<User>()
+                    .select(
+                            User::getId,
+                            User::getAccount,
+                            User::getUsername,
+                            User::getEmail,
+                            User::getRealName,
+                            User::getAddress,
+                            User::getIdCard,
+                            User::getPhone,
+                            User::getAvatar,
+                            User::getStatus,
+                            User::getGender,
+                            User::getBio,
+                            User::getIsCertified
+                    );
+
+            // 4. 执行分页查询
+            Page<User> userPage = baseMapper.selectPage(page, queryWrapper);
+
+            // 5. 转换实体到DTO
+            List<UserBackEndDTO> userBackEndDTOList = new ArrayList<>(userPage.getRecords().size());
+            for (User user : userPage.getRecords()) {
+                UserBackEndDTO userBackEndDTO = new UserBackEndDTO();
+                BeanUtil.copyProperties(user, userBackEndDTO);
+
+                userBackEndDTO.setIdStr(String.valueOf(user.getId()));
+                userBackEndDTOList.add(userBackEndDTO);
+            }
+
+            // 6. 构建MyBatis-Plus风格的分页结果
+            Page<UserBackEndDTO> resultPage = new Page<>();
+            resultPage.setRecords(userBackEndDTOList);
+            resultPage.setTotal(userPage.getTotal());
+            resultPage.setPages(userPage.getPages());
+            resultPage.setCurrent(userPage.getCurrent());
+            resultPage.setSize(userPage.getSize());
+            resultPage.setSearchCount(userPage.isSearchCount());
+
+            return Result.ok(resultPage);
         } catch (Exception e) {
-            log.error("查询所有用户失败", e);
-            return Result.fail("查询用户列表失败");
+            log.error("超级管理员查询用户列表失败，pageNum: {}, pageSize: {}");
+            return Result.fail("查询用户列表失败，请稍后重试");
         }
     }
 

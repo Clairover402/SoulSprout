@@ -33,6 +33,7 @@ public class AnswerSheetVO {
      * 班级
      */
     private String className;
+    private Integer classId;
     /*
     *  答卷id
     * */

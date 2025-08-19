@@ -23,35 +23,45 @@ public class CommentController {
         return commentService.addComment(dto);
     }
 
-    @GetMapping("/list")
-    @ApiOperation("获取文章评论树（全部评论）")
-    public Result getCommentsByArticle(
-            @RequestParam Long articleId,
-            @RequestParam(defaultValue = "1") int pageNum,
-            @RequestParam(defaultValue = "10") int pageSize
-    ) {
-        return commentService.getCommentsByArticle(articleId, pageNum, pageSize);
+    @ApiOperation("获取目标类型的顶级评论")
+    @GetMapping("/topLevel")
+    public Result getTopLevelComments(@RequestParam Long targetId,
+                                      @RequestParam Integer targetType,
+                                      @RequestParam(defaultValue = "1") int pageNum,
+                                      @RequestParam(defaultValue = "10") int pageSize){
+        return commentService.getTopLevelComments(targetId,targetType,pageNum,pageSize);
     }
 
-    @GetMapping("/listByTarget")
-    @ApiOperation("获取目标评论树（支持文章、视频等多种类型）")
-    public Result getCommentsByTarget(
-            @RequestParam Long targetId,
-            @RequestParam Integer targetType,
-            @RequestParam(defaultValue = "1") int pageNum,
-            @RequestParam(defaultValue = "10") int pageSize
-    ) {
-        return commentService.getCommentsByTarget(targetId, targetType, pageNum, pageSize);
-    }
+//    @GetMapping("/list")
+//    @ApiOperation("获取文章评论树（全部评论）")
+//    public Result getCommentsByArticle(
+//            @RequestParam Long articleId,
+//            @RequestParam(defaultValue = "1") int pageNum,
+//            @RequestParam(defaultValue = "10") int pageSize
+//    ) {
+//        return commentService.getCommentsByArticle(articleId, pageNum, pageSize);
+//    }
+
+//    @GetMapping("/listByTarget")
+//    @ApiOperation("获取目标评论树（支持文章、视频等多种类型）")
+//    public Result getCommentsByTarget(
+//            @RequestParam Long targetId,
+//            @RequestParam Integer targetType,
+//            @RequestParam(defaultValue = "1") int pageNum,
+//            @RequestParam(defaultValue = "10") int pageSize
+//    ) {
+//        return commentService.getCommentsByTarget(targetId, targetType, pageNum, pageSize);
+//    }
 
     @GetMapping("/children")
-    @ApiOperation("获取父评论的所有子评论")
+    @ApiOperation("获取父评论的子评论")
     public Result getChildComments(
+            @RequestParam Long targetType,
             @RequestParam Long parentId,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "5") int pageSize
     ) {
-        return commentService.getChildComments(parentId, pageNum, pageSize);
+        return commentService.getChildComments(parentId, pageNum, pageSize,targetType);
     }
 
     @DeleteMapping("/{commentId}")
@@ -59,4 +69,6 @@ public class CommentController {
     public Result deleteComment(@PathVariable Long commentId) {
         return commentService.deleteComment(commentId);
     }
+
+
 }
