@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.ChatMessageDTO;
 import com.future.domain.DTO.MessageDTO;
 import com.future.domain.DTO.NotificationDTO;
 import com.future.domain.vo.NotificationType;
@@ -21,6 +22,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -207,7 +209,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
        Long userId= (Long) session.getAttributes().get("userId");
         if(message instanceof TextMessage) {
             String text = ((TextMessage) message).getPayload();
-            ChatMessage chatMessage = objectMapper.readValue(text, ChatMessage.class);
+            ChatMessageDTO chatMessageDTO = objectMapper.readValue(text, ChatMessageDTO.class);
+            ChatMessage chatMessage =new ChatMessage();
+            chatMessage.setChatRoomId(Long.valueOf(chatMessageDTO.getChatRoomId()));
+            chatMessage.setContent(chatMessageDTO.getContent());
+            chatMessage.setMessageType(chatMessageDTO.getMessageType());
             chatMessage.setSendTime(new Date());
             chatMessage.setSenderId(userId);
             int count= chatRoomMemberMapper.countMembersByRoomId(chatMessage.getChatRoomId());
