@@ -224,57 +224,57 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     @Override
     public Result removeRoomMember(String userId1,String roomId1) {
         try {
-            if(userId1==null||userId1.trim().isEmpty())
-            {
+            if (userId1 == null || userId1.trim().isEmpty()) {
                 return Result.fail("删除用户Id为空");
             }
-            if(roomId1==null||userId1.trim().isEmpty())
-            {
+            if (roomId1 == null || userId1.trim().isEmpty()) {
                 return Result.fail("房间号为空");
             }
-            Long roomId=Long.valueOf(roomId1);
-            Long userId=Long.valueOf(userId1);
+            Long roomId = Long.valueOf(roomId1);
+            Long userId = Long.valueOf(userId1);
             // 1. 校验权限（仅创建者可移除成员）
             ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
             if (chatRoom == null) {
                 return Result.fail("聊天室不存在");
             }
             Long currentUserId = SecurityUtils.getCurrentUserId();
-            if (!currentUserId.equals(chatRoom.getCreatedBy())) {
-                return Result.fail("无权限移除成员（仅群主可操作）");
+            if (!currentUserId.equals(chatRoom.getCreatedBy()) && !currentUserId.equals(Long.valueOf(userId1))) {
+                return Result.fail("移除成员失败（仅群主移除或自己退出）");
             }
             // 2. 校验成员是否在房间中
-            LambdaQueryWrapper<ChatRoomMember> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(ChatRoomMember::getChatRoomId, roomId)
-                    .eq(ChatRoomMember::getUserId, userId);
-            ChatRoomMember member = roomMemberMapper.selectOne(queryWrapper);
-            if (member == null) {
-                return Result.fail("该用户不在聊天室中");
-            }
-            // 4. 更新缓存
-            String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
-            stringRedisTemplate.opsForSet().remove(memberKey, userId.toString());
-            String memeberDTOKey= RedisCacheConstants.USER_CHAT_ROOMS_PREFIX+ roomId;
-            MembersDTO memberDTO = roomMemberMapper.selectMemberDTO(userId, roomId);
-            if (memberDTO == null) {
-                log.warn("未查询到用户{}在聊天室{}的DTO信息，无需删除DTO缓存", userId, roomId);
-            }
-            else {
-                // 序列化并判空
-                String memberstr = objectMapper.writeValueAsString(memberDTO);
-                if (memberstr == null || memberstr.isEmpty()) {
-                    log.warn("用户{}的DTO序列化结果为空，跳过删除", userId);
+            if (currentUserId.equals(chatRoom.getCreatedBy()) || currentUserId.equals(Long.valueOf(userId1))) {
+                LambdaQueryWrapper<ChatRoomMember> queryWrapper = new LambdaQueryWrapper<>();
+                queryWrapper.eq(ChatRoomMember::getChatRoomId, roomId)
+                        .eq(ChatRoomMember::getUserId, userId);
+                ChatRoomMember member = roomMemberMapper.selectOne(queryWrapper);
+                if (member == null) {
+                    return Result.fail("该用户不在聊天室中");
+                }
+                // 4. 更新缓存
+                String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
+                stringRedisTemplate.opsForSet().remove(memberKey, userId.toString());
+                String memeberDTOKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;
+                MembersDTO memberDTO = roomMemberMapper.selectMemberDTO(userId, roomId);
+                if (memberDTO == null) {
+                    log.warn("未查询到用户{}在聊天室{}的DTO信息，无需删除DTO缓存", userId, roomId);
                 } else {
-                    Long dtoRemoveCount = stringRedisTemplate.opsForSet().remove(memeberDTOKey, memberstr);
-                    log.info("删除聊天室{}成员DTO缓存，userId:{}，影响数量:{}", roomId, userId, dtoRemoveCount);
-                }}
-            // 移除成员
-            roomMemberMapper.delete(queryWrapper);
-            return Result.ok("用户移除成功");
+                    // 序列化并判空
+                    String memberstr = objectMapper.writeValueAsString(memberDTO);
+                    if (memberstr == null || memberstr.isEmpty()) {
+                        log.warn("用户{}的DTO序列化结果为空，跳过删除", userId);
+                    } else {
+                        Long dtoRemoveCount = stringRedisTemplate.opsForSet().remove(memeberDTOKey, memberstr);
+                        log.info("删除聊天室{}成员DTO缓存，userId:{}，影响数量:{}", roomId, userId, dtoRemoveCount);
+                    }
+                }
+                // 移除成员
+                roomMemberMapper.delete(queryWrapper);
+                return Result.ok("用户移除成功");
+            }
         } catch (Exception e) {
             log.error("移除聊天室成员失败", e);
-            return Result.fail("移除聊天室成员失败：" + e.getMessage());
         }
+        return Result.fail("成员移除失败");
     }
     @Override
     public Result updateUserOnlineStatus(Long userId,Integer isOnline) {
