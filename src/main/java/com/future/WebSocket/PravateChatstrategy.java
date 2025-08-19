@@ -3,6 +3,7 @@ package com.future.WebSocket;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.ChatMessage;
+import com.future.domain.DTO.ChatReponseDTO;
 import com.future.domain.DTO.MessageDTO;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.User;
@@ -68,9 +69,17 @@ public class PravateChatstrategy implements Chatstrategy{
             messageService.saveChatMessage(messageDTO);
             // 尝试实时发送消息给接收者
            webSocketSessionManager.broadcastToRoom(roomId,messageDTO);
+            // 发送成功响应给发送者
+            ChatReponseDTO successResponse = new ChatReponseDTO(messageDTO.getId(), "消息发送成功");
+            sendJsonResponse(session, successResponse);
         } catch (Exception e) {
             log.error("发送消息失败，sender:{} -> receiver:{}", senderId, receiverId, e);
-            throw new RuntimeException(e);
+            // 发送失败响应给发送者
+            ChatReponseDTO errorResponse = new ChatReponseDTO(
+                    message != null ? message.getId().toString() : "unknown",
+                    "消息发送失败，请重试"
+            );
+            sendJsonResponse(session, errorResponse);
             // 消息发送失败，但由于已保存到数据库，用户上线后仍能收到
         }
 
@@ -83,5 +92,17 @@ public class PravateChatstrategy implements Chatstrategy{
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("私聊房间必须包含至少2个成员"));
 
+    }
+    private void sendJsonResponse(WebSocketSession session, ChatReponseDTO response) {
+        try {
+            if (session != null && session.isOpen()) {
+                String jsonResponse = objectMapper.writeValueAsString(response);
+                session.sendMessage(new TextMessage(jsonResponse));
+            } else {
+                log.warn("WebSocketSession 已关闭或为空，无法发送响应");
+            }
+        } catch (Exception e) {
+            log.error("构造或发送 JSON 响应失败", e);
+        }
     }
 }
