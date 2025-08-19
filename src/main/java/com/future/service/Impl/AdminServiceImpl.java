@@ -1,6 +1,7 @@
 package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -187,9 +188,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         }
 
         // 3. 校验学生角色（通过user_role关联表查询角色，确保是学生角色）
-        List<Role> studentRoles = roleMapper.selectUserRolesByUserId(studentId); // 从关联表查询角色
+        List<Role> studentRoles = roleMapper.selectUserRolesByUserId(studentId);
         boolean isStudent = studentRoles.stream()
-                .anyMatch(role -> "学生".equals(role.getRoleName())); // 匹配学生角色名称
+                .anyMatch(role -> "学生".equals(role.getRoleName()));
         if (!isStudent) {
             return Result.fail("仅允许修改学生角色的用户信息");
         }
@@ -219,80 +220,85 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (!teacherClassId.equals(studentClassId)) {
             return Result.fail("无权修改其他班级的学生信息");
         }
-        if(student.getStatus()==3){
-            return Result.fail("该账号已被封号无权限修改");
+
+        // 8. 校验学生账号状态（封号账号不可修改）
+        if (existingStudent.getStatus() == 3) {
+            return Result.fail("该账号已被封号，无法修改信息");
         }
-        // 8.1 用户名校验
+
+        // 9. 字段格式校验
+        // 9.1 用户名校验
         if (student.getUsername() != null && !student.getUsername().trim().isEmpty()) {
-            if (!student.getUsername().matches(RegexPatterns.USERNAME_REGEX)) { // 假设USERNAME_REGEX已定义（如：^[\\u4e00-\\u9fa5a-zA-Z0-9_]{2,16}$）
+            if (!student.getUsername().matches(RegexPatterns.USERNAME_REGEX)) {
                 return Result.fail("用户名格式错误（2-16位，支持汉字、字母、数字、下划线）");
             }
         }
 
-        // 8.2 性别校验（0-未知，1-男，2-女）
+        // 9.2 性别校验
         if (student.getGender() != null) {
             if (!student.getGender().matches(RegexPatterns.GENDER_CHINESE_REGEX)) {
                 return Result.fail("性别值必须为“未知”、“男”或“女”");
             }
         }
 
-        // 8.3 个人介绍校验（长度限制）
-        if (student.getBio() != null) {
-            if (student.getBio().length() > 500) {
-                return Result.fail("个人介绍不能超过500个字符");
-            }
+        // 9.3 个人介绍校验
+        if (student.getBio() != null && student.getBio().length() > 500) {
+            return Result.fail("个人介绍不能超过500个字符");
         }
 
-        // 8.4 头像URL校验（长度限制）
-        if (student.getAvatar() != null) {
-            if (student.getAvatar().length() > 200) {
-                return Result.fail("头像URL不能超过200个字符");
-            }
+        // 9.4 头像URL校验
+        if (student.getAvatar() != null && student.getAvatar().length() > 200) {
+            return Result.fail("头像URL不能超过200个字符");
         }
 
-        // 8.5 邮箱格式校验
+        // 9.5 邮箱格式校验
         if (student.getEmail() != null && !student.getEmail().trim().isEmpty()) {
-            if (!student.getEmail().matches(RegexPatterns.EMAIL_REGEX)) { // 复用邮箱正则
+            if (!student.getEmail().matches(RegexPatterns.EMAIL_REGEX)) {
                 return Result.fail("邮箱格式有误");
             }
         }
 
-        // 8.6 手机号格式校验
+        // 9.6 手机号格式校验
         if (student.getPhone() != null && !student.getPhone().trim().isEmpty()) {
-            if (!student.getPhone().matches(RegexPatterns.PHONE_REGEX)) { // 复用手机号正则
+            if (!student.getPhone().matches(RegexPatterns.PHONE_REGEX)) {
                 return Result.fail("手机号格式有误");
             }
         }
-        // 8.7 身份证号格式校验
+
+        // 9.7 身份证号格式校验
         if (student.getIdCard() != null && !student.getIdCard().trim().isEmpty()) {
-            if (!student.getIdCard().matches(RegexPatterns.ID_CARD_REGEX)) { // 复用身份证号正则
+            if (!student.getIdCard().matches(RegexPatterns.ID_CARD_REGEX)) {
                 return Result.fail("身份证号格式有误");
             }
         }
-        // 8.8 个人介绍校验（长度限制）
-        if (student.getStatus() != 0 && student.getStatus() != 1) {
+
+        // 9.8 状态值校验
+        if (student.getStatus() != null && student.getStatus() != 0 && student.getStatus() != 1) {
             return Result.fail("状态值必须为0（禁言）或1（正常）");
         }
-        // 8.9 过滤不可修改的敏感字段
+
+        // 10. 构建更新对象（保留原始字段，仅更新传入的非空字段）
+        User updateStudent = new User();
+        BeanUtil.copyProperties(existingStudent, updateStudent); // 拷贝原始数据
+        BeanUtil.copyProperties(student, updateStudent,
+                CopyOptions.create().setIgnoreNullValue(true)); // 合并更新字段
+
+        // 11. 密码处理（仅在传入新密码时更新）
         if (student.getPassword() != null && !student.getPassword().trim().isEmpty()) {
-            // 若更新密码，使用BCrypt加密后存储
-            student.setPassword(bCryptPasswordEncoder.encode(student.getPassword()));
-        } else {
-            // 若未提供新密码，保持原密码不变（避免覆盖为空）
-            student.setPassword(existingStudent.getPassword());
+            updateStudent.setPassword(bCryptPasswordEncoder.encode(student.getPassword()));
         }
-        student.setLastLoginAt(LocalDateTime.now());
-        student.setUpdatedAt(LocalDateTime.now());
 
+        // 12. 设置更新时间
+        updateStudent.setUpdatedAt(LocalDateTime.now());
 
-        // 9. 执行更新操作
+        // 13. 执行更新操作
         try {
-            baseMapper.updateById(student);
+            baseMapper.updateById(updateStudent);
             // 清除用户信息缓存
-            cacheClient.deleteByPattern("user:info:vo:" + student.getId()+ ":*");
+            cacheClient.deleteByPattern("user:info:vo:" + studentId + ":*");
             return Result.ok("学生信息更新成功");
         } catch (Exception e) {
-            log.error("更新学生信息失败", e);
+            log.error("更新学生信息失败", e); // 补充异常日志
             return Result.fail("更新学生信息失败，请重试");
         }
     }
@@ -358,10 +364,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     public Result updateUser(User user) {
         // 1. 校验当前用户是否为超级管理员（权限控制）
         Long currentAdminId = SecurityUtils.getCurrentUserId();
-        List<Role> adminRoles= roleMapper.selectUserRolesByUserId(currentAdminId);
-        boolean isSuperAdmin =  adminRoles.stream()
+        List<Role> adminRoles = roleMapper.selectUserRolesByUserId(currentAdminId);
+        boolean isSuperAdmin = adminRoles.stream()
                 .anyMatch(role -> "超级管理员".equals(role.getRoleName()));
-        if (!isSuperAdmin){
+        if (!isSuperAdmin) {
             return Result.fail("无权限操作,仅超级管理员可操作");
         }
 
@@ -369,34 +375,88 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if (user.getId() == null) {
             return Result.fail("用户ID不能为空");
         }
-        User existingUser = baseMapper.selectById(user.getId());
+        Long userId = user.getId();
+        User existingUser = baseMapper.selectById(userId);
         if (ObjectUtils.isEmpty(existingUser)) {
             return Result.fail("用户不存在");
         }
-        // 3. 处理敏感字段（密码加密）
-        if (user.getPassword() != null && !user.getPassword().trim().isEmpty()) {
-            // 若更新密码，使用BCrypt加密后存储
-            user.setPassword(bCryptPasswordEncoder.encode(user.getPassword()));
-        } else {
-            // 若未提供新密码，保持原密码不变（避免覆盖为空）
-            user.setPassword(existingUser.getPassword());
+
+        // 3. 字段格式校验（补充完整校验逻辑，与updateClassStudent保持一致）
+        // 3.1 用户名校验
+        if (user.getUsername() != null && !user.getUsername().trim().isEmpty()) {
+            if (!user.getUsername().matches(RegexPatterns.USERNAME_REGEX)) {
+                return Result.fail("用户名格式错误（2-16位，支持汉字、字母、数字、下划线）");
+            }
         }
-        if (user.getStatus() !=0 && user.getStatus() !=1&&user.getStatus()!=3){
+
+        // 3.2 性别校验
+        if (user.getGender() != null) {
+            if (!user.getGender().matches(RegexPatterns.GENDER_CHINESE_REGEX)) {
+                return Result.fail("性别值必须为“未知”、“男”或“女”");
+            }
+        }
+
+        // 3.3 个人介绍校验
+        if (user.getBio() != null && user.getBio().length() > 500) {
+            return Result.fail("个人介绍不能超过500个字符");
+        }
+
+        // 3.4 头像URL校验
+        if (user.getAvatar() != null && user.getAvatar().length() > 200) {
+            return Result.fail("头像URL不能超过200个字符");
+        }
+
+        // 3.5 邮箱格式校验
+        if (user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
+            if (!user.getEmail().matches(RegexPatterns.EMAIL_REGEX)) {
+                return Result.fail("邮箱格式有误");
+            }
+        }
+
+        // 3.6 手机号格式校验
+        if (user.getPhone() != null && !user.getPhone().trim().isEmpty()) {
+            if (!user.getPhone().matches(RegexPatterns.PHONE_REGEX)) {
+                return Result.fail("手机号格式有误");
+            }
+        }
+
+        // 3.7 身份证号格式校验
+        if (user.getIdCard() != null && !user.getIdCard().trim().isEmpty()) {
+            if (!user.getIdCard().matches(RegexPatterns.ID_CARD_REGEX)) {
+                return Result.fail("身份证号格式有误");
+            }
+        }
+
+        // 3.8 状态值校验
+        if (user.getStatus() != null && user.getStatus() != 0 && user.getStatus() != 1 && user.getStatus() != 3) {
             return Result.fail("状态值必须为0（禁用）或1（正常）或3（封号）");
         }
-        user.setCreatedAt(existingUser.getCreatedAt());
-        user.setUpdatedAt(LocalDateTime.now());
+
+        // 4. 构建安全更新对象（避免字段覆盖，复用updateClassStudent的对象拷贝逻辑）
+        User updateUser = new User();
+        BeanUtil.copyProperties(existingUser, updateUser); // 先拷贝原始用户数据
+        BeanUtil.copyProperties(user, updateUser,
+                CopyOptions.create().setIgnoreNullValue(true)); // 合并传入的非空字段
+
+        // 5. 密码处理（仅在传入新密码时更新，应用于更新对象）
+        if (user.getPassword() != null && !user.getPassword().trim().isEmpty()) {
+            updateUser.setPassword(bCryptPasswordEncoder.encode(user.getPassword()));
+        }
+
+        // 6. 设置更新时间
+        updateUser.setUpdatedAt(LocalDateTime.now());
+
+        // 7. 执行更新操作
         try {
-            baseMapper.updateById(user);
+            baseMapper.updateById(updateUser);
             // 清除用户信息缓存
-            cacheClient.deleteByPattern("user:info:vo:" + user.getId() + ":*");
+            cacheClient.deleteByPattern("user:info:vo:" + userId + ":*");
             return Result.ok("用户信息更新成功");
         } catch (Exception e) {
             log.error("更新用户信息失败", e);
-            return Result.fail("更新用户信息失败");
+            return Result.fail("更新用户信息失败，请重试");
         }
     }
-
     @Override
     public Long getClassIdByUserId(Long userId) {
         return baseMapper.getClassIdByUserId(userId);

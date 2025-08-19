@@ -381,7 +381,7 @@
         inner join user as op on nfc.operator = op.id
         left join announcement as a on nfc.related_id = a.id
         where nfc.notification_type = '公告'
-        and nfc.notification_id = #{notificationId}
+        and nfc.id = #{notificationId}
     </select>
     <!-- 查询总条数 -->
     <select id="countNotification" resultType="java.lang.Long">
