@@ -19,6 +19,23 @@
         order by c.like_count desc, c.created_at desc
     </select>
 
+    <select id="getTopLevelComments" resultType="com.future.domain.vo.CommentVO">
+        select
+            c.id,
+            c.parent_id as parentId,
+            u.username,
+            u.avatar,
+            c.target_id as targetId,
+            c.target_type as targetType,
+            c.content,
+            c.created_at as createdAt,
+            c.like_count as likeCount
+        from comment c
+            left join user u on u.id=c.user_id
+        where c.target_id=#{targetId} AND c.target_type=#{targetType} AND c.parent_id = 0
+        order by c.like_count desc, c.created_at desc
+    </select>
+
     <!-- 子评论查询 -->
     <select id="getChildComments" resultType="com.future.domain.vo.CommentVO">
         select
@@ -33,7 +50,7 @@
             c.like_count as likeCount
         from comment c
                  left join user u on u.id = c.user_id
-        where c.parent_id = #{parentId}
+        where c.parent_id = #{parentId} and target_type=#{targetTypeId}
         order by c.like_count desc, c.created_at desc
     </select>
 

@@ -13,4 +13,8 @@ public interface AnnouncementService extends IService<Announcement> {
 
     Result getAnnouncementById(Long id);
     Result getAnnouncementsByName(IPage<Announcement> page, String name);
+
+    Result top(Long id);
+
+    Result cancelTop(Long id);
 }
