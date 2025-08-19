@@ -1,6 +1,7 @@
 package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.domain.Follow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -22,14 +23,14 @@ public interface FollowMapper extends BaseMapper<Follow> {
      * @param userId 关注者ID
      * @return 关注的用户ID列表
      */
-    List<Long> getFollowingList(@Param("userId") Long userId);
+    List<Long> getFollowingList(Page<Long> page, @Param("userId") Long userId);
 
     /**
      * 获取用户的粉丝列表
      * @param userId 被关注者ID
      * @return 粉丝ID列表
      */
-    List<Long> getFollowerList(@Param("userId") Long userId);
+    List<Long> getFollowerList(Page<Long>  page,@Param("userId") Long userId);
 
     /**
      * 获取用户的关注数量

@@ -3,6 +3,7 @@ package com.future.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.future.domain.Follow;
 import com.future.domain.DTO.UserDTO;
+import io.swagger.models.auth.In;
 
 import java.util.List;
 
@@ -39,14 +40,14 @@ public interface FollowService extends IService<Follow> {
      * @param userId 关注者ID
      * @return 关注的用户DTO列表
      */
-    List<UserDTO> getFollowingList(Long userId);
+    List<UserDTO> getFollowingList(Long userId, Integer pageNum, Integer pageSize);
 
     /**
      * 获取用户的粉丝列表
      * @param userId 被关注者ID
      * @return 粉丝DTO列表
      */
-    List<UserDTO> getFollowerList(Long userId);
+    List<UserDTO> getFollowerList(Long userId, Integer pageNum, Integer pageSize);
 
     /**
      * 获取用户的关注数量
