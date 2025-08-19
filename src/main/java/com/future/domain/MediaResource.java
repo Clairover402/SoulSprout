@@ -34,6 +34,6 @@ public class MediaResource {
     private Date createdAt;
     private Long views;
     private Long likeCount;
-
+    private String content;
     private Long collectionCount;
 }
