@@ -95,4 +95,8 @@ public class Certification {
      */
     @TableField("reviewed_at")
     private LocalDateTime reviewedAt;
+    @TableField(exist = false)
+    private String username;
+    @TableField(exist = false)
+    private String avatar;
 }

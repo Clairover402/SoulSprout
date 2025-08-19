@@ -4,5 +4,7 @@ import com.future.domain.DTO.SearchDTO;
 import com.future.domain.DTO.SearchResultDTO;
 
 public interface SearchService {
-    SearchResultDTO search(SearchDTO searchDTO);
+    SearchResultDTO receptionSearch(SearchDTO searchDTO);
+
+    SearchResultDTO backgroundSearch(SearchDTO searchDTO);
 }

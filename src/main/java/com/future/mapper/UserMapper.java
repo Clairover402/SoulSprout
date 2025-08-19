@@ -31,7 +31,13 @@ public interface UserMapper extends BaseMapper<User>{
             "     OR account LIKE CONCAT('%', #{keyword}, '%') " +
             "     OR email LIKE CONCAT('%', #{keyword}, '%')) " +
             "ORDER BY created_at DESC")
-    Page<User> searchUsers(Page<User> page, @Param("keyword") String keyword);
+    Page<User> receptionSearchUsers(Page<User> page, @Param("keyword") String keyword);
+    @Select("SELECT * FROM `user` " +
+            "WHERE (username LIKE CONCAT('%', #{keyword}, '%') " +
+            "     OR account LIKE CONCAT('%', #{keyword}, '%') " +
+            "     OR email LIKE CONCAT('%', #{keyword}, '%')) " +
+            "ORDER BY created_at DESC")
+    Page<User> backgroundSearchUsers(Page<User> page, @Param("keyword") String keyword);
 }
 
 
