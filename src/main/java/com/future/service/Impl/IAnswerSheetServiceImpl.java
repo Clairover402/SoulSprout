@@ -22,11 +22,13 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -128,7 +130,7 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         int endIndex =  startIndex+pageSize-1;
         List<SAnswerSheetVo> healthDetailList = new ArrayList<>();
         //查询缓存
-        List<String> range = stringRedisTemplate.opsForList().range(ANSWER_SHEET_PREFIX + currentUserId, startIndex, endIndex);
+        Set<String> range = stringRedisTemplate.opsForZSet().range(ANSWER_SHEET_PREFIX + currentUserId, startIndex, endIndex);
         if(range != null && !range.isEmpty()){
             healthDetailList = range.stream().map(s -> JSONUtil.toBean(s, SAnswerSheetVo.class)).collect(Collectors.toList());
         }else{
@@ -142,8 +144,29 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
             });
             log.info("healthDetail:{}",healthDetailList);
             if(healthDetailList != null && !healthDetailList.isEmpty()){
+                Map<String, Double> map = new HashMap<>();
+                healthDetailList.forEach(sAnswerSheetVo -> {
+                    // 计算时间戳作为分数
+                    double score = (double) sAnswerSheetVo.getCompletedAt()
+                            .atZone(ZoneId.systemDefault())
+                            .toInstant()
+                            .toEpochMilli();
+                    // 存储JSON字符串和对应的分数
+                    map.put(JSONUtil.toJsonStr(sAnswerSheetVo), score);
+                });
+
+                // 创建TypedTuple集合
+                Set<ZSetOperations.TypedTuple<String>> tuples = new HashSet<>();
+                for (Map.Entry<String, Double> entry : map.entrySet()) {
+                    // 将每个键值对转换为TypedTuple对象
+                    ZSetOperations.TypedTuple<String> tuple = ZSetOperations.TypedTuple
+                            .of(entry.getKey(), entry.getValue());
+                    tuples.add(tuple);
+                }
+               // 批量添加到有序集合
+                stringRedisTemplate.opsForZSet().add(ANSWER_SHEET_PREFIX + currentUserId, tuples);
                 //重建缓存
-                stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
+               // stringRedisTemplate.opsForList().rightPushAll(ANSWER_SHEET_PREFIX + currentUserId,healthDetailList.stream().map(JSONUtil::toJsonStr).collect(Collectors.toList()));
                 //设置过期时间
                 stringRedisTemplate.expire(ANSWER_SHEET_PREFIX + currentUserId,7, TimeUnit.DAYS);
             }else{
@@ -471,4 +494,6 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
     private boolean accessPage(Integer pageNum, Integer pageSize) {
         return pageNum >= 1 && pageSize >= 1;
     }
+
+
 }

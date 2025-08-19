@@ -12,13 +12,10 @@ public class AnswerDetailDTO {
     /**
      *  问题id
      */
-    private Long questionId;
+    private String questionId;
     /**
      *  选项 （A,B,C,D）
      */
     private String sortOrder;
 
-    public String getQuestionId(){
-        return questionId.toString();
-    }
 }
