@@ -17,4 +17,8 @@ public class AnswerDetailDTO {
      *  选项 （A,B,C,D）
      */
     private String sortOrder;
+
+    public String getQuestionId(){
+        return questionId.toString();
+    }
 }

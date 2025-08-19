@@ -20,6 +20,7 @@
             </collection>
         </resultMap>
     <resultMap id="QuestionnaireVoDetailResultMap" type="com.future.domain.vo.QuestionnaireVO">
+        <result property="questionnaireId" column="id"/>
         <result property="title" column="title"/>
         <result property="totalScore" column="total_score"/>
         <result property="className" column="class_name"/>
@@ -47,6 +48,7 @@
 
     <select id="selectQuestionnaireById" resultMap="QuestionnaireVoDetailResultMap">
         SELECT
+            qn.id,
             qn.title,
             qn.total_score,
             qn.description,

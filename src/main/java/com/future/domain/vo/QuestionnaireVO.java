@@ -78,7 +78,10 @@ public class QuestionnaireVO {
     private int status;
 
     public String getQuestionnaireId() {
-        return questionnaireId.toString();
+        if(questionnaireId == null){
+            return null;
+        }
+        return  questionnaireId.toString();
     }
 
 }
