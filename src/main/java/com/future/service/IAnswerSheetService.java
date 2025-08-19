@@ -27,4 +27,5 @@ public interface IAnswerSheetService extends IService<AnswerSheet> {
 
     Result getClassStudents();
 
+    Result getSingleById(Long aLong);
 }
