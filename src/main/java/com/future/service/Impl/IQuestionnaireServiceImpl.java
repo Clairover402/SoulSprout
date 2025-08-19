@@ -42,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -95,6 +96,9 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     private UserService userService;
     @Resource
     private AdminService adminService;
+
+
+
     /**
      * 发布问卷
      * @param questionnaireDTO问卷信息
@@ -509,7 +513,12 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
         //存储回答过的问卷的id 和答卷
         stringRedisTemplate.opsForSet().add(USER_QUESTIONNAIRE_KEY + currentUserId, questionnaireId.toString());
-        stringRedisTemplate.opsForList().leftPush(ANSWER_SHEET_PREFIX+currentUserId, JSONUtil.toJsonStr(sAnswerSheetVo1));
+        stringRedisTemplate.opsForZSet().add(ANSWER_SHEET_PREFIX+currentUserId,
+                JSONUtil.toJsonStr(sAnswerSheetVo1),
+                LocalDateTime.now()
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli());
         //保存答案详情数据库中
         List<AnswerDetail> answerDetails = answerList.stream().map(answerDTO -> {
                 AnswerDetail answerDetail = new AnswerDetail();
@@ -624,11 +633,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 }
                 map.put("answerSheetVO",answerSheetVO);
             }
-        }
-        //判断问卷是否截止 : 学生阻止 ，老师不阻止
-        boolean before = questionnaireVO.getExpiredAt().isBefore(LocalDateTime.now());
-        if(before && flag){
-            return Result.fail("问卷已经截止");
         }
         map.put("questionnaireVO",questionnaireVO);
         return Result.ok(map);
