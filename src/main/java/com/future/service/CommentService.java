@@ -12,8 +12,18 @@ public interface CommentService {
 
     Result getCommentsByArticle(Long articleId, int pageNum, int pageSize);
 
-    Result getChildComments(Long parentId, int pageNum, int pageSize);
+    Result getChildComments(Long parentId, int pageNum, int pageSize,Long targetTypeId);
 
     Result getCommentsByTarget(Long targetId, Integer targetType, int pageNum, int pageSize);
+
+    /**
+     * 分页查询顶级评论
+     * @param targetId 目标ID
+     * @param targetType 目标类型
+     * @param pageNum 页码
+     * @param pageSize 每页数量
+     * @return 顶级评论分页结果
+     */
+    Result getTopLevelComments(Long targetId, Integer targetType, int pageNum, int pageSize);
 
 }

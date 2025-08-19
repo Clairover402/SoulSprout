@@ -11,6 +11,7 @@ import com.future.domain.Result;
 import com.future.service.AnnouncementService;
 
 import com.future.allUtils.utils.SecurityUtils;
+import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -64,5 +65,19 @@ public class AnnouncementController {
             @RequestParam String name) {
         IPage<Announcement> page = new Page<>(pageNum, pageSize);
         return announcementService.getAnnouncementsByName(page, name);
+    }
+
+    @ApiOperation("公告置顶")
+    @PostMapping("/top")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
+    public Result top(Long id) {
+        return announcementService.top(id);
+    }
+
+    @ApiOperation("公告取消置顶")
+    @PostMapping("/cancelTop")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
+    public Result cancelTop(Long id) {
+        return announcementService.cancelTop(id);
     }
 }
