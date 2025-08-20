@@ -135,17 +135,18 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             //存储问卷
             this.save(questionnaire);
             //赋值问题列表和选项列表
-            if(questionnaireDTO.getPublishStatus() ==1 ){
 
-                int totalScore= saveQuestion(questionnaireDTO, questionnaire.getId());
-                //存总分
-                UpdateWrapper<Questionnaire> updateWrapper = new UpdateWrapper<>();
-                updateWrapper.eq("id", questionnaire.getId());
-                updateWrapper.set("total_score", totalScore);
-                questionnaireMapper.update(questionnaire, updateWrapper);
+            int totalScore= saveQuestion(questionnaireDTO, questionnaire.getId());
+            //存总分
+            UpdateWrapper<Questionnaire> updateWrapper = new UpdateWrapper<>();
+            updateWrapper.eq("id", questionnaire.getId());
+            updateWrapper.set("total_score", totalScore);
+            questionnaireMapper.update(questionnaire, updateWrapper);
+            //如果是发布状态,需要存问卷回答详情表
+            if(questionnaireDTO.getPublishStatus() == 1){
                 //存问卷回答详情表
                 QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
-                 //根据班级查询班级人数 : 应该作答人数
+                //根据班级查询班级人数 : 应该作答人数
                 int totalNum = 0;
                 if(className == null || "".equals(className)) {
                     totalNum = userClassMapper.selectCount(null).intValue();
@@ -155,7 +156,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     List<Integer> collect = Arrays.stream(split).map(s -> {
                         return ClassEnum.valueOf(s).getClassId();
                     }).collect(Collectors.toList());
-                   totalNum= userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue();
+                    totalNum= userClassMapper.selectCount(new LambdaQueryWrapper<UserClass>().in(UserClass::getClassId, collect)).intValue();
                 }
                 questionnaireResponseMapper.insert(questionnaireResponse.setQuestionnaireId(questionnaire.getId()).setTotalNum(totalNum));
 
@@ -164,20 +165,19 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     //如果班级名为空的话,通知所有用户填写调查问卷
                     QueryWrapper<UserClass> queryWrapper=new QueryWrapper<>();
                     List<UserClass> userClasses = userClassMapper.selectList(queryWrapper);
-                   userIds= userClasses.stream()
+                    userIds= userClasses.stream()
                             .map(UserClass::getUserId)
                             .collect(Collectors.toList());
                 }else{
                     String[] split = className.split(",");
                     for(String s:split) {
-                       List<Long> Ids= chatRoomMemberMapper.selectUserIdByclassName(s);
-                       userIds.addAll(Ids);
+                        List<Long> Ids= chatRoomMemberMapper.selectUserIdByclassName(s);
+                        userIds.addAll(Ids);
                     }
                 }
                 if(userIds!=null&&!userIds.isEmpty())
                     notificationService.sendQuestionnaire(userIds,questionnaire.getId(),
                             "《"+questionnaire.getTitle()+"》："+questionnaire.getDescription());
-
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -237,15 +237,14 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             return  option.getId();
         }).collect(Collectors.toList());
         //如今的问题id
-        List<Long> Qids = questionnaireVO.getQuestions().stream().map(question->Long.valueOf(question.getId())).filter(id -> id != null).collect(Collectors.toList());
+        List<Long> Qids = questionnaireVO.getQuestions().stream().map(question->question.getId()).filter(id -> id != null).mapToLong(Long::valueOf).boxed().collect(Collectors.toList());
         log.info("DBQIds:{}",DBQIds);
         log.info("Qids:{}",Qids);
         //删除已经不存在的问题和对应的选项
-        if(DBQIds!=null&&!DBQIds.isEmpty()) {
-            if (Qids.isEmpty()) {
-
-                questionMapper.deleteBatchIds(DBQIds);
-            }
+        if (Qids ==null ||Qids.isEmpty() ) {
+            questionMapper.deleteBatchIds(DBQIds);
+        }else{
+            //删除不存在的问题
             List<Long> deleteIds = DBQIds.stream().filter(id -> !Qids.contains(id)).collect(Collectors.toList());
             log.info("deleteIds:{}", deleteIds);
             if (deleteIds != null && !deleteIds.isEmpty()) {
@@ -258,6 +257,8 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             questionnaireVO.getQuestions().forEach(question -> {
                 Question q = BeanUtil.copyProperties(question, Question.class);
                  //添加 原先不存在的问题
+                log.info("question:{}",question);
+                log.info("question.getId():{}",question.getId());
                 if(question.getId() == null){
                     long qID = IdUtil.getSnowflakeNextId();
                     q.setId(qID);
@@ -270,6 +271,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                          stringRedisTemplate.opsForZSet().add(OPTION_SCORE_KEY+questionnaireId,qID+":"+option.getSortOrder().getDescription(), option.getScore());
                          return o;
                     }).collect(Collectors.toList());
+                    log.info("collect1:{}",collect1);
                     optionService.saveBatch(collect1);
                 }else {
                     //存在的问题
