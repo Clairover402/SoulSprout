@@ -65,5 +65,19 @@
         left join user u on q.creator_id = u.id
         where qr.id = #{id}
     </select>
+    <select id="selectByQuestionnaireId" resultType="com.future.domain.vo.QuestionnaireResponseVOForT">
+        select
+            qr.questionnaire_id,
+            q.title,
+            q.description,
+            qr.total_num,
+            qr.answered_num,
+            qr.score as totalScore,
+            q.start_at,
+            q.expired_at
+        from questionnaire_response qr
+                 left join questionnaire q on qr.questionnaire_id = q.id
+        where qr.questionnaire_id = #{questionnaire_id}
+    </select>
 
 </mapper>
