@@ -11,6 +11,7 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.ArticleDTO;
 import com.future.domain.vo.ArticleTagVO;
+import com.future.domain.vo.CheckIsLikeVO;
 import com.future.mapper.*;
 import com.future.service.ArticleService;
 import com.future.service.TagService;
@@ -918,5 +919,22 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         return result;
     }
 
-
+    @Override
+    public Result checkArticle(Long articleId) {
+        if (articleId == null){
+            return Result.fail("文章ID不能为空");
+        }
+        Article article = articleMapper.selectById(articleId);
+        if (article == null){
+            return Result.fail("文章不存在");
+        }
+        CheckIsLikeVO checkIsLikeVO = new CheckIsLikeVO();
+        int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        checkIsLikeVO.setLikeCount(article.getLikeCount());
+        checkIsLikeVO.setLiked(isLike == 1);
+        int isCollected = likeMapper.selectCollectOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        checkIsLikeVO.setCollectionCount(article.getCollectionCount());
+        checkIsLikeVO.setCollected(isCollected == 1);
+        return Result.ok(checkIsLikeVO);
+    }
 }
