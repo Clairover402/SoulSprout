@@ -2,6 +2,7 @@ package com.future.WebSocket;
 
 import com.future.allUtils.utils.JwtUtil;
 import io.jsonwebtoken.Claims;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,7 @@ import java.util.Map;
  * 握手拦截器
  */
 @Component
+@Slf4j
 public class WebSocketAuthInterceptor implements HandshakeInterceptor {
 
     /**
@@ -37,21 +39,21 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
             Claims claims = JwtUtil.parseJWT(token);
             String id = claims.getSubject();
             if (id == null || id.isEmpty()) {
-                System.out.println("WebSocket握手失败：Token 中未包含有效的用户ID");
+               log.error("WebSocket握手失败：Token 中未包含有效的用户ID");
                 return false;
             }
             Long userId = Long.parseLong(id);
             if (userId == null || userId <= 0) {
-                System.out.println("WebSocket握手失败：用户ID无效");
+                log.error("WebSocket握手失败：用户ID无效");
                 return false;
             }
 
             // 4. 将用户ID存入 Session 属性，供后续使用
             attributes.put("userId", userId);
-            System.out.println("WebSocket握手成功，用户ID: " + userId);
+            log.info("WebSocket握手成功，用户ID: " + userId);
             return true; // 允许握手
         } catch (Exception e) {
-            System.out.println("WebSocket握手失败：Token 解析错误 - " + e.getMessage());
+            log.info("WebSocket握手失败：Token 解析错误 - " + e.getMessage());
             return false; // Token 解析失败，拒绝连接
         }
     }

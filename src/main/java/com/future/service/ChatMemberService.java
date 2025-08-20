@@ -27,7 +27,7 @@ public interface ChatMemberService {
     /**
      * 更新用户的在线状态
      */
-    Result updateUserOnlineStatus(Long userId,Integer inOnline);
+    void updateUserOnlineStatus(Long userId,Integer inOnline);
     /**
      * 获取指定用户的在线状态
      */

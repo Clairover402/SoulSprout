@@ -277,10 +277,11 @@ public class ChatMemberServiceImpl implements ChatMemberService {
         return Result.fail("成员移除失败");
     }
     @Override
-    public Result updateUserOnlineStatus(Long userId,Integer isOnline) {
+    public void updateUserOnlineStatus(Long userId,Integer isOnline) {
         try {
             if (userId == null || (isOnline != 0 && isOnline != 1)) {
-                return Result.fail("参数错误（isOnline必须为0或1）");
+               log.error("参数错误（isOnline必须为0或1）");
+               return;
             }
             // 1. 更新Redis在线状态
             String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + userId;
@@ -293,10 +294,9 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                 members.forEach(member -> member.setIsOnline(isOnline));
                 roomMemberMapper.batchUpdateIsOnline(members);
             }
-            return Result.ok("在线状态更新成功");
+           log.info("在线状态更新成功");
         } catch (Exception e) {
             log.error("更新在线状态失败", e);
-            return Result.fail("更新在线状态失败：" + e.getMessage());
         }
     }
 

@@ -11,7 +11,7 @@
         case
         when nfc.content like '%评论%' then c.target_id
         when nfc.content like '%文章%' then a.id
-        when nfc.content like '%视频%' then m.id
+        when nfc.content like '%媒体资源%' then m.id
         when nfc.content like '%心理知识%' then p.id
         else null
         end as targetId,
@@ -23,12 +23,12 @@
         end as commentId,
 
         case
-        when c.target_type = 1 then a.title       -- 假设 1=文章
-        when c.target_type = 2 then m.title       -- 假设 2=视频
-        when c.target_type = 3 then p.title       -- 假设 3=心理知识
+        when c.target_type = 1 then a.title       --  1=文章
+        when c.target_type = 3 then m.title       --  3=视频
+        when c.target_type = 2 then p.title       --  2=心理知识
         when nfc.content like '%文章%' then a.title
         when nfc.content like '%心理知识%' then p.title
-        when nfc.content like '%视频%' then m.title
+        when nfc.content like '%媒体资源%' then m.title
         else null
         end as title,
 
@@ -47,21 +47,21 @@
 
         left join comment as c on nfc.related_id = c.id
 
-        -- 左连接文章表（通过 c.target_id 关联，或 nfc.related_id）
+        -- 左连接文章表（通过 c.target_id 关联）
         left join article as a on
-        (c.target_type = 1 and c.target_id = a.id)   -- 假设 target_type=1 是文章
+        (c.target_type = 1 and c.target_id = a.id)
         or
         (nfc.content like '%文章%' and a.id = nfc.related_id)
 
         -- 左连接视频表（媒体资源）
         left join media_resource as m on
-        (c.target_type = 2 and c.target_id = m.id)   -- 假设 target_type=2 是视频
+        (c.target_type = 3 and c.target_id = m.id)
         or
-        (nfc.content like '%视频%' and m.id = nfc.related_id)
+        (nfc.content like '%媒体资源%' and m.id = nfc.related_id)
 
         -- 左连接心理知识表
         left join psychological_knowledge as p on
-        (c.target_type = 3 and c.target_id = p.id)   -- 假设 target_type=3 是心理知识
+        (c.target_type = 2 and c.target_id = p.id)
         or
         (nfc.content like '%心理知识%' and p.id = nfc.related_id)
 
@@ -118,7 +118,7 @@
         case
         when nfc.content like '%文章%' then a.id
         when nfc.content like '%心理知识%' then p.id
-        when nfc.content like '%视频%' then m.id
+        when nfc.content like '%媒体资源%' then m.id
         else null
         end as targetId,
 
@@ -126,7 +126,7 @@
         case
         when nfc.content like '%文章%' then a.title
         when nfc.content like '%心理知识%' then p.title
-        when nfc.content like '%视频%' then m.title
+        when nfc.content like '%媒体资源%' then m.title
         else null
         end as title,
 
@@ -148,7 +148,7 @@
 
         -- 左连接媒体资源表：仅当目标是媒体资源时才关联成功
         left join media_resource as m on
-        (nfc.content like '%视频%') and m.id = nfc.related_id
+        (nfc.content like '%媒体资源%') and m.id = nfc.related_id
 
         where nfc.notification_type = '收藏'
         and nfc.user_id = #{receiverId}
@@ -201,7 +201,7 @@
         case
         when nfc.content like '%评论%' then c.target_id
         when nfc.content like '%文章%' then a.id
-        when nfc.content like '%视频%' then m.id
+        when nfc.content like '%媒体资源%' then m.id
         when nfc.content like '%心理知识%' then p.id
         else null
         end as targetId,
@@ -213,12 +213,12 @@
         end as commentId,
 
         case
-        when c.target_type = 1 then a.title       -- 假设 1=文章
-        when c.target_type = 2 then m.title       -- 假设 2=视频
-        when c.target_type = 3 then p.title       -- 假设 3=心理知识
+        when c.target_type = 1 then a.title       --  1=文章
+        when c.target_type = 3 then m.title       --  2=心理知识
+        when c.target_type = 2 then p.title       --  3=视频
         when nfc.content like '%文章%' then a.title
         when nfc.content like '%心理知识%' then p.title
-        when nfc.content like '%视频%' then m.title
+        when nfc.content like '%媒体资源%' then m.title
         else null
         end as title,
 
@@ -239,19 +239,19 @@
 
         -- 左连接文章表（通过 c.target_id 关联，或 nfc.related_id）
         left join article as a on
-        (c.target_type = 1 and c.target_id = a.id)   -- 假设 target_type=1 是文章
+        (c.target_type = 1 and c.target_id = a.id)
         or
         (nfc.content like '%文章%' and a.id = nfc.related_id)
 
         -- 左连接视频表（媒体资源）
         left join media_resource as m on
-        (c.target_type = 2 and c.target_id = m.id)   -- 假设 target_type=2 是视频
+        (c.target_type = 3 and c.target_id = m.id)
         or
-        (nfc.content like '%视频%' and m.id = nfc.related_id)
+        (nfc.content like '%媒体资源%' and m.id = nfc.related_id)
 
         -- 左连接心理知识表
         left join psychological_knowledge as p on
-        (c.target_type = 3 and c.target_id = p.id)   -- 假设 target_type=3 是心理知识
+        (c.target_type = 2 and c.target_id = p.id)
         or
         (nfc.content like '%心理知识%' and p.id = nfc.related_id)
 
@@ -308,7 +308,7 @@
         case
         when nfc.content like '%文章%' then a.id
         when nfc.content like '%心理知识%' then p.id
-        when nfc.content like '%视频%' then m.id
+        when nfc.content like '%媒体资源%' then m.id
         else null
         end as targetId,
 
@@ -316,7 +316,7 @@
         case
         when nfc.content like '%文章%' then a.title
         when nfc.content like '%心理知识%' then p.title
-        when nfc.content like '%视频%' then m.title
+        when nfc.content like '%媒体资源%' then m.title
         else null
         end as title,
 
@@ -338,7 +338,7 @@
 
         -- 左连接媒体资源表：仅当目标是媒体资源时才关联成功
         left join media_resource as m on
-        (nfc.content like '%视频%') and m.id = nfc.related_id
+        (nfc.content like '%媒体资源%') and m.id = nfc.related_id
 
         where nfc.notification_type = '收藏'
         and nfc.id=#{notificationId}
