@@ -11,11 +11,13 @@ import com.future.domain.Result;
 import com.future.service.AnnouncementService;
 
 import com.future.allUtils.utils.SecurityUtils;
+import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Api(tags = "公告管理")
 @RestController
 @RequestMapping("/Announcement")
 public class AnnouncementController {
@@ -28,6 +30,7 @@ public class AnnouncementController {
      * @param announcementDTO 公告DTO
      * @return 操作结果
      */
+    @ApiOperation("发布公告")
     @PostMapping("/publish")
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
     public Result publishAnnouncement(@RequestBody AnnouncementDTO announcementDTO) {
@@ -37,6 +40,7 @@ public class AnnouncementController {
      * 查询所有公告
      * @return 公告列表
      */
+    @ApiOperation("查询所有公告")
     @PostMapping("/get")
     public Result getAnnouncements(
             @RequestParam(defaultValue = "1") Integer pageNum,
@@ -49,6 +53,7 @@ public class AnnouncementController {
      * @param id 公告ID
      * @return 公告
      */
+    @ApiOperation("根据ID查询公告")
     @PostMapping("/getById")
     public Result getAnnouncementById(Long id) {
         return announcementService.getAnnouncementById(id);
@@ -58,6 +63,7 @@ public class AnnouncementController {
      * @param name 公告名称
      * @return 公告
      */
+    @ApiOperation("根据名称查询公告")
     @PostMapping("/getByName")
     public Result getAnnouncementsByName(
             @RequestParam(defaultValue = "1") Integer pageNum,

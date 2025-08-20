@@ -74,6 +74,8 @@ public class UserServiceImpl implements UserService {
     private PsychologicalKnowledgeMapper psychologicalKnowledgeMapper;
     @Autowired
     private MediaResourceMapper mediaResourceMapper;
+    @Autowired
+    private FollowMapper followMapper;
     private UserDetailsServiceAutoConfiguration userDetailsServiceAutoConfiguration;
 
 
@@ -1163,5 +1165,16 @@ public class UserServiceImpl implements UserService {
         return Result.fail("更新个人信息失败，请重试");
       }
 
+    }
+
+    @Override
+    public Result getTotalCountReceived(Long userId) {
+        Long likeCount = likeMapper.selectTotalLikesReceived(userId);
+        Long commentCount = commentMapper.selectTotalCommentsReceived(userId);
+        Long collectionCount = collectionMapper.selectTotalCollectionsReceived(userId);
+        Long followCount = followMapper.getFollowerCount(userId);
+        Long fansCount = followMapper.getFollowerCount(userId);
+        ReceivedCountDTO receivedCountDTO = new ReceivedCountDTO(likeCount, commentCount, collectionCount, followCount, fansCount);
+        return Result.ok(receivedCountDTO);
     }
 }

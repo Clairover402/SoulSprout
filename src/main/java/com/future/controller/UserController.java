@@ -5,6 +5,7 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.*;
 import com.future.domain.Result;
 import com.future.service.UserService;
+import com.future.service.FollowService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
     @Autowired
     private UserService userService;
+    @Autowired
+    private FollowService followService;
     @Autowired
     private BCryptPasswordEncoder bCryptPasswordEncoder;
 
@@ -144,4 +147,9 @@ public class UserController {
         return userService.updateUser(userDTO);
     }
 
+    @ApiOperation("获取用户收到的点赞、收藏、评论、关注、粉丝数")
+    @GetMapping("/getTotalCollectionsReceived")
+    public Result getTotalCollectionsReceived() {
+        return userService.getTotalCountReceived(SecurityUtils.getCurrentUserId());
+    }
 }

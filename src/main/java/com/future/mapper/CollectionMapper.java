@@ -7,8 +7,18 @@ import com.future.domain.vo.CollectionTargetVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Map;
+
+
 @Mapper
 public interface CollectionMapper extends BaseMapper<Collection> {
+    /**
+     * 查询用户收到的收藏数
+     * @param userId 用户ID
+     * @return 收到的收藏数
+     */
+    Long selectTotalCollectionsReceived(@Param("userId") Long userId);
+
     /**
      * 分页查询用户收藏的文章列表
      * @param page 分页对象

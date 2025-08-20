@@ -60,4 +60,17 @@
     </select>
 
 
+    <select id="selectTotalCommentsReceived" resultType="java.lang.Long">
+        SELECT COUNT(c.id) AS totalComments
+        FROM comment c
+        LEFT JOIN article a ON c.target_type = 1 AND c.target_id = a.id
+        LEFT JOIN media_resource mr ON c.target_type = 3 AND c.target_id = mr.id
+        LEFT JOIN psychological_knowledge pk ON c.target_type = 2 AND c.target_id = pk.id
+        WHERE c.parent_id = 0  -- 只统计顶级评论
+          AND (
+              (c.target_type = 1 AND a.author_id = #{userId})
+              OR (c.target_type = 3 AND mr.uploader_id = #{userId})
+              OR (c.target_type = 2 AND pk.author_id = #{userId})
+          )
+    </select>
 </mapper>

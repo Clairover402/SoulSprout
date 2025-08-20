@@ -53,4 +53,17 @@
         order by c.created_at
     </select>
 
+    <select id="selectTotalCollectionsReceived" resultType="java.lang.Long">
+        SELECT COUNT(c.id) AS totalCollections
+        FROM `collection` c
+        LEFT JOIN article a ON c.target_type = '文章' AND c.target_id = a.id
+        LEFT JOIN media_resource mr ON c.target_type = '媒体资源' AND c.target_id = mr.id
+        LEFT JOIN psychological_knowledge pk ON c.target_type = '心理知识' AND c.target_id = pk.id
+        WHERE c.is_deleted = 0
+          AND (
+              (c.target_type = '文章' AND a.author_id = #{userId})
+              OR (c.target_type = '媒体资源' AND mr.uploader_id = #{userId})
+              OR (c.target_type = '心理知识' AND pk.author_id = #{userId})
+          )
+    </select>
 </mapper>
