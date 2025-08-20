@@ -85,7 +85,7 @@ public class FollowController {
     @GetMapping("/count/following")
     public Result getFollowingCount() {
         Long userId = SecurityUtils.getCurrentUserId();
-        Integer count = followService.getFollowingCount(userId);
+        Long count = followService.getFollowingCount(userId);
         return Result.ok(count);
     }
 
@@ -96,7 +96,7 @@ public class FollowController {
     @GetMapping("/count/followers")
     public Result getFollowerCount() {
         Long userId = SecurityUtils.getCurrentUserId();
-        Integer count = followService.getFollowerCount(userId);
+        Long count = followService.getFollowerCount(userId);
         return Result.ok(count);
     }
 }

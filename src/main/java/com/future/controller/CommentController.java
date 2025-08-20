@@ -42,16 +42,16 @@ public class CommentController {
 //        return commentService.getCommentsByArticle(articleId, pageNum, pageSize);
 //    }
 
-//    @GetMapping("/listByTarget")
-//    @ApiOperation("获取目标评论树（支持文章、视频等多种类型）")
-//    public Result getCommentsByTarget(
-//            @RequestParam Long targetId,
-//            @RequestParam Integer targetType,
-//            @RequestParam(defaultValue = "1") int pageNum,
-//            @RequestParam(defaultValue = "10") int pageSize
-//    ) {
-//        return commentService.getCommentsByTarget(targetId, targetType, pageNum, pageSize);
-//    }
+    @GetMapping("/listByTarget")
+    @ApiOperation("获取目标评论树（支持文章、视频等多种类型）")
+    public Result getCommentsByTarget(
+            @RequestParam Long targetId,
+            @RequestParam Integer targetType,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize
+    ) {
+        return commentService.getCommentsByTarget(targetId, targetType, pageNum, pageSize);
+    }
 
     @GetMapping("/children")
     @ApiOperation("获取父评论的子评论")
@@ -69,6 +69,7 @@ public class CommentController {
     public Result deleteComment(@PathVariable Long commentId) {
         return commentService.deleteComment(commentId);
     }
+
 
 
 }

@@ -59,7 +59,11 @@ public class HealthController {
         return answerSheetService.getClassStudents();
     }
 
-
+    @GetMapping("/getSingle/{id}")
+    @ApiOperation("获取一个问卷的平均分、作答人数等")
+    public Result getSingle(@PathVariable String id) {
+        return answerSheetService.getSingleById(Long.valueOf(id));
+    }
 
 
 

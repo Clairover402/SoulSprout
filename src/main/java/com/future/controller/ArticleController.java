@@ -9,6 +9,7 @@ import com.future.allUtils.constants.PermissionConstants;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -162,5 +163,11 @@ public class ArticleController {
             @RequestParam String title) {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getArticlesByAuthorAndTitle(page, title);
+    }
+
+    @ApiOperation("检查文章是否被点赞收藏过")
+    @PostMapping("/check/{articleId}")
+    public Result checkArticle(@PathVariable Long articleId) {
+        return articleService.checkArticle(articleId);
     }
 }

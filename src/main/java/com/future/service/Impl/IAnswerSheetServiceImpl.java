@@ -489,6 +489,11 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         });
     }
 
+    @Override
+    public Result getSingleById(Long aLong) {
+        QuestionnaireResponseVOForT questionnaireResponseVOForT = questionnaireResponseMapper.selectByQuestionnaireId(aLong);
+        return Result.ok(questionnaireResponseVOForT);
+    }
 
 
     private boolean accessPage(Integer pageNum, Integer pageSize) {

@@ -9,9 +9,18 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
+
 
 @Mapper
 public interface CommentMapper extends BaseMapper<Comment> {
+    /**
+     * 查询用户收到的评论数
+     * @param userId 用户ID
+     * @return 收到的评论数
+     */
+    Long selectTotalCommentsReceived(@Param("userId") Long userId);
+
     // 获取目标评论树（一级评论）
     Page<CommentVO> getCommentsByTarget
             (Page<CommentVO> page, @Param("targetId") Long targetId, @Param("targetType") Integer targetType);

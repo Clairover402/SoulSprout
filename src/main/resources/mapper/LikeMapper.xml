@@ -52,4 +52,19 @@
             where mr.is_approved = 1
             order by l.created_at desc
     </select>
+    <select id="selectTotalLikesReceived" resultType="java.lang.Long">
+        SELECT COUNT(l.id) AS totalLikes
+        FROM `like` l
+        LEFT JOIN article a ON l.target_type = '文章' AND l.target_id = a.id
+        LEFT JOIN comment c ON l.target_type = '评论' AND l.target_id = c.id
+        LEFT JOIN psychological_knowledge pk ON l.target_type = '心理知识' AND l.target_id = pk.id
+        LEFT JOIN media_resource mr ON l.target_type = '媒体资源' AND l.target_id = mr.id
+        WHERE l.is_deleted = 0
+          AND (
+              (l.target_type = '文章' AND a.author_id = #{userId})
+              OR (l.target_type = '评论' AND c.user_id = #{userId})
+              OR (l.target_type = '心理知识' AND pk.author_id = #{userId})
+              OR (l.target_type = '媒体资源' AND mr.uploader_id = #{userId})
+          )
+    </select>
 </mapper>

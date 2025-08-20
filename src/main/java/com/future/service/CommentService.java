@@ -6,6 +6,12 @@ import com.future.domain.DTO.CommentDTO;
 
 
 public interface CommentService {
+    /**
+     * 查询用户收到的评论数
+     * @param userId 用户ID
+     * @return 收到的评论数
+     */
+    Result getTotalCommentsReceived(Long userId);
     Result addComment(CommentDTO commentDTO);
 
     Result deleteComment(Long commentId);
