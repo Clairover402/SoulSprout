@@ -54,12 +54,12 @@ public interface FollowService extends IService<Follow> {
      * @param userId 关注者ID
      * @return 关注数量
      */
-    Integer getFollowingCount(Long userId);
+    Long getFollowingCount(Long userId);
 
     /**
      * 获取用户的粉丝数量
      * @param userId 被关注者ID
      * @return 粉丝数量
      */
-    Integer getFollowerCount(Long userId);
+    Long getFollowerCount(Long userId);
 }

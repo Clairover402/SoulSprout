@@ -196,6 +196,19 @@ public class CommentServiceImpl implements CommentService {
         return Result.ok("评论删除成功");
     }
 
+    @Override
+    public Result getTotalCommentsReceived(Long userId) {
+        // 参数校验
+        if (userId == null) {
+            return Result.fail("用户ID不能为空");
+        }
+        
+        // 调用Mapper层方法查询收到的评论数
+        Long totalComments = commentMapper.selectTotalCommentsReceived(userId);
+        
+        return Result.ok(totalComments);
+    }
+
     private void deleteCommentAndChildren(Long commentId) {
         // 查询子评论
         List<Comment> childComments = commentMapper.selectChildComments(commentId);

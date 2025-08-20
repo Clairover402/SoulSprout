@@ -25,13 +25,13 @@
     </select>
 
     <!-- 获取用户的关注数量 -->
-    <select id="getFollowingCount" resultType="java.lang.Integer">
+    <select id="getFollowingCount" resultType="java.lang.Long">
         SELECT COUNT(1) FROM follow
         WHERE user_id = #{userId}
     </select>
 
     <!-- 获取用户的粉丝数量 -->
-    <select id="getFollowerCount" resultType="java.lang.Integer">
+    <select id="getFollowerCount" resultType="java.lang.Long">
         SELECT COUNT(1) FROM follow
         WHERE followed_user_id = #{userId}
     </select>

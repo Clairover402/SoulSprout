@@ -196,7 +196,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
      * 获取用户的关注数量
      */
     @Override
-    public Integer getFollowingCount(Long userId) {
+    public Long getFollowingCount(Long userId) {
         // 参数校验
         if (userId == null) {
             throw new BusinessException(CodeConstants.PROJECT_VALIDATE_ERROR, "用户ID不能为空");
@@ -214,7 +214,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
      * 获取用户的粉丝数量
      */
     @Override
-    public Integer getFollowerCount(Long userId) {
+    public Long getFollowerCount(Long userId) {
         // 参数校验
         if (userId == null) {
             throw new BusinessException(CodeConstants.PROJECT_VALIDATE_ERROR, "用户ID不能为空");
