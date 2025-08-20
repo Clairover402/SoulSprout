@@ -80,10 +80,10 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         long pageNum = page.getCurrent();
         long pageSize = page.getSize();
 
-        // 2. 构建缓存key（遵循工程规范：业务:维度:分页参数）
+        // 2. 构建缓存key
         String cacheKey = "announcement:page:" + pageNum + ":size:" + pageSize;
 
-        // 3. 查询缓存（复用 queryWithLogicalExpire 方法，参考 getApprovedArticles 逻辑）
+        // 3. 查询缓存
         Result cachedResult = cacheClient.queryWithLogicalExpire(
                 "", cacheKey, Result.class,
                 id -> null, 30L, TimeUnit.MINUTES
@@ -98,7 +98,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
 
         IPage<Announcement> resultPage = announcementMapper.selectPage(page, queryWrapper);
 
-        // 5. 结果存入Redis（逻辑过期，与 getApprovedArticles 保持一致）
+        // 5. 结果存入Redis
         Result result = Result.ok(resultPage); // 直接封装IPage对象（包含records和total）
         cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
 
@@ -111,7 +111,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
             return Result.fail("公告ID无效");
         }
 
-        // 2. 构建缓存键（遵循工程命名规范：业务:维度:参数）
+        // 2. 构建缓存键
         String cacheKey = "announcement:id:" + id;
 
         // 3. 查询缓存（复用缓存穿透解决方案，自动处理缓存未命中逻辑）
@@ -143,7 +143,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         long pageSize = page.getSize();
         String cacheKey = "announcement:name:" + name + ":page:" + pageNum + ":size:" + pageSize;
 
-        // 3. 查询缓存（复用工程缓存逻辑）
+        // 3. 查询缓存
         Result cachedResult = cacheClient.queryWithLogicalExpire(
                 "", cacheKey, Result.class,
                 id -> null, 30L, TimeUnit.MINUTES
@@ -189,4 +189,75 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         cacheClient.deleteByPattern("announcement:*");
         return success > 0 ? Result.ok("取消置顶成功") : Result.fail("取消置顶失败");
     }
+
+    @Override
+    public Result getLatestAnnouncement() {
+        // 1. 构建缓存key（单条最新公告专用key）
+        String cacheKey = "announcement:latest:top1";
+
+        // 2. 查询缓存（复用逻辑过期策略）
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> getLatestAnnouncementFromDb(), 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult; // 缓存命中直接返回
+        }
+
+        // 3. 缓存未命中：执行数据库查询（最新1条）
+        Result announcement = getLatestAnnouncementFromDb();
+        if (announcement.getData() == null) {
+            return Result.fail("暂无最新公告");
+        }
+
+        // 4. 结果存入Redis（逻辑过期）
+        Result result = Result.ok(announcement.getData());
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        return result;
+    }
+
+    // 数据库查询实现
+    private Result getLatestAnnouncementFromDb() {
+        LambdaQueryWrapper<Announcement> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.orderByDesc(Announcement::getPublishedAt) // 按发布时间倒序
+                .last("LIMIT 1"); // 限制查询1条记录
+        return Result.ok(announcementMapper.selectOne(queryWrapper));
+    }
+
+    @Override
+    public Result getPinnedAnnouncements() {
+        // 1. 构建缓存key
+        String cacheKey = "announcement:pinned";
+
+        // 2. 查询缓存
+        Result cachedResult = cacheClient.queryWithLogicalExpire(
+                "", cacheKey, Result.class,
+                id -> getPinnedAnnouncementsFromDb(), 30L, TimeUnit.MINUTES
+        );
+        if (cachedResult != null) {
+            return cachedResult;
+        }
+
+        // 3. 缓存未命中：执行数据库查询
+        Result pinnedAnnouncements = getPinnedAnnouncementsFromDb();
+        if (pinnedAnnouncements.getData() == null) {
+            return Result.fail("暂无置顶公告");
+        }
+
+        // 4. 结果存入Redis（逻辑过期）
+        Result result = Result.ok(pinnedAnnouncements.getData());
+        cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+
+        return result;
+    }
+
+    // 数据库查询实现：获取所有置顶公告
+    private Result getPinnedAnnouncementsFromDb() {
+        LambdaQueryWrapper<Announcement> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Announcement::getIsPinned, 1) // 筛选置顶状态为1的公告
+                .orderByDesc(Announcement::getPublishedAt); // 按发布时间倒序
+        return Result.ok(announcementMapper.selectList(queryWrapper));
+    }
+
 }

@@ -112,8 +112,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         BeanUtils.copyProperties(articleDTO, article);
 
         // 4. 设置时间字段（修正字段名）
-        article.setCreatedAt(LocalDateTime.now());  // 修正：createdAt
-        article.setUpdatedAt(LocalDateTime.now());  // 修正：updatedAt
+        article.setCreatedAt(LocalDateTime.now());
+        article.setUpdatedAt(LocalDateTime.now());
 
         Long authorId = SecurityUtils.getCurrentUserId();  // 获取当前用户ID
         article.setAuthorId(authorId);  // 补充作者ID
@@ -213,7 +213,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         long pageSize = page.getSize();   // 每页条数
         String cacheKey = "article:approved:page:" + pageNum + ":size:" + pageSize;
 
-        // 2. 查询缓存：复用 queryWithLogicalExpire 方法（自动反序列化，无需手动转换）
+        // 2. 查询缓存
         Result cachedResult = cacheClient.queryWithLogicalExpire(
                 "", cacheKey, Result.class,
                 id -> null, 30L, TimeUnit.MINUTES
@@ -222,7 +222,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return cachedResult;
         }
 
-        // 3. 缓存未命中：执行数据库查询逻辑（原逻辑保留）
+        // 3. 缓存未命中：执行数据库查询逻辑
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Article::getIsApproved, 1)  // 审核通过
                 .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
@@ -287,7 +287,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         long pageSize = page.getSize();   // 每页条数
         String cacheKey = "article:approved:page:" + pageNum + ":size:" + pageSize;
 
-        // 2. 查询缓存：复用 queryWithLogicalExpire 方法（自动反序列化，无需手动转换）
+        // 2. 查询缓存
         Result cachedResult = cacheClient.queryWithLogicalExpire(
                 "", cacheKey, Result.class,
                 id -> null, 30L, TimeUnit.MINUTES
@@ -296,7 +296,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return cachedResult;
         }
 
-        // 3. 缓存未命中：执行数据库查询逻辑（原逻辑保留）
+        // 3. 缓存未命中：执行数据库查询逻辑
         LambdaQueryWrapper<Article> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Article::getIsApproved, 0) // 未审核
                 .orderByDesc(Article::getCreatedAt);  // 按创建时间倒序
@@ -374,7 +374,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return cachedResult;
         }
 
-        // 查询分类ID（原有逻辑保留）
+        // 查询分类ID
         Category category = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, categoryName));
         if (category == null) {
             return Result.fail("分类不存在");
@@ -530,7 +530,6 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 articleId,
                 Long.class,
                 (id) -> {
-                    // 关键修复：移除此处的外部article变量依赖，直接在lambda内执行数据库查询
                     Article article = articleMapper.selectById(id);  // 仅缓存未命中时执行
                     if (article == null) {
                         return null;  // 触发缓存穿透保护（缓存空值）
@@ -615,7 +614,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
             return Result.ok(resultPage);
         } catch (Exception e) {
-            log.error("查询作者文章失败", e);  // 添加日志记录异常
+            log.error("查询作者文章失败", e);
             return Result.fail("查询文章失败");
         }
     }
@@ -689,12 +688,18 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         final String cacheKey = keyPrefix + articleId;
 
         try {
-            // 2. 定义统一的数据库查询逻辑
-            Function<Long, Result> dbQuery = id -> {
-                Article article = articleMapper.selectById(id);
-                if (article == null) return null;
+            // 查询文章是否存在并更新浏览量（无论缓存是否命中）
+            Article article = articleMapper.selectById(articleId);
+            if (article == null) {
+                return Result.fail("文章不存在");
+            }
+            article.setViews(article.getViews() + 1);  // 浏览量+1
+            articleMapper.updateById(article);         // 更新到数据库
+            cacheClient.delete(cacheKey);              // 清除缓存，确保下次查询获取最新数据
 
-                // 设置标签ID
+            // 2. 定义统一的数据库查询逻辑（复用已查询的article对象）
+            Function<Long, Result> dbQuery = id -> {
+                // 设置标签ID（复用已查询的article对象，无需再次查库）
                 List<Long> tagIds = articleTagMapper.selectArticleTagIdsByArticleIds(Collections.singletonList(id))
                         .stream()
                         .map(ArticleTagVO::getTagId)
