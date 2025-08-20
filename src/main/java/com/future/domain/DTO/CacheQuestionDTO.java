@@ -38,6 +38,9 @@ public class CacheQuestionDTO  {
     private List<CacheOptionDTO> options;
 
     public String getId() {
+        if (id == null) {
+            return null;
+        }
         return id.toString();
     }
 
