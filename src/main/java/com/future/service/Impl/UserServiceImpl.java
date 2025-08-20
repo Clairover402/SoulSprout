@@ -439,6 +439,7 @@ public class UserServiceImpl implements UserService {
 
 
             }
+            cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("点赞成功");
         } catch (DuplicateKeyException e) {
@@ -548,6 +549,7 @@ public class UserServiceImpl implements UserService {
                         mediaResource.getLikeCount() - 1
                 );
             }
+            cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("取消点赞成功");
         } catch (RuntimeException e) {
@@ -765,6 +767,7 @@ public class UserServiceImpl implements UserService {
             log.error("点赞失败", e);
             throw new RuntimeException("点赞失败，请稍后重试");
         }
+        cacheClient.deleteByPattern("user:info:vo" + userId);
         cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
         return Result.ok("收藏成功");
     }
@@ -849,6 +852,7 @@ public class UserServiceImpl implements UserService {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
             }
+            cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
             return Result.ok("取消收藏成功");
         } catch (RuntimeException e) {
