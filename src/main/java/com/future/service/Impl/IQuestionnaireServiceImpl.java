@@ -122,7 +122,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 className = "";
             }
         }
-
         //检查参数
         String msg = checkQuestionnaire(questionnaireDTO);
         if(!msg.equals("ok")) {
@@ -207,8 +206,6 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
 
     @Transactional(rollbackFor = Exception.class)
     public Result updateQuestionnaire1(QuestionnaireVO questionnaireVO) {
-
-
 
 
         Long questionnaireId = Long.valueOf(questionnaireVO.getQuestionnaireId());
@@ -311,29 +308,38 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX+currentUserId);
         stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX + questionnaireId);
         if(questionnaireVO.getPublishStatus() ==1){
+            //计算班级人数
+            Long currentUserId1 = SecurityUtils.getCurrentUserId();
+            List<Integer> userRole = userMapper.getUserRole(currentUserId1);
+            long totalNum =0;
+            if(userRole.contains(3)){
+                totalNum=userClassMapper.selectCount(null);
+            }else{
+                Long classIdByUserId = adminService.getClassIdByUserId(currentUserId1);
+                totalNum=userClassMapper.selectCount(new QueryWrapper<UserClass>().eq("class_id",classIdByUserId));
+            }
             //看看有没有问卷回答详情表
             QuestionnaireResponse questionnaireResponse = questionnaireResponseMapper.selectOne(new QueryWrapper<QuestionnaireResponse>().eq("questionnaire_id",questionnaireId));
-
             //没有，添加问卷详情表
             if(ObjectUtil.isNull(questionnaireResponse)){
                 questionnaireResponse = new QuestionnaireResponse();
-                questionnaireResponse.setQuestionnaireId(questionnaireId).setAverageScore(0).setQuestionnaireId(questionnaireId);
+                questionnaireResponse.setQuestionnaireId(questionnaireId).setTotalNum((int) totalNum);
+                questionnaireResponseMapper.insert(questionnaireResponse);
+            }else{
+                //4.有的话更新健康情况表
+                questionnaireResponse.setAnsweredNum(0);
+                questionnaireResponse.setExpiredAt(questionnaireVO.getExpiredAt())
+                        .setStartAt(questionnaireVO.getStartAt())
+                        .setQuestionnaireId(Long.valueOf(questionnaireVO.getQuestionnaireId()))
+                        .setAverageScore(0)
+                ;
+                questionnaireResponseMapper.update(questionnaireResponse,new QueryWrapper<QuestionnaireResponse>().eq("questionnaire_id",questionnaireId));
             }
-            //4.更新健康情况表
-            questionnaireResponse.setAnsweredNum(0);
-            questionnaireResponse.setExpiredAt(questionnaireVO.getExpiredAt())
-                    .setStartAt(questionnaireVO.getStartAt())
-                    .setQuestionnaireId(Long.valueOf(questionnaireVO.getQuestionnaireId()))
-                    .setAverageScore(0)
-            ;
-            questionnaireResponseMapper.update(questionnaireResponse,new QueryWrapper<QuestionnaireResponse>().eq("questionnaire_id",questionnaireId));
             //5.删除答卷
             answerSheetMapper.delete(new QueryWrapper<AnswerSheet>().eq("questionnaire_id",questionnaireId));
             //6.删除缓存
             cacheClient.deleteByPattern(ANSWER_SHEET_PREFIX+questionnaireId+":*");
             cacheClient.deleteByPattern(USER_QUESTIONNAIRE_KEY+"*");
-
-
         }
 
         return Result.ok("更新成功");

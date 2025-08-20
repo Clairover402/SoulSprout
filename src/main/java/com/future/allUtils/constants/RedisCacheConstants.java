@@ -150,6 +150,13 @@ public class RedisCacheConstants {
      * 格式：school:health:stats → 存储全校统计结果（JSON），心理医生/管理员端展示用
      */
     public static final String SCHOOL_HEALTH_STATS_PREFIX = "school:health:stats" + KEY_SEPARATOR;
+    /**
+     * 老师的班级id缓存key前缀
+     * 格式：teacher:class:{teacherId} → 存储教师关联的班级ID列表（如[1001,1002]）
+     */
+    public static final String TEACHER_CLASS_PREFIX = "teacher:class" + KEY_SEPARATOR;
+
+
 
 
     // ------------------------------ 通信与消息模块 ------------------------------
