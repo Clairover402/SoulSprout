@@ -77,4 +77,11 @@ public class QuestionnaireVO {
     @TableField(exist = false)
     private int status;
 
+    public String getQuestionnaireId() {
+        if(questionnaireId == null){
+            return null;
+        }
+        return  questionnaireId.toString();
+    }
+
 }

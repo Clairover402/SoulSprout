@@ -45,7 +45,7 @@ public class QuestionnaireControllerForT {
 
     @GetMapping("/get/{questionnaireId}")
     @ApiOperation("获取问卷信息")
-    public Result getQuestionnaire(@PathVariable Long questionnaireId) {
+    public Result getQuestionnaire(@PathVariable String questionnaireId) {
         return questionnaireService.getQuestionnaire(questionnaireId);
     }
 

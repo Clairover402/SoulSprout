@@ -6,7 +6,6 @@
     <select id="selectAllChatList" resultType="com.future.domain.DTO.ChatListDTO">
         SELECT
         cr.id AS chatRoomId,
-        -- 合并子查询：一次性获取最后一条消息的所有信息
         last_msg.content AS lastMessage,
         last_msg.send_time AS lastMessageTime,
         last_msg.sender_name AS lastMessageSender,
@@ -55,6 +54,7 @@
         GROUP BY
         cr.id,
         CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN crm.user_id END
+        ORDER BY cr.created_at DESC
     </select>
     <select id="selectChatDTO" resultType="com.future.domain.DTO.ChatListDTO">
         SELECT

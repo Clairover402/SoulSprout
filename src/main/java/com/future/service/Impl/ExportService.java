@@ -37,9 +37,14 @@ public class ExportService {
             QuestionnaireVO questionnaireVO = cacheClient.queryWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX, questionnaireId, QuestionnaireVO.class,
                     id -> questionnaireMapper.selectQuestionnaireById(id),
                     7L, TimeUnit.DAYS);
-            if(questionnaireId == null){
+            if(questionnaireVO == null){
                 questionnaireVO = questionnaireMapper.selectQuestionnaireById(questionnaireId);
-                cacheClient.setWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX+questionnaireId,questionnaireVO,7L, TimeUnit.DAYS);
+                if (questionnaireVO != null) {
+                    cacheClient.setWithLogicalExpire(QUESTIONNAIRE_INFO_PREFIX+questionnaireId,questionnaireVO,7L, TimeUnit.DAYS);
+                }
+            }
+            if (questionnaireVO == null) {
+                return;
             }
             // 创建标题
             XWPFParagraph title = document.createParagraph();
