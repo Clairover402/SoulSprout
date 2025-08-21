@@ -390,7 +390,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 执行分页查询
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
-        // 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+        // 处理文章标签ID
         List<Article> articles = resultPage.getRecords();
         if (!articles.isEmpty()) {
             List<Long> articleIds = articles.stream()
@@ -708,11 +708,21 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 article.setTagIds(tagIds);
 
                 // 关键点：设置authorIdStr
-                article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
-                int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
-                article.setIsLiked(isLike > 0);
-                int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
-                article.setIsCollected(isCollected > 0);
+                Long currentUserId = null;
+                try {
+                    currentUserId = SecurityUtils.getCurrentUserId();
+                } catch (RuntimeException e) {
+                    // 用户未登录，不设置点赞和收藏状态
+                    article.setIsLiked(false);
+                    article.setIsCollected(false);
+                }
+
+                if (currentUserId != null) {
+                    int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), currentUserId);
+                    article.setIsLiked(isLike > 0);
+                    int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), currentUserId);
+                    article.setIsCollected(isCollected > 0);
+                }
                 return Result.ok(article);
             };
 
