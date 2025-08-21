@@ -101,7 +101,7 @@
                 GROUP BY
                 chat_room_id
         </select>
-<select id="countUnreadOne" resultType="java.lang.Integer">
+        <select id="countUnreadOne" resultType="java.lang.Integer">
                 select count(is_read)
                 from
                 chat_message_read

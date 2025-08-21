@@ -396,7 +396,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                 user.getAvatar(),   // PeopleDTO.avatar
                 user.getId().toString(),       // PeopleDTO.userId
                 user.getUsername(), // PeopleDTO.username
-                user.getBio()       // PeopleDTO.bio
+                user.getBio(),       // PeopleDTO.bio
+                user.getCreatedAt()
         ));
         return Result.ok(pageDTO);
     }

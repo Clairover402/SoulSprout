@@ -56,6 +56,7 @@
         CASE WHEN cr.room_type IN ('私聊', '心理咨询') THEN crm.user_id END
         ORDER BY cr.created_at DESC
     </select>
+
     <select id="selectChatDTO" resultType="com.future.domain.DTO.ChatListDTO">
         SELECT
         cr.id AS chatRoomId,
@@ -116,5 +117,14 @@
         FROM user u
         INNER JOIN user_role ur ON u.id = ur.user_id
        where ur.role_id=3
+    </select>
+    <select id="isChatRoomExisting" resultType="java.lang.Long">
+        SELECT cr.Id
+        FROM chat_room cr
+        INNER JOIN chat_room_member crm1 ON cr.id = crm1.chat_room_id AND crm1.user_id = #{userIdA}
+        INNER JOIN chat_room_member crm2 ON cr.id = crm2.chat_room_id AND crm2.user_id = #{userIdB}
+        WHERE cr.room_type IN ('私聊', '心理咨询')
+        ORDER BY cr.created_at
+        LIMIT 1
     </select>
 </mapper>
