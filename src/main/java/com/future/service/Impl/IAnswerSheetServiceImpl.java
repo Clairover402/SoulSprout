@@ -129,8 +129,8 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         int startIndex = (pageNum - 1) * pageSize;
         int endIndex =  startIndex+pageSize-1;
         List<SAnswerSheetVo> healthDetailList = new ArrayList<>();
-        //查询缓存
-        Set<String> range = stringRedisTemplate.opsForZSet().range(ANSWER_SHEET_PREFIX + currentUserId, startIndex, endIndex);
+        //降序查询缓存
+        Set<String> range = stringRedisTemplate.opsForZSet().reverseRange(ANSWER_SHEET_PREFIX + currentUserId, startIndex, endIndex);
         if(range != null && !range.isEmpty()){
             healthDetailList = range.stream().map(s -> JSONUtil.toBean(s, SAnswerSheetVo.class)).collect(Collectors.toList());
         }else{

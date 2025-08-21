@@ -10,7 +10,9 @@ public enum RoleEnum {
     // 枚举项：角色名称(数据库role_name) -> 角色ID(数据库role.id)
     STUDENT("学生", 1),
     TEACHER("教师", 2),
-    PSYCHOLOGIST("心理医生", 3);
+    PSYCHOLOGIST("心理医生", 3),
+    ADMIN("超级管理员", 4);
+
 
 
     // 角色名称（与前端传递的角色名称一致）
