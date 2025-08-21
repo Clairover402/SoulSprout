@@ -48,6 +48,8 @@ public class AnnouncementController {
         IPage<Announcement> page = new Page<>(pageNum, pageSize);
         return announcementService.getAnnouncements(page);
     }
+
+
     /**
      * 根据ID查询公告
      * @param id 公告ID
@@ -85,5 +87,34 @@ public class AnnouncementController {
     @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
     public Result cancelTop(Long id) {
         return announcementService.cancelTop(id);
+    }
+    /**
+     * 获取最新公告
+     * @return 最新公告
+     */
+    @ApiOperation("获取最新公告")
+    @PostMapping("/getLatest")
+    public Result getLatestAnnouncement() {
+        return announcementService.getLatestAnnouncement();
+    }
+    /**
+     * 删除公告
+     * @param id 公告ID
+     * @return 操作结果
+     */
+    @ApiOperation("删除公告")
+    @PostMapping("/delete")
+    @PreAuthorize("hasAnyAuthority('" + PermissionConstants.ADMIN_ANNOUNCEMENT_PUBLISH + "') or hasRole('ADMIN')")
+    public Result delete(Long id) {
+        return announcementService.removeById(id) ? Result.ok() : Result.fail("删除失败");
+    }
+    /**
+     * 获取置顶公告
+     * @return 置顶公告
+     */
+    @ApiOperation("获取置顶公告")
+    @PostMapping("/getPinned")
+    public Result getPinnedAnnouncements() {
+        return announcementService.getPinnedAnnouncements();
     }
 }

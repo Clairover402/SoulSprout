@@ -256,4 +256,7 @@ public class CacheClient {
     }
 
 
+    public void delete(String cacheKey) {
+        stringRedisTemplate.delete(cacheKey);
+    }
 }
