@@ -645,7 +645,14 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在");
         }
         // 3. 校验文章是否为当前用户的
-        Long currentUserId = SecurityUtils.getCurrentUserId();
+        // 修改开始：添加未登录处理
+        Long currentUserId = null;
+        try {
+            currentUserId = SecurityUtils.getCurrentUserId();
+        } catch (RuntimeException e) {
+            return Result.fail("请先登录");
+        }
+        // 修改结束
         if (!currentUserId.equals(article.getAuthorId())) {
             return Result.fail("您没有权限删除他人的文章");
         }
@@ -834,7 +841,14 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         if (StringUtils.isEmpty(title)) {
             return Result.fail("标题不能为空，请输入查询关键词");
         }
-        Long authorId = SecurityUtils.getCurrentUserId();
+        // 修改开始：添加未登录处理
+        Long authorId = null;
+        try {
+            authorId = SecurityUtils.getCurrentUserId();
+        } catch (RuntimeException e) {
+            return Result.fail("请先登录");
+        }
+        // 修改结束
         return getArticlesByAuthorIdAndTitle(page,authorId,title);
     }
 
@@ -944,12 +958,25 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在");
         }
         CheckIsLikeVO checkIsLikeVO = new CheckIsLikeVO();
-        int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        // 修改开始：添加未登录处理
+        Long currentUserId = null;
+        try {
+            currentUserId = SecurityUtils.getCurrentUserId();
+        } catch (RuntimeException e) {
+            // 未登录用户默认返回未点赞未收藏
+            checkIsLikeVO.setLikeCount(article.getLikeCount());
+            checkIsLikeVO.setLiked(false);
+            checkIsLikeVO.setCollectionCount(article.getCollectionCount());
+            checkIsLikeVO.setCollected(false);
+            return Result.ok(checkIsLikeVO);
+        }
+        // 修改结束
+        int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, currentUserId);
         checkIsLikeVO.setLikeCount(article.getLikeCount());
-        checkIsLikeVO.setLiked(isLike == 1);
-        int isCollected = likeMapper.selectCollectOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        checkIsLikeVO.setLiked(isLike > 0);
+        int isCollected = likeMapper.selectCollectOrNotByArticleId(articleId, currentUserId);
         checkIsLikeVO.setCollectionCount(article.getCollectionCount());
-        checkIsLikeVO.setCollected(isCollected == 1);
+        checkIsLikeVO.setCollected(isCollected > 0);
         return Result.ok(checkIsLikeVO);
     }
 }
