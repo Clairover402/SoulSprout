@@ -21,7 +21,7 @@ public class TagController {
      * @return 操作结果
      */
     @PostMapping("/save")
-    @PreAuthorize("hasAnyAuthority('" +PermissionConstants.ROLE_TEACHER + "', '" + PermissionConstants.ROLE_PSYCHOLOGIST + "', '" + PermissionConstants.ROLE_ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result saveTag(String name) {
         return tagService.saveTag(name);
     }
@@ -60,7 +60,7 @@ public class TagController {
      * @return 操作结果
      */
     @DeleteMapping("/delete")
-    @PreAuthorize("hasAnyAuthority('" +PermissionConstants.ROLE_TEACHER + "', '" + PermissionConstants.ROLE_PSYCHOLOGIST + "', '" + PermissionConstants.ROLE_ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result deleteTag(@RequestParam Long id) {
         return tagService.deleteTag(id);
     }
@@ -70,7 +70,7 @@ public class TagController {
      * @return 操作结果
      */
     @PutMapping("/update")
-    @PreAuthorize("hasAnyAuthority('" +PermissionConstants.ROLE_TEACHER + "', '" + PermissionConstants.ROLE_PSYCHOLOGIST + "', '" + PermissionConstants.ROLE_ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority('超级管理员','教师','心理医生')")
     public Result updateTag(@RequestBody Tag tag) {
         return tagService.updateTag(tag);
     }
