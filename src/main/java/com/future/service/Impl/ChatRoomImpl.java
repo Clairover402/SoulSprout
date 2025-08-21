@@ -7,6 +7,7 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
+import com.future.domain.DTO.ChatRoomPrivateDTO;
 import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.*;
 import com.future.service.ChatMemberService;
@@ -103,11 +104,19 @@ public class ChatRoomImpl implements ChatRoomService {
             if (currentUserId.equals(userIdB)) {
                 return Result.fail("不能向自己发送私聊消息");
             }
-            Long existingRoomId = chatRoomMapper.getPrivateChatRoomBymember(currentUserId, userIdB);
+            Long existingRoomId = chatRoomMapper.isChatRoomExisting(currentUserId, userIdB);
             if (existingRoomId != null) {
                 ChatRoom chatRoom = chatRoomMapper.selectById(existingRoomId);
+                ChatRoomPrivateDTO privateDTO=new ChatRoomPrivateDTO(chatRoom.getRoomName(), chatRoom.getRoomType(),
+                        chatRoom.getCreatedBy().toString(),
+                        chatRoom.getCreatedAt(),
+                        chatRoom.getId().toString(),
+                        user.getId().toString(),
+                        user.getUsername(),
+                        user.getAvatar());
                 Map<String, Object> resultmap = new HashMap<>();
-                resultmap.put("chatRoom", chatRoom);
+                resultmap.put("msg","聊天室已存在");
+                resultmap.put("chatRoom", privateDTO);
                 return Result.ok(resultmap);
             }
             //不存在创建聊天室
@@ -118,17 +127,24 @@ public class ChatRoomImpl implements ChatRoomService {
             chatRoom.setCreatedAt(new Date());
             chatRoomMapper.insert(chatRoom);
             Long roomId = chatRoom.getId();
-            //更新缓存
+
             saveChatRoom(chatRoom);
             memberService.saveChatRoomMember(roomId, Arrays.asList(currentUserId, userIdB));
             Map<String, Object> resultmap = new HashMap<>();
             ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
-            resultmap.put("chatRoom", chatRoom1);
-            resultmap.put("chatMessage", Collections.emptyList());
+            ChatRoomPrivateDTO privateDTO1=new ChatRoomPrivateDTO(chatRoom1.getRoomName(), chatRoom1.getRoomType(),
+                    chatRoom1.getCreatedBy().toString(),
+                    chatRoom1.getCreatedAt(),
+                    chatRoom1.getId().toString(),
+                    user.getId().toString(),
+                    user.getUsername(),
+                    user.getAvatar());
+            resultmap.put("msg","创建新的聊天室");
+            resultmap.put("chatRoom", privateDTO1);
             return Result.ok(resultmap);
         } catch (Exception e) {
             log.error("创建/获取私聊房间失败", e);
-            return Result.fail("私聊");
+            return Result.fail("创建私聊失败");
         }
     }
 
@@ -219,11 +235,19 @@ public class ChatRoomImpl implements ChatRoomService {
             if (currentUserId.equals(userId)||!roles.contains(3)) {
                 return Result.fail("请选择心理医生");
             }
-            Long existingRoomId = chatRoomMapper.getPrivateChatRoomBymember(currentUserId, userId);
+            Long existingRoomId = chatRoomMapper.isChatRoomExisting(currentUserId, userId);
             if (existingRoomId != null) {
                 ChatRoom chatRoom = chatRoomMapper.selectById(existingRoomId);
+                ChatRoomPrivateDTO privateDTO=new ChatRoomPrivateDTO(chatRoom.getRoomName(), chatRoom.getRoomType(),
+                        chatRoom.getCreatedBy().toString(),
+                        chatRoom.getCreatedAt(),
+                        chatRoom.getId().toString(),
+                        user.getId().toString(),
+                        user.getUsername(),
+                        user.getAvatar());
                 Map<String, Object> resultmap = new HashMap<>();
-                resultmap.put("chatRoom", chatRoom);
+                resultmap.put("msg","聊天室已存在");
+                resultmap.put("chatRoom", privateDTO);
                 return Result.ok(resultmap);
             }
             //不存在创建咨询室
@@ -234,13 +258,20 @@ public class ChatRoomImpl implements ChatRoomService {
             chatRoom.setCreatedAt(new Date());
             chatRoomMapper.insert(chatRoom);
             Long roomId = chatRoom.getId();
-            //更新缓存
+
             saveChatRoom(chatRoom);
             memberService.saveChatRoomMember(roomId, Arrays.asList(currentUserId, userId));
             Map<String, Object> resultmap = new HashMap<>();
             ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
-            resultmap.put("chatRoom", chatRoom1);
-            resultmap.put("chatMessage", Collections.emptyList());
+            ChatRoomPrivateDTO privateDTO1=new ChatRoomPrivateDTO(chatRoom1.getRoomName(), chatRoom1.getRoomType(),
+                    chatRoom1.getCreatedBy().toString(),
+                    chatRoom1.getCreatedAt(),
+                    chatRoom1.getId().toString(),
+                    user.getId().toString(),
+                    user.getUsername(),
+                    user.getAvatar());
+            resultmap.put("msg","创建新的聊天室");
+            resultmap.put("chatRoom", privateDTO1);
             return Result.ok(resultmap);
         } catch (Exception e) {
             log.error("心理咨询失败", e);
@@ -257,7 +288,8 @@ public class ChatRoomImpl implements ChatRoomService {
                         user.getAvatar(),   // 映射 avatar
                         user.getId().toString(),       // 映射 id -> userId
                         user.getUsername(),  // 映射 username
-                        user.getBio()
+                        user.getBio(),
+                        user.getCreatedAt()
                 ))
                 .collect(Collectors.toList());
         return Result.ok(peoples);

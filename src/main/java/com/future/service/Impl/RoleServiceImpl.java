@@ -49,7 +49,6 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
 
     @Override
     public Result saveRole(RoleDTO roleDTO) {
-        // 1. 参数校验（基于DTO的@NotBlank注解，需配合@Validated使用，见步骤3）
         // 2. DTO转实体，填充后端字段
         Role role = new Role();
         BeanUtil.copyProperties(roleDTO, role);

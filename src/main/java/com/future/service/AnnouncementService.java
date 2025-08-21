@@ -17,4 +17,6 @@ public interface AnnouncementService extends IService<Announcement> {
     Result top(Long id);
 
     Result cancelTop(Long id);
+    Result getLatestAnnouncement();
+    Result getPinnedAnnouncements();
 }

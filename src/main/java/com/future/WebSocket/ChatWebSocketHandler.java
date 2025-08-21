@@ -70,8 +70,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         log.info("连接成功，userId:{}", userId);
         // 用户上线，更新在线状态
         chatService.updateUserOnlineStatus(userId,1);
-        String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + userId;
-        stringRedisTemplate.opsForValue().set(onlineKey, "1", 30,TimeUnit.MINUTES);
         //推送离线通知
         offNotification(NotificationType.Like.getDescription(),userId,session);
         offNotification(NotificationType.Comment.getDescription(),userId,session);
@@ -267,8 +265,8 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         sessionManager.removeSession(userId);
         // 2. 同步更新在线状态为离线（0）
         chatService.updateUserOnlineStatus(userId,0);
-        String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + userId;
-        stringRedisTemplate.opsForValue().set(onlineKey, "0", 30,TimeUnit.MINUTES);
+       /* String onlineKey = RedisCacheConstants.USER_ONLINE_PREFIX + userId;
+        stringRedisTemplate.opsForValue().set(onlineKey, "0", 30,TimeUnit.MINUTES);*/
         log.info("连接关闭，用户离线，userId:{}，status:{}", userId, status);
     }
     }

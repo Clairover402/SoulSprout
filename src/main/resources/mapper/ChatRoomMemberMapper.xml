@@ -107,7 +107,8 @@
         select  u.avatar,
         u.username,
         u.id as userId,
-        u.bio
+        u.bio,
+        u.created_at as createdTime
         from user as u
         WHERE username LIKE concat('%', #{userName}, '%')
     </select>

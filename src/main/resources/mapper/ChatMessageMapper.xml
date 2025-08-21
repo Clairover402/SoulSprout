@@ -33,7 +33,7 @@
                 WHERE
                 cm.chat_room_id = #{roomId}  <!-- 参数名与Controller保持一致（roomId） -->
                 <if test="lastMessageId != null">
-                        AND cm.id &lt; #{lastMessageId}  <!-- 明确指定cm.id，避免歧义 -->
+                        AND cm.id &lt; #{lastMessageId}
                 </if>
                 ORDER BY
                 cm.id DESC
@@ -62,7 +62,7 @@
                 INNER JOIN user as u
                 ON u.id = cm.sender_id  <!-- 用ON指定连接条件 -->
                 WHERE
-                cm.id =#{lastMessageId}  <!-- 明确指定cm.id，避免歧义 -->
+                cm.id =#{lastMessageId}
         </select>
         <insert id="batchInsert" parameterType="java.util.Map">
                 INSERT INTO chat_message_read (
@@ -101,7 +101,7 @@
                 GROUP BY
                 chat_room_id
         </select>
-<select id="countUnreadOne" resultType="java.lang.Integer">
+        <select id="countUnreadOne" resultType="java.lang.Integer">
                 select count(is_read)
                 from
                 chat_message_read
