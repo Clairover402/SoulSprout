@@ -11,4 +11,6 @@ public interface PsychologicalKnowledgeMapper extends BaseMapper<PsychologicalKn
     PsyKnowledgeVO selectKnowledge(Long id);
 
     int updateLikeCount(Long id, Long oldLikeCount, Long newLikeCount);
+
+    int updateCollectionCount(Long id, Long oldCount, Long newCount);
 }

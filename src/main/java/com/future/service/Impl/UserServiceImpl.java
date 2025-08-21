@@ -780,6 +780,17 @@ public class UserServiceImpl implements UserService {
                 if (row == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+            }else if ("心理知识".equals(value.getTargetTypeName())){
+                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
+                if (psychologicalKnowledge == null){
+                    return Result.fail("心理知识不存在");
+                }
+                int row = psychologicalKnowledgeMapper.updateCollectionCount(dto.getTargetId(),
+                        psychologicalKnowledge.getCollectionCount(),
+                        psychologicalKnowledge.getCollectionCount() + 1);
+                if (row == 0) {
+                    throw new RuntimeException("收藏数更新失败，请重试");
+                }
             }
         } catch (DuplicateKeyException e) {
             // 并发导致的异常，返回友好提示并重新抛出异常
@@ -876,6 +887,17 @@ public class UserServiceImpl implements UserService {
                 if (rows == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+            }else if ("心理知识".equals(dto.getTargetType())){
+                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
+                if (psychologicalKnowledge == null) {
+                    throw new RuntimeException("取消收藏的心理知识不存在");
+                }
+                if (psychologicalKnowledge.getCollectionCount() <= 0) {
+                    throw new RuntimeException("收藏数异常，无法取消收藏");
+                }
+                int rows = psychologicalKnowledgeMapper.updateCollectionCount(dto.getTargetId(),
+                        psychologicalKnowledge.getLikeCount(),
+                        psychologicalKnowledge.getLikeCount()-1);
             }
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");

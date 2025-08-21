@@ -7,6 +7,11 @@
         set like_count = #{newLikeCount}
         where id = #{id} and like_count = #{oldLikeCount}
     </update>
+    <update id="updateCollectionCount">
+        update psychological_knowledge
+        set collection_count = #{newCount}
+        where id = #{id} and collection_count = #{oldCount}
+    </update>
     <select id="selectKnowledge" resultType="com.future.domain.vo.PsyKnowledgeVO">
         select
            p.id,
