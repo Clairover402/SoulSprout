@@ -14,6 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
+
 @Api("媒体资源")
 @RestController
 @RequestMapping("/media")
@@ -93,6 +95,12 @@ public class MediaResourceController {
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .body((byte[]) result.getData());
     }
+
+//    @ApiOperation("下载大文件")
+//    @GetMapping("/downloadBigFile/{id}")
+//    public void downloadMedia(@PathVariable Long id, HttpServletResponse response) {
+//        mediaResourceService.downloadBigMedia(id, response);
+//    }
 
   @ApiOperation("按id查询单个媒体资源")
     @GetMapping("/{id}")
