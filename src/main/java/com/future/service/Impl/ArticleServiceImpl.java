@@ -17,6 +17,8 @@ import com.future.service.ArticleService;
 import com.future.service.TagService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -958,12 +960,25 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在");
         }
         CheckIsLikeVO checkIsLikeVO = new CheckIsLikeVO();
-        // 修改开始：添加未登录处理
+        // 修改开始：直接从SecurityContext获取认证信息并处理类型转换
         Long currentUserId = null;
         try {
-            currentUserId = SecurityUtils.getCurrentUserId();
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null) {
+                throw new RuntimeException("未登录");
+            }
+            Object principal = authentication.getPrincipal();
+            if (principal instanceof LoginUserDetails) {
+                // 正常情况：主体是LoginUserDetails对象
+                currentUserId = ((LoginUserDetails) principal).getUser().getId();
+            } else if (principal instanceof String) {
+                // 兼容处理：主体是用户ID字符串（如某些认证场景）
+                currentUserId = Long.parseLong((String) principal);
+            } else {
+                throw new RuntimeException("不支持的认证主体类型");
+            }
         } catch (RuntimeException e) {
-            // 未登录用户默认返回未点赞未收藏
+            // 未登录或认证信息异常时，默认返回未点赞/未收藏状态
             checkIsLikeVO.setLikeCount(article.getLikeCount());
             checkIsLikeVO.setLiked(false);
             checkIsLikeVO.setCollectionCount(article.getCollectionCount());
@@ -971,6 +986,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.ok(checkIsLikeVO);
         }
         // 修改结束
+
         int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, currentUserId);
         checkIsLikeVO.setLikeCount(article.getLikeCount());
         checkIsLikeVO.setLiked(isLike > 0);
