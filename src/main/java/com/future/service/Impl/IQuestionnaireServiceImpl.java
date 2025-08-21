@@ -130,7 +130,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //设置问卷的基本参数
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
-        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole("教师");
+        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole("教师").setClassName(className);
         try {
             //存储问卷
             this.save(questionnaire);
