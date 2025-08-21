@@ -66,4 +66,11 @@
               OR (c.target_type = '心理知识' AND pk.author_id = #{userId})
           )
     </select>
+    <select id="selectCollectOrNotByTargetIdAndType" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM `collection`
+        WHERE target_id = #{targetId}
+          AND user_id = #{userId}
+          AND target_type = #{targetType}
+          AND is_deleted = 0
+    </select>
 </mapper>

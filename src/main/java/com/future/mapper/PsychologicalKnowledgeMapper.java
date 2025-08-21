@@ -9,4 +9,6 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface PsychologicalKnowledgeMapper extends BaseMapper<PsychologicalKnowledge> {
     PsyKnowledgeVO selectKnowledge(Long id);
+
+    int updateLikeCount(Long id, Long oldLikeCount, Long newLikeCount);
 }

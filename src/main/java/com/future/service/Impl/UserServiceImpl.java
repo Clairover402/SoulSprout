@@ -11,6 +11,7 @@ import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.StudentClassAuthentication;
+import com.future.domain.vo.CheckIsLikeVO;
 import com.future.domain.vo.CollectionTargetVO;
 import com.future.domain.vo.LikeTargetVO;
 import com.future.domain.vo.StudentClassVO;
@@ -19,6 +20,7 @@ import com.future.service.NotificationService;
 import com.future.service.UserService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import io.swagger.models.auth.In;
 import kotlin.jvm.internal.Lambda;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -438,7 +440,16 @@ public class UserServiceImpl implements UserService {
                 );
 
 
+            }else if ("心理知识".equals(dto.getTargetType())){
+                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
+                if (psychologicalKnowledge == null) {
+                    throw new RuntimeException("心理知识不存在");
+                }
+                int rowP = psychologicalKnowledgeMapper.updateLikeCount( psychologicalKnowledge.getId(),
+                        psychologicalKnowledge.getLikeCount(),
+                        psychologicalKnowledge.getLikeCount() + 1);
             }
+
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("点赞成功");
@@ -548,6 +559,20 @@ public class UserServiceImpl implements UserService {
                         mediaResource.getLikeCount(),
                         mediaResource.getLikeCount() - 1
                 );
+            }else if ("心理知识".equals(dto.getTargetType())){
+                PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
+                if (psychologicalKnowledge == null) {
+                    throw new RuntimeException("心理知识不存在");
+                }
+                if (psychologicalKnowledge.getLikeCount() <= 0){
+                    throw new RuntimeException("点赞数异常，无法取消点赞");
+                }
+                int rowP = psychologicalKnowledgeMapper.updateLikeCount( psychologicalKnowledge.getId(),
+                        psychologicalKnowledge.getLikeCount(),
+                        psychologicalKnowledge.getLikeCount() - 1);
+                if (rowP == 0) {
+                    throw new RuntimeException("点赞数更新失败，请重试");
+                }
             }
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
@@ -1180,5 +1205,76 @@ public class UserServiceImpl implements UserService {
         Long fansCount = followMapper.getFollowerCount(userId);
         ReceivedCountDTO receivedCountDTO = new ReceivedCountDTO(likeCount, commentCount, collectionCount, followCount, fansCount);
         return Result.ok(receivedCountDTO);
+    }
+
+    @Override
+    public Result checkTargetType(Long targetId, Long targetTypeId) {
+        // 参数校验
+        if (targetId == null) {
+            return Result.fail("目标ID不能为空");
+        }
+        if (targetTypeId == null) {
+            return Result.fail("目标类型ID不能为空");
+        }
+
+        TargetTypeEnum targetType = TargetTypeEnum.getTargetTypeById(Math.toIntExact(targetTypeId));
+        String targetTypeName = targetType.getTargetTypeName();
+        // 检查目标是否存在及获取点赞数和收藏数
+        Long likeCount = 0L;
+        Long collectionCount = 0L;
+        boolean isExists = true;
+
+        // 根据类型ID判断目标类型
+        switch (targetTypeId.intValue()) {
+            case 1: // 文章
+                Article article = articleMapper.selectById(targetId);
+                if (article == null) {
+                    isExists = false;
+                } else {
+                    likeCount = article.getLikeCount();
+                    collectionCount = article.getCollectionCount();
+                }
+                break;
+            case 2: // 心理知识
+                PsychologicalKnowledge knowledge = psychologicalKnowledgeMapper.selectById(targetId);
+                if (knowledge == null) {
+                    isExists = false;
+                } else {
+                    likeCount = knowledge.getLikeCount();
+                    collectionCount = knowledge.getCollectionCount();
+                }
+                break;
+            case 3: // 媒体资源
+                MediaResource media = mediaResourceMapper.selectById(targetId);
+                if (media == null) {
+                    isExists = false;
+                } else {
+                    likeCount = media.getLikeCount();
+                    collectionCount = media.getCollectionCount();
+                }
+                break;
+            default:
+                return Result.fail("无效的目标类型");
+        }
+
+        if (!isExists) {
+            return Result.fail("目标不存在");
+        }
+
+        // 创建返回对象
+        CheckIsLikeVO checkIsLikeVO = new CheckIsLikeVO();
+        Long userId = SecurityUtils.getCurrentUserId();
+
+        // 查询是否点赞
+        int isLike = likeMapper.selectLikeOrNotByTargetIdAndType(targetId, userId, targetTypeName);
+        checkIsLikeVO.setLikeCount(likeCount);
+        checkIsLikeVO.setLiked(isLike == 1);
+
+        // 查询是否收藏
+        int isCollected = collectionMapper.selectCollectOrNotByTargetIdAndType(targetId, userId, targetTypeName);
+        checkIsLikeVO.setCollectionCount(collectionCount);
+        checkIsLikeVO.setCollected(isCollected == 1);
+
+        return Result.ok(checkIsLikeVO);
     }
 }
