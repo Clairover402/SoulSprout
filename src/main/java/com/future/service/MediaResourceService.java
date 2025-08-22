@@ -7,6 +7,7 @@ import com.future.domain.Result;
 import com.future.domain.vo.MediaResourceVO;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.util.List;
 
 public interface MediaResourceService extends IService<MediaResource> {
@@ -40,4 +41,7 @@ public interface MediaResourceService extends IService<MediaResource> {
     Result uploadTODB(MediaResourceDTO mediaResourceDTO);
 
     Result updateMediaById(Long id, MediaResourceDTO mediaResource);
+
+
+    void downloadBigMedia(Long id, HttpServletResponse response);
 }

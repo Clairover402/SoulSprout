@@ -34,4 +34,6 @@ public interface UserService {
     Result updateUser(UserDTO userDTO);
 
     Result getTotalCountReceived(Long userId);
+
+    Result checkTargetType(Long targetId, Long targetTypeId);
 }

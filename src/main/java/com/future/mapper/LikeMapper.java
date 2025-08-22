@@ -24,8 +24,16 @@ public interface LikeMapper extends BaseMapper<Like> {
 
     Page<LikeTargetVO> selectLikeMediaResourceList(Page<LikeTargetVO> page,@Param("userId") Long userId);
 
+    /**
+     * 查询用户是否点赞了指定目标
+     * @param targetId 目标ID
+     * @param userId 用户ID
+     * @param targetType 目标类型
+     * @return 1表示已点赞，0表示未点赞
+     */
+    int selectLikeOrNotByTargetIdAndType(@Param("targetId") Long targetId, @Param("userId") Long userId, @Param("targetType") String targetType);
 
-    @Select("SELECT count(*) FROM `like` " +
+    @Select("SELECT count(*) FROM `like` "+
             "WHERE target_id = #{articleId} " +
             "and user_id=#{userId} " +
             "and target_type='文章'")

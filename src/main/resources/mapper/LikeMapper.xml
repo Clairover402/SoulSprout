@@ -67,4 +67,11 @@
               OR (l.target_type = '媒体资源' AND mr.uploader_id = #{userId})
           )
     </select>
+    <select id="selectLikeOrNotByTargetIdAndType" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM `like`
+        WHERE target_id = #{targetId}
+          AND user_id = #{userId}
+          AND target_type = #{targetType}
+          AND is_deleted = 0
+    </select>
 </mapper>

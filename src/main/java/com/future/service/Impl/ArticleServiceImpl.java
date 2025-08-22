@@ -17,6 +17,8 @@ import com.future.service.ArticleService;
 import com.future.service.TagService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -390,7 +392,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         // 执行分页查询
         IPage<Article> resultPage = articleMapper.selectPage(page, queryWrapper);
 
-        // 处理文章标签ID（复用 getApprovedArticles 的标签处理逻辑）
+        // 处理文章标签ID
         List<Article> articles = resultPage.getRecords();
         if (!articles.isEmpty()) {
             List<Long> articleIds = articles.stream()
@@ -645,7 +647,14 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在");
         }
         // 3. 校验文章是否为当前用户的
-        Long currentUserId = SecurityUtils.getCurrentUserId();
+        // 修改开始：添加未登录处理
+        Long currentUserId = null;
+        try {
+            currentUserId = SecurityUtils.getCurrentUserId();
+        } catch (RuntimeException e) {
+            return Result.fail("请先登录");
+        }
+        // 修改结束
         if (!currentUserId.equals(article.getAuthorId())) {
             return Result.fail("您没有权限删除他人的文章");
         }
@@ -708,11 +717,21 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 article.setTagIds(tagIds);
 
                 // 关键点：设置authorIdStr
-                article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
-                int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
-                article.setIsLiked(isLike > 0);
-                int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), SecurityUtils.getCurrentUserId());
-                article.setIsCollected(isCollected > 0);
+                Long currentUserId = null;
+                try {
+                    currentUserId = SecurityUtils.getCurrentUserId();
+                } catch (RuntimeException e) {
+                    // 用户未登录，不设置点赞和收藏状态
+                    article.setIsLiked(false);
+                    article.setIsCollected(false);
+                }
+
+                if (currentUserId != null) {
+                    int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), currentUserId);
+                    article.setIsLiked(isLike > 0);
+                    int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), currentUserId);
+                    article.setIsCollected(isCollected > 0);
+                }
                 return Result.ok(article);
             };
 
@@ -747,7 +766,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     public Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title) {
         // 1. 校验标题参数
         if (StringUtils.isEmpty(title)) {
-            return Result.fail("标题不能为空，请输入查询关键词");
+           return getArticleByAuthorId(authorId,1,10);
         }
         // 校验作者ID
         if (authorId == null || authorId <= 0) {
@@ -820,11 +839,19 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
     @Override
     public Result getArticlesByAuthorAndTitle(IPage<Article> page,String title) {
+
+        // 修改开始：添加未登录处理
+        Long authorId = null;
+        try {
+            authorId = SecurityUtils.getCurrentUserId();
+        } catch (RuntimeException e) {
+            return Result.fail("请先登录");
+        }
         // 校验标题参数
         if (StringUtils.isEmpty(title)) {
-            return Result.fail("标题不能为空，请输入查询关键词");
+            return getArticleByAuthorId(authorId,1,10);
         }
-        Long authorId = SecurityUtils.getCurrentUserId();
+        // 修改结束
         return getArticlesByAuthorIdAndTitle(page,authorId,title);
     }
 
@@ -934,12 +961,39 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             return Result.fail("文章不存在");
         }
         CheckIsLikeVO checkIsLikeVO = new CheckIsLikeVO();
-        int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        // 修改开始：直接从SecurityContext获取认证信息并处理类型转换
+        Long currentUserId = null;
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null) {
+                throw new RuntimeException("未登录");
+            }
+            Object principal = authentication.getPrincipal();
+            if (principal instanceof LoginUserDetails) {
+                // 正常情况：主体是LoginUserDetails对象
+                currentUserId = ((LoginUserDetails) principal).getUser().getId();
+            } else if (principal instanceof String) {
+                // 兼容处理：主体是用户ID字符串（如某些认证场景）
+                currentUserId = Long.parseLong((String) principal);
+            } else {
+                throw new RuntimeException("不支持的认证主体类型");
+            }
+        } catch (RuntimeException e) {
+            // 未登录或认证信息异常时，默认返回未点赞/未收藏状态
+            checkIsLikeVO.setLikeCount(article.getLikeCount());
+            checkIsLikeVO.setLiked(false);
+            checkIsLikeVO.setCollectionCount(article.getCollectionCount());
+            checkIsLikeVO.setCollected(false);
+            return Result.ok(checkIsLikeVO);
+        }
+        // 修改结束
+
+        int isLike = likeMapper.selectLikeOrNotByArticleId(articleId, currentUserId);
         checkIsLikeVO.setLikeCount(article.getLikeCount());
-        checkIsLikeVO.setLiked(isLike == 1);
-        int isCollected = likeMapper.selectCollectOrNotByArticleId(articleId, SecurityUtils.getCurrentUserId());
+        checkIsLikeVO.setLiked(isLike > 0);
+        int isCollected = likeMapper.selectCollectOrNotByArticleId(articleId, currentUserId);
         checkIsLikeVO.setCollectionCount(article.getCollectionCount());
-        checkIsLikeVO.setCollected(isCollected == 1);
+        checkIsLikeVO.setCollected(isCollected > 0);
         return Result.ok(checkIsLikeVO);
     }
 }

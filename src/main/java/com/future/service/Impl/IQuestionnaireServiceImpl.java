@@ -130,7 +130,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         //设置问卷的基本参数
         Questionnaire questionnaire = new Questionnaire();
         BeanUtil.copyProperties(questionnaireDTO, questionnaire);
-        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole("教师");
+        questionnaire.setCreatorId(currentUser.getUser().getId()).setCreatorRole("教师").setClassName(className);
         try {
             //存储问卷
             this.save(questionnaire);
@@ -514,6 +514,11 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
         if(questionnaire==null){
             questionnaire = questionnaireMapper.selectQuestionnaireById(questionnaireIdLong);
         }
+        //检查答案数据
+        String check = judgeAnswer(answerList, questionnaire);
+        if(!"success".equals(check)){
+            return Result.fail(check);
+        }
         log.info("total:{}",(int) ((total.doubleValue()/questionnaire.getTotalScore())*100));
         //更新问卷作答详情表
         UpdateWrapper<QuestionnaireResponse> updateWrapper = new UpdateWrapper<>();
@@ -591,6 +596,23 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
             }
             return Result.fail("提交失败");
     }
+    private String judgeAnswer(List<AnswerDetailDTO> answerList,QuestionnaireVO questionnaire){
+        List<CacheQuestionDTO> questions = questionnaire.getQuestions();
+        List<Long> collect = questions.stream().map(question -> question.getId()).mapToLong(Long::valueOf).boxed().collect(Collectors.toList());
+        if(!answerList.stream().map(AnswerDetailDTO::getQuestionId).mapToLong(Long::valueOf).boxed().collect(Collectors.toList()).containsAll(collect)){
+            return "请填写完整";
+        }
+        for(AnswerDetailDTO answerDTO : answerList){
+            CacheQuestionDTO question = questions.stream().filter(q -> q.getId().equals(answerDTO.getQuestionId())).findFirst().get();
+            if(question.getQuestionType() == QuestionType.SINGE){
+                if(answerDTO.getSortOrder().trim().split(",").length > 1){
+                    return "单选题只能选择一个";
+                }
+            }
+        }
+        return "success";
+    }
+
 
 
     public Double score(List<AnswerDetailDTO> answerList,Long questionnaireId) throws Exception {
