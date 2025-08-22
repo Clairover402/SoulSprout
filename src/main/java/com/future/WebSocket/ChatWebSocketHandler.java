@@ -1,6 +1,7 @@
 package com.future.WebSocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.constants.RedisCacheConstants;
 import com.future.domain.ChatMessage;
@@ -204,9 +205,21 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void handleMessage(WebSocketSession session, WebSocketMessage<?> message) throws Exception {
         //发送人的id
-       Long userId= (Long) session.getAttributes().get("userId");
+        Long userId= (Long) session.getAttributes().get("userId");
         if(message instanceof TextMessage) {
             String text = ((TextMessage) message).getPayload();
+            JsonNode jsonNode = objectMapper.readTree(text);
+            if(jsonNode.has("type")&&"heartbeat".equals(jsonNode.get("type").asText()))
+            {
+                String data = jsonNode.path("data").asText();
+                if("ping".equals(data)) {
+                    log.info("接收到心跳检测，准备回复"+userId);
+                    String pongResponse = "{\"type\":\"heartbeat\",\"data\":\"pong\"}";
+                    session.sendMessage(new TextMessage(pongResponse));
+                    log.info("已回复心跳");
+                }
+            return;
+            }
             ChatMessageDTO chatMessageDTO = objectMapper.readValue(text, ChatMessageDTO.class);
             ChatMessage chatMessage =new ChatMessage();
             chatMessage.setChatRoomId(Long.valueOf(chatMessageDTO.getChatRoomId()));
