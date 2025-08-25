@@ -21,7 +21,10 @@ public interface ChatMemberService {
      * 从聊天室移除成员(群聊管理员功能）
      */
     Result removeRoomMember(String userId,String roomId);
-
+    /**
+     * 删除私信/心理咨询
+     */
+    Result delectChatRoom(String roomId);
 
     //在线状态操作
     /**

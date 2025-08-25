@@ -77,5 +77,11 @@ public class ChatMemberController {
     {
         return memberService.memberCount(roomId);
     }
+    @DeleteMapping("/deleteRoom")
+    @ApiOperation("删除私信/心理咨询")
+    public Result delectRoom(@RequestParam("roomId")String roomId)
+    {
+       return memberService.delectChatRoom(roomId);
+    }
 }
 
