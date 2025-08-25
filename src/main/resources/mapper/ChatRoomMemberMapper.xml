@@ -119,4 +119,21 @@
         on u.class_id=class.id
         where class.class_name=#{class_name}
     </select>
+    <select id="selectUsersNeverJoined" resultType="com.future.domain.User">
+        SELECT u.*
+        FROM user u
+        INNER JOIN user_role as ur on u.id=ur.user_id
+        WHERE ur.role_id = 1
+        AND NOT EXISTS (
+        SELECT 1
+        FROM user_class uc
+        WHERE uc.user_id = u.id
+        )
+    </select>
+    <insert id="savaClassMember">
+        insert into user_class  (user_id,class_id,joined_at)
+        <foreach collection="userIds" item="id" separator=",">
+            values(#{id},#{classId},NOW())
+        </foreach>
+    </insert>
 </mapper>

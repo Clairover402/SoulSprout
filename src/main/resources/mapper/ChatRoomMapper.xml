@@ -116,7 +116,7 @@
         SELECT DISTINCT u.*
         FROM user u
         INNER JOIN user_role ur ON u.id = ur.user_id
-       where ur.role_id=3
+        where ur.role_id=3
     </select>
     <select id="isChatRoomExisting" resultType="java.lang.Long">
         SELECT cr.Id

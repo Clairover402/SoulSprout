@@ -20,7 +20,7 @@ public interface ChatMemberService {
     /**
      * 从聊天室移除成员(群聊管理员功能）
      */
-    Result removeRoomMember(String userId,String roomId);
+    Result removeRoomMember(String userId1, String roomId1);
     /**
      * 删除私信/心理咨询
      */
@@ -40,6 +40,6 @@ public interface ChatMemberService {
      */
     Result selectByusername(String username);
     boolean checkUserInRoom(Long  userId,Long roomId);
-    Result unJoinChatRoom(String roomId, Integer pageNum, Integer pageSize);
+    Result unJoinChatRoom(Integer pageNum, Integer pageSize);
     Result memberCount(String roomId);
 }

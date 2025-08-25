@@ -25,7 +25,7 @@ public class ChatMemberController {
         return memberService.getRoomMembers(roomId);
     }
     /**
-     * 向聊天室添加成员
+     * 向聊天室添加成员(仅群主可操作)
      * @param roomId 聊天室ID
      * @param userIds 用户ID列表
      * @return 操作结果
@@ -34,17 +34,6 @@ public class ChatMemberController {
     @ApiOperation("向聊天室添加成员")
     public Result addRoomMember(@PathVariable("roomId") String roomId, @RequestBody List<String> userIds) {
         return memberService.addRoomMember(roomId, userIds);
-    }
-    /**
-     * 从聊天室移除成员
-     * @param userId 要移除的用户ID
-     * @param roomId 聊天室ID
-     * @return 操作结果
-     */
-    @DeleteMapping("/remove-member")
-    @ApiOperation("从聊天室移除成员")
-    public Result removeRoomMember(@RequestParam String userId, @RequestParam String roomId) {
-        return memberService.removeRoomMember(userId, roomId);
     }
     /**
      * 获取用户在线状态
@@ -65,11 +54,11 @@ public class ChatMemberController {
     }
     @GetMapping("/getUnjoin")
     @ApiOperation("获取未加入群聊的用户列表")
-    public Result getUnjoin(@RequestParam("roomId") String roomId,
+    public Result getUnjoin(
                             @RequestParam("pageNum")Integer pageNum,
                             @RequestParam("pageSize")Integer pageSize)
     {
-        return memberService.unJoinChatRoom(roomId,pageNum,pageSize);
+        return memberService.unJoinChatRoom(pageNum,pageSize);
     }
     @GetMapping("/getChatMemberCount")
     @ApiOperation("获取聊天室成员数")
