@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class SearchResultDTO {
     private PageDTO<Article> Article;
-    private PageDTO<UserDTO> userDTOs;
+    private PageDTO<UserBackEndDTO> userDTOs;
     private PageDTO<MediaResourceVO> mediaResourceVo;
     private PageDTO<Certification> certification;
 }
