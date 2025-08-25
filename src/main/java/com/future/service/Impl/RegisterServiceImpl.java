@@ -130,9 +130,9 @@ public class RegisterServiceImpl implements RegisterService {
         int codeNum = random.nextInt(9000) + 1000;
 
         //验证码存入redis
-        stringRedisTemplate.opsForValue().set(CAPTCHA_PREFIX+email,codeNum+"",5*60, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set(CAPTCHA_PREFIX+email,codeNum+"",60, TimeUnit.SECONDS);
 
-        emailService.sendMail(email,"【心芽】官方","【心芽】"+" 验证码："+codeNum+"，5分钟内有效，请勿泄露给他人");
+        emailService.sendMail(email,"【心芽】官方","【心芽】"+" 验证码："+codeNum+"，1分钟内有效，请勿泄露给他人");
         return Result.ok();
     }
 }

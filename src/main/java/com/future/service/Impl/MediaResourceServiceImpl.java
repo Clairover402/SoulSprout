@@ -277,6 +277,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         try {
             minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
+
         } catch (Exception e) {
             throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
         }
