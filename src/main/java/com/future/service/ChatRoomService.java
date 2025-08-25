@@ -40,4 +40,8 @@ public interface ChatRoomService {
      * 获取老师管理的班级列表
      */
     Result classList();
+    /**
+     * 老师解散班级群聊
+     */
+
 }

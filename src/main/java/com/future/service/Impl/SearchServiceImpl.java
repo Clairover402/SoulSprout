@@ -71,30 +71,14 @@ public class SearchServiceImpl implements SearchService {
                         // 2. 搜索用户
                         Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
                         Page<User> users = userMapper.receptionSearchUsers(userPage, searchDTO.getKeyword());
-                        List<UserDTO> userDTOList = users.getRecords().stream()
+                        List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                                 .map(user -> {
-                                    UserDTO userDTO = new UserDTO();
+                                    UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    if (user.getLastLoginAt() != null) {
-                                        userDTO.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getCreatedAt() != null) {
-                                        userDTO.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getUpdatedAt() != null) {
-                                        userDTO.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                                    queryWrapper.eq(UserClass::getUserId, user.getId());
-                                    UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                                    if (userClass != null) {
-                                        userDTO.setStudentClassId(userClass.getClassId());
-                                        userDTO.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                                    }
+                                    userDTO.setIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
-
                         // 3. 搜索视频
                         Page<MediaResource> mediaResourcePage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
                         Page<MediaResource> medias = mediaResourceMapper.receptionSearchMediaResources(mediaResourcePage, searchDTO.getKeyword());
@@ -131,26 +115,11 @@ public class SearchServiceImpl implements SearchService {
             // 2. 搜索用户
             Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
             Page<User> users = userMapper.receptionSearchUsers(userPage, searchDTO.getKeyword());
-            List<UserDTO> userDTOList = users.getRecords().stream()
+            List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                     .map(user -> {
-                        UserDTO dto = new UserDTO();
+                        UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        if (user.getLastLoginAt() != null) {
-                            dto.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getCreatedAt() != null) {
-                            dto.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getUpdatedAt() != null) {
-                            dto.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                        queryWrapper.eq(UserClass::getUserId, user.getId());
-                        UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                        if (userClass != null) {
-                            dto.setStudentClassId(userClass.getClassId());
-                            dto.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                        }
+                        dto.setIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -222,26 +191,11 @@ public class SearchServiceImpl implements SearchService {
                         SearchResultDTO dto = new SearchResultDTO();
                         Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
                         Page<User> users = userMapper.receptionSearchUsers(userPage, searchDTO.getKeyword());
-                        List<UserDTO> userDTOList = users.getRecords().stream()
+                        List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                                 .map(user -> {
-                                    UserDTO userDTO = new UserDTO();
+                                    UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    if (user.getLastLoginAt() != null) {
-                                        userDTO.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getCreatedAt() != null) {
-                                        userDTO.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getUpdatedAt() != null) {
-                                        userDTO.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                                    queryWrapper.eq(UserClass::getUserId, user.getId());
-                                    UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                                    if (userClass != null) {
-                                        userDTO.setStudentClassId(userClass.getClassId());
-                                        userDTO.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                                    }
+                                    userDTO.setIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -255,26 +209,11 @@ public class SearchServiceImpl implements SearchService {
             // 缓存未命中：执行数据库查询
             Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
             Page<User> users = userMapper.receptionSearchUsers(userPage, searchDTO.getKeyword());
-            List<UserDTO> userDTOList = users.getRecords().stream()
+            List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                     .map(user -> {
-                        UserDTO dto = new UserDTO();
+                        UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        if (user.getLastLoginAt() != null) {
-                            dto.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getCreatedAt() != null) {
-                            dto.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getUpdatedAt() != null) {
-                            dto.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                        queryWrapper.eq(UserClass::getUserId, user.getId());
-                        UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                        if (userClass != null) {
-                            dto.setStudentClassId(userClass.getClassId());
-                            dto.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                        }
+                        dto.setIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -371,26 +310,11 @@ public class SearchServiceImpl implements SearchService {
                         // 2. 搜索用户
                         Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
                         Page<User> users = userMapper.backgroundSearchUsers(userPage, searchDTO.getKeyword());
-                        List<UserDTO> userDTOList = users.getRecords().stream()
+                        List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                                 .map(user -> {
-                                    UserDTO userDTO = new UserDTO();
+                                    UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    if (user.getLastLoginAt() != null) {
-                                        userDTO.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getCreatedAt() != null) {
-                                        userDTO.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getUpdatedAt() != null) {
-                                        userDTO.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                                    queryWrapper.eq(UserClass::getUserId, user.getId());
-                                    UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                                    if (userClass != null) {
-                                        userDTO.setStudentClassId(userClass.getClassId());
-                                        userDTO.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                                    }
+                                    userDTO.setIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -445,26 +369,11 @@ public class SearchServiceImpl implements SearchService {
             // 2. 搜索用户
             Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
             Page<User> users = userMapper.backgroundSearchUsers(userPage, searchDTO.getKeyword());
-            List<UserDTO> userDTOList = users.getRecords().stream()
+            List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                     .map(user -> {
-                        UserDTO dto = new UserDTO();
+                        UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        if (user.getLastLoginAt() != null) {
-                            dto.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getCreatedAt() != null) {
-                            dto.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getUpdatedAt() != null) {
-                            dto.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                        queryWrapper.eq(UserClass::getUserId, user.getId());
-                        UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                        if (userClass != null) {
-                            dto.setStudentClassId(userClass.getClassId());
-                            dto.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                        }
+                        dto.setIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -550,26 +459,11 @@ public class SearchServiceImpl implements SearchService {
                         SearchResultDTO dto = new SearchResultDTO();
                         Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
                         Page<User> users = userMapper.backgroundSearchUsers(userPage, searchDTO.getKeyword());
-                        List<UserDTO> userDTOList = users.getRecords().stream()
+                        List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                                 .map(user -> {
-                                    UserDTO userDTO = new UserDTO();
+                                    UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    if (user.getLastLoginAt() != null) {
-                                        userDTO.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getCreatedAt() != null) {
-                                        userDTO.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    if (user.getUpdatedAt() != null) {
-                                        userDTO.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                                    }
-                                    LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                                    queryWrapper.eq(UserClass::getUserId, user.getId());
-                                    UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                                    if (userClass != null) {
-                                        userDTO.setStudentClassId(userClass.getClassId());
-                                        userDTO.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                                    }
+                                    userDTO.setIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -583,26 +477,11 @@ public class SearchServiceImpl implements SearchService {
             // 缓存未命中：执行数据库查询
             Page<User> userPage = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
             Page<User> users = userMapper.backgroundSearchUsers(userPage, searchDTO.getKeyword());
-            List<UserDTO> userDTOList = users.getRecords().stream()
+            List<UserBackEndDTO> userDTOList = users.getRecords().stream()
                     .map(user -> {
-                        UserDTO dto = new UserDTO();
+                        UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        if (user.getLastLoginAt() != null) {
-                            dto.setLastLoginAt(user.getLastLoginAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getCreatedAt() != null) {
-                            dto.setCreatedAt(user.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        if (user.getUpdatedAt() != null) {
-                            dto.setUpdatedAt(user.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        }
-                        LambdaQueryWrapper<UserClass> queryWrapper = new LambdaQueryWrapper<>();
-                        queryWrapper.eq(UserClass::getUserId, user.getId());
-                        UserClass userClass = userClassMapper.selectOne(queryWrapper);
-                        if (userClass != null) {
-                            dto.setStudentClassId(userClass.getClassId());
-                            dto.setStudentClass(studentClassMapper.selectById(userClass.getClassId()).getClassName());
-                        }
+                        dto.setIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));

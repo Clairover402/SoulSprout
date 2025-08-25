@@ -1,9 +1,11 @@
 package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.future.domain.ChatRoomMember;
 import com.future.domain.DTO.MembersDTO;
 import com.future.domain.DTO.PeopleDTO;
+import com.future.domain.Role;
 import com.future.domain.User;
 import org.apache.ibatis.annotations.*;
 import org.springframework.security.core.parameters.P;
@@ -31,4 +33,8 @@ ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
     Integer selectisOnlinebyuserId(Long userId);
     List<PeopleDTO> selectUserByuserName(String userName);
     List<Long>selectUserIdByclassName(String className);
+
+   List<User> selectUsersNeverJoined();
+   void savaClassMember(@Param("userIds")List<Long> userIds,
+                        @Param("classId")Long classId);
 }
