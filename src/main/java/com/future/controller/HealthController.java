@@ -9,8 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import static com.future.allUtils.constants.PermissionConstants.PSYCHOLOGIST_HEALTH_VIEW;
-import static com.future.allUtils.constants.PermissionConstants.TEACHER_HEALTH_VIEW;
+import static com.future.allUtils.constants.PermissionConstants.*;
 
 @RestController
 @RequestMapping("/health")
@@ -22,7 +21,7 @@ public class HealthController {
 
     @GetMapping("/detail/{pageNum}/{pageSize}")
     @ApiOperation("每个学生的历史问卷得分")
-    @PreAuthorize("hasAnyAuthority('"+PSYCHOLOGIST_HEALTH_VIEW+"','"+TEACHER_HEALTH_VIEW+"')")
+    @PreAuthorize("hasAnyAuthority('"+PSYCHOLOGIST_HEALTH_VIEW+"','"+TEACHER_HEALTH_VIEW+" ',' + "+STUDENT_HEALTH_VIEW +"')")
     public Result getHealthDetail(@PathVariable Integer pageNum,@PathVariable Integer pageSize) {
         return answerSheetService.getMyHistoryScore(pageNum,pageSize);
     }
