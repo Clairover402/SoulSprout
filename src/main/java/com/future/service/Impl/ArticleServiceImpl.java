@@ -766,7 +766,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     public Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title) {
         // 1. 校验标题参数
         if (StringUtils.isEmpty(title)) {
-            return Result.fail("标题不能为空，请输入查询关键词");
+            // 修改：使用page对象中的分页参数，而非硬编码1和10
+            return getArticleByAuthorId(authorId, (int) page.getCurrent(), (int) page.getSize());
         }
         // 校验作者ID
         if (authorId == null || authorId <= 0) {
@@ -839,16 +840,18 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
     @Override
     public Result getArticlesByAuthorAndTitle(IPage<Article> page,String title) {
-        // 校验标题参数
-        if (StringUtils.isEmpty(title)) {
-            return Result.fail("标题不能为空，请输入查询关键词");
-        }
+
         // 修改开始：添加未登录处理
         Long authorId = null;
         try {
             authorId = SecurityUtils.getCurrentUserId();
         } catch (RuntimeException e) {
             return Result.fail("请先登录");
+        }
+        // 校验标题参数
+        if (StringUtils.isEmpty(title)) {
+            // 修改：使用page对象中的分页参数，而非硬编码1和10
+            return getArticleByAuthorId(authorId, (int) page.getCurrent(), (int) page.getSize());
         }
         // 修改结束
         return getArticlesByAuthorIdAndTitle(page,authorId,title);

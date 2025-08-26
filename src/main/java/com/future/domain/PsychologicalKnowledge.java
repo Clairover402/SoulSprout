@@ -54,4 +54,8 @@ public class PsychologicalKnowledge {
      * 更新时间
      */
     private LocalDateTime updatedAt;
+
+    private Long LikeCount;
+    private Long CollectionCount;
+    private Long CommentCount;
 }

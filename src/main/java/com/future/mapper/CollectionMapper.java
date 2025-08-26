@@ -28,4 +28,13 @@ public interface CollectionMapper extends BaseMapper<Collection> {
     Page<CollectionTargetVO> selectCollectionArticleList(Page<CollectionTargetVO> page, @Param("userId") Long userId);
 
     Page<CollectionTargetVO> selectCollectionMediaResourceList(Page<CollectionTargetVO> page,@Param("userId") Long userId);
+
+    /**
+     * 查询用户是否收藏了指定目标
+     * @param targetId 目标ID
+     * @param userId 用户ID
+     * @param targetType 目标类型
+     * @return 1表示已收藏，0表示未收藏
+     */
+    int selectCollectOrNotByTargetIdAndType(@Param("targetId") Long targetId, @Param("userId") Long userId, @Param("targetType") String targetType);
 }

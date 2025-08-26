@@ -152,4 +152,10 @@ public class UserController {
     public Result getTotalCollectionsReceived() {
         return userService.getTotalCountReceived(SecurityUtils.getCurrentUserId());
     }
+
+    @ApiOperation("按类型检查是否被点赞收藏过")
+    @PostMapping("/check/{targetTypeId}/{targetId}")
+    public Result checkTargetType(@PathVariable Long targetId, @PathVariable Long targetTypeId) {
+        return userService.checkTargetType(targetId, targetTypeId);
+    }
 }

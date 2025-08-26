@@ -29,9 +29,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
@@ -74,7 +78,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     @Transactional(rollbackFor = Exception.class)
     public Result approveMedia(Long id, Integer approved, String reason) {
         // 参数校验
-        if (id == null || approved == null || (approved != 0 && approved != 1  && approved != 2)) {
+        if (id == null || approved == null || (approved != 0 && approved != 1 && approved != 2)) {
             return Result.fail("参数无效，请检查后重试");
         }
 
@@ -130,7 +134,8 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         if (StringUtils.isNotBlank(json)) {
             try {
                 // 使用具体的Page类而非IPage接口进行反序列化
-                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {},
+                Page<MediaResourceVO> voPage = JSONUtil.toBean(json, new TypeReference<Page<MediaResourceVO>>() {
+                        },
                         true);
                 if (voPage != null && voPage.getRecords() != null) {
                     return Result.ok(voPage);
@@ -272,6 +277,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         try {
             minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
+
         } catch (Exception e) {
             throw new ServiceException("MinIO删除失败: " + e.getMessage(), e);
         }
@@ -299,7 +305,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         String bucketName = mediaResourceDTO.getFileType().equals("图片") ? "picture" : "video";
         String objectName = mediaResourceDTO.getFilePath().substring(mediaResourceDTO.getFilePath().lastIndexOf("/") + 1);
         try {
-             minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
+            minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
         } catch (Exception e) {
             log.error("文件不存在或验证失败: {}", e.getMessage());
             throw new ServiceException("文件不存在，请重新上传");
@@ -434,7 +440,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         // 2. 缓存未命中，查数据库
         Page<MediaResource> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<MediaResource> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq( MediaResource::getFileType, fileType)
+        wrapper.eq(MediaResource::getFileType, fileType)
                 .eq(MediaResource::getIsApproved, 1)
                 .orderByDesc(MediaResource::getViews, MediaResource::getLikeCount, MediaResource::getCollectionCount, MediaResource::getCreatedAt);
         Page<MediaResource> resultPage = this.page(page, wrapper);
@@ -530,13 +536,13 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         // 4. 从MinIO下载文件
         String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
         String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
-
+        //获取文件输入流
         try (InputStream stream = minioClient.getObject(
                 GetObjectArgs.builder()
                         .bucket(bucketName)
                         .object(objectName)
                         .build()
-        )) {
+        )) {//将输入流转换为字节数组输出流
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             int nRead;
             byte[] data = new byte[1024];
@@ -544,8 +550,86 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
                 buffer.write(data, 0, nRead);
             }
             buffer.flush();
+            //返回包含字节数据的成功结果
             return Result.ok(buffer.toByteArray());
         } catch (Exception e) {
+            throw new ServiceException("下载失败: " + e.getMessage(), e);
+        }
+    }
+
+    //下载大文件（流式传输）
+    @Override
+    public void downloadBigMedia(Long id, HttpServletResponse response) {
+        // 1. 获取媒体信息
+        MediaResource media = this.getById(id);
+        if (media == null) {
+            try {
+                response.setContentType("application/json;charset=UTF-8");
+                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                response.getWriter().write("{\"code\":404,\"msg\":\"数据库未获取到媒体信息\"}");
+                response.getWriter().flush();
+            } catch (IOException e) {
+                throw new ServiceException("响应失败: " + e.getMessage(), e);
+            }
+            return;
+        }
+
+        // 2. 更新下载次数
+        media.setDownloadCount(media.getDownloadCount() + 1);
+        this.updateById(media);
+
+        // 3. 缓存更新策略：删除相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + media.getFileType() + ":*"); // 类型分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + media.getUploaderId() + ":*"); // 用户分页缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_USER_TYPE_KEY + media.getUploaderId() + ":" + media.getFileType() + ":*"); // 用户+类型缓存
+
+        // 4. 从MinIO下载文件并流式传输
+        String bucketName = media.getFileType().equals("图片") ? "picture" : "video";
+        String objectName = media.getFilePath().substring(media.getFilePath().lastIndexOf("/") + 1);
+
+        // 设置响应头
+        try {
+            // 处理中文文件名乱码
+            String encodedFileName = URLEncoder.encode(media.getFileName(), StandardCharsets.UTF_8.name());
+            // 设置内容类型
+            String contentType = media.getFileType().equals("图片") ? "image/*" : "video/*";
+
+            response.setContentType(contentType);
+            response.setHeader("Content-Disposition", "attachment; filename=\"" + encodedFileName + "\"");
+            response.setHeader("Content-Length", String.valueOf(media.getFileSize()));// 告诉客户端文件总大小
+            response.setHeader("Accept-Ranges", "bytes"); // 支持断点续传
+            response.setStatus(HttpServletResponse.SC_OK);// 设置200成功状态码
+
+            // 流式传输：直接对接MinIO输入流和响应输出流
+            try (InputStream stream = minioClient.getObject(
+                    GetObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .build()
+            );
+                 OutputStream out = response.getOutputStream()) {
+
+                byte[] buffer = new byte[8192]; // 8KB缓冲区
+                int bytesRead;
+                // 循环读取MinIO数据 → 写入响应流（边读边传）
+                //stream.read(buffer)：从 MinIO 读取 8KB 数据到缓冲区；
+                while ((bytesRead = stream.read(buffer)) != -1) {
+                    //out.write(...)：立即将缓冲区中的数据写入响应流，发送给客户端；
+                    out.write(buffer, 0, bytesRead);
+                    //out.flush()：强制刷新流，确保数据实时推送，不积压。
+                    out.flush();
+                }
+            }
+        } catch (Exception e) {
+            try {
+                response.setContentType("application/json;charset=UTF-8");
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                response.getWriter().write("{\"code\":500,\"msg\":\"下载失败: " + e.getMessage() + "\"}");
+                response.getWriter().flush();
+            } catch (IOException ex) {
+                throw new ServiceException("错误响应失败: " + ex.getMessage(), ex);
+            }
             throw new ServiceException("下载失败: " + e.getMessage(), e);
         }
     }

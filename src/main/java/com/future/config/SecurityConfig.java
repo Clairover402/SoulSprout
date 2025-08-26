@@ -79,7 +79,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/knowledge/get/{id}",
                         "/knowledge/list",
                         "/knowledge/random",
-                        "/DoctorList"
+                        "/DoctorList",
+                        "/media/type"
                 ).permitAll()
                 //.anonymous()未登录可以访问,已登录无法访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)
