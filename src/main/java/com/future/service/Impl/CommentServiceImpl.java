@@ -118,6 +118,9 @@ public class CommentServiceImpl implements CommentService {
 
         // 2. 调用Mapper层方法（自动分页）
         Page<CommentVO> commentPage = commentMapper.getCommentsByTarget(page, targetId, targetType);
+        for(CommentVO commentVO:commentPage.getRecords()){
+            commentVO.setUserIdStr(commentVO.getUserId().toString());
+        }
 
         // 3. 获取所有评论构建树形结构
         List<CommentVO> allComments = commentPage.getRecords();
@@ -152,8 +155,11 @@ public class CommentServiceImpl implements CommentService {
         // 1. 创建MyBatis-Plus分页对象
         Page<CommentVO> page = new Page<>(pageNum, pageSize);
 
-        // 2. 调用Mapper层方法（自动分页）
+        // 2. 调用Mapper层方法
         Page<CommentVO> commentPage = commentMapper.getTopLevelComments(page, targetId, targetType);
+        for(CommentVO commentVO:commentPage.getRecords()){
+            commentVO.setUserIdStr(commentVO.getUserId().toString());
+        }
 
         // 3. 转换为自定义PageDTO
         PageDTO<CommentVO> pageDTO = new PageDTO<CommentVO>()
@@ -184,7 +190,9 @@ public class CommentServiceImpl implements CommentService {
 
         // 2. 调用mapper方法自动分页
         Page<CommentVO> childPage = commentMapper.getChildComments(page, parentId,targetTypeId);
-
+        for(CommentVO commentVO:childPage.getRecords()){
+            commentVO.setUserIdStr(commentVO.getUserId().toString());
+        }
         // 3. 转换为PageDTO返回
         return Result.ok(PageDTO.pageConvert(childPage));
     }
