@@ -15,6 +15,8 @@ public class CommentVO {
     private Long parentId;
     private Long targetId;
     private Integer targetType;
+    private Long userId;
+    private String userIdStr;
     private String username;
     private String avatar;
     private String content;
