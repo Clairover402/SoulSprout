@@ -54,5 +54,4 @@ public class ChatRoomController {
     {
         return roomService.classList();
     }
-
 }

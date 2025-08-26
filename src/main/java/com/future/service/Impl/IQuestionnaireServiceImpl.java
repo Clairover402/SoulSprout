@@ -367,19 +367,37 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                 question.setId(questionID);
                 //添加到列表中
                 questionList.add(question);
+                final int[] score = {0};
 
-                questionDTO.getOptions().forEach(optionDTO -> {
-                    Option option = new Option();
-                    BeanUtil.copyProperties(optionDTO, option);
-                    option.setQuestionId(questionID);
-                    optionList.add(option);
-                    totalScore[0] += optionDTO.getScore();
-                    //缓存选项的分数
-                    stringRedisTemplate.opsForZSet()
-                            .add(OPTION_SCORE_KEY + questionnaireId,
-                                    questionID+":"+ optionDTO.getSortOrder(),
-                                    optionDTO.getScore());
-                });
+                if(question.getQuestionType().equals(QuestionType.SINGE)){
+                    //单选题
+                    questionDTO.getOptions().forEach(optionDTO -> {
+                        Option option = new Option();
+                        BeanUtil.copyProperties(optionDTO, option);
+                        option.setQuestionId(questionID);
+                        optionList.add(option);
+                        score[0] =Math.max(score[0],optionDTO.getScore());
+                        //缓存选项的分数
+                        stringRedisTemplate.opsForZSet()
+                                .add(OPTION_SCORE_KEY + questionnaireId,
+                                        questionID+":"+ optionDTO.getSortOrder(),
+                                        optionDTO.getScore());
+                    });
+                }else{
+                    questionDTO.getOptions().forEach(optionDTO -> {
+                        Option option = new Option();
+                        BeanUtil.copyProperties(optionDTO, option);
+                        option.setQuestionId(questionID);
+                        optionList.add(option);
+                        totalScore[0] += optionDTO.getScore();
+                        //缓存选项的分数
+                        stringRedisTemplate.opsForZSet()
+                                .add(OPTION_SCORE_KEY + questionnaireId,
+                                        questionID+":"+ optionDTO.getSortOrder(),
+                                        optionDTO.getScore());
+                    });
+                }
+                totalScore[0] += score[0];
             }
             questionService.saveBatch(questionList);
             optionService.saveBatch(optionList);
@@ -584,8 +602,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
                     healthDetail.setCompletedAt(LocalDateTime.now());
                     healthDetailMapper.updateById(healthDetail);
                 }else{
-                    healthDetailMapper.insert(new HealthDetail().
-                            setAvatar(currentUser.getUser().getAvatar())
+                    healthDetailMapper.insert(new HealthDetail()
                             .setScore((int) ((total.doubleValue()/questionnaire.getTotalScore())*100))
                             .setUserId(currentUserId)
                             .setCompletedAt(LocalDateTime.now())
