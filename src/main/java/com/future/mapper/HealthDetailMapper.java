@@ -18,4 +18,6 @@ public interface HealthDetailMapper extends BaseMapper<HealthDetail> {
     List<HealthDetailVO> getHealthList(Map<String,Object> map);
 
     Long getHealthCount(@Param("real_name") String studentName,@Param("class_id") Long classId,@Param("warn") Integer warn);
+
+    List<HealthDetail> getNotedStudents(Map<String,Object> map);
 }

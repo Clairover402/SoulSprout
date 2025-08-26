@@ -28,6 +28,10 @@ public class HealthDetail {
     @TableField(exist = false)
     private double averageScore;
 
+    public String getUserId(){
+        return userId.toString();
+    }
+
     public double getAverageScore() {
         return totalSize > 0 ? (double)score/totalSize : 0;
     }
