@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 public class UserBackEndDTO {
 
     private Long id;
-    private String idStr;
+    private String authorIdStr;
     private String account;
     private String username;
 
