@@ -100,7 +100,6 @@ public class ChatMessageImpl implements ChatMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Result getMessages(String roomId1, String lastMessageId1, Integer pageSize) {
         try {
             if(roomId1==null||roomId1.trim().isEmpty())
