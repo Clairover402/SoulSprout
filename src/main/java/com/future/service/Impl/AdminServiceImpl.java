@@ -720,6 +720,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                     chatMemberService.addRoomMember(chatRoomId.toString(),userIds);
                 }
             }
+            cacheClient.deleteByPattern("user:info:vo:"+apply.getStudentId());
             return Result.ok("审核成功");
         } else {
             return Result.fail("审核失败，请重试");
@@ -801,6 +802,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                     chatMemberService.removeRoomMember(userId,chatRoomId.toString());
                 }
             }
+            cacheClient.deleteByPattern("user:info:vo:"+apply.getStudentId());
             return Result.ok("审核成功");
         } else {
             return Result.fail("审核失败，请重试");
@@ -848,6 +850,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         if(insert==0){
             throw new RuntimeException("班主任添加班级失败");
         }
+        cacheClient.deleteByPattern("user:info:vo:"+SecurityUtils.getCurrentUserId());
 
         //创建班级群聊
         Long classId = studentClass1.getId();
