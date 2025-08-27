@@ -72,7 +72,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                         .filter(Objects::nonNull) // 过滤序列化失败的对象
                         .collect(Collectors.toSet());
                 stringRedisTemplate.opsForSet().add(chatMembersKey, memberDTOs.toArray(new String[0]));
-                stringRedisTemplate.expire(chatMembersKey, 7, TimeUnit.DAYS);
+                stringRedisTemplate.expire(chatMembersKey, 1, TimeUnit.DAYS);
             }
         } catch (Exception e) {
             log.error("保存聊天室成员失败", e);
@@ -115,7 +115,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                         .map(MembersDTO::getUserId)
                         .collect(Collectors.toList());
                 List<String> onlineKeys = userIds.stream()
-                        .map(id -> RedisCacheConstants.USER_ONLINE_PREFIX + userId)
+                        .map(id -> RedisCacheConstants.USER_ONLINE_PREFIX + id)
                         .collect(Collectors.toList());
                 //批量查询
                 List<String> onlineStatusList = stringRedisTemplate.opsForValue().multiGet(onlineKeys);
@@ -154,7 +154,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
             stringRedisTemplate.opsForSet().add(chatMembersKey, memberJsonSet.toArray(new String[0]));
-            stringRedisTemplate.expire(chatMembersKey, 7, TimeUnit.DAYS);
+            stringRedisTemplate.expire(chatMembersKey, 1, TimeUnit.DAYS);
             return Result.ok(memberDTOs);
         } catch (Exception e) {
             log.error("获取聊天室成员失败", e);
