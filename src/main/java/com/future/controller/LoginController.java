@@ -29,14 +29,7 @@ public class LoginController {
     public Result emailLogin(@RequestBody UserLoginDTO user) {
         return loginService.emailLogin(user);
     }
-
-
-    @PreAuthorize("hasAuthority('student:health:view')")
-    @GetMapping("hello")
-    public Result hello() {
-        return Result.ok("hello");
-    }
-
+    
     @ApiOperation("登出")
     @GetMapping("logout")
     public Result logout() {

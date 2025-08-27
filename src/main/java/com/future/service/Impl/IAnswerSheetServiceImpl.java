@@ -370,25 +370,30 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
         if(!accessPage(pageNum, pageSize)){
             return Result .fail("参数传递错误");
         }
+        int startIndex = (pageNum - 1) * pageSize;
 
-        Page<HealthDetail> healthDetailPage = null;
+
+        List<HealthDetail> notedStudents = null;
         if(userRole.contains(3)){
-                healthDetailPage = healthDetailMapper.selectPage(
-                        new Page<>(pageNum, pageSize),
-                        new QueryWrapper<HealthDetail>()
-                                .orderByAsc("score")
-                                .lt( "score /total_size", 60)
-                );
+                 notedStudents = healthDetailMapper.getNotedStudents(new HashMap<String, Object>() {
+                    {
+                        put("start_index", startIndex);
+                        put("page_size", pageSize);
+                    }
+                });
         }else{
             Long classIdByUserId = adminService.getClassIdByUserId(currentUserId);
             List<Long> ids   = userClassMapper.selectList(new QueryWrapper<UserClass>().eq("class_id", classIdByUserId)).stream().map(UserClass::getUserId).collect(Collectors.toList());
-            healthDetailPage = healthDetailMapper.selectPage(
-                    new Page<>(pageNum, pageSize),
-                    new QueryWrapper<HealthDetail>()
-                            .lt( "score /total_size", 60)
-                            .in("user_id",ids)
-            );
+            notedStudents = healthDetailMapper.getNotedStudents(new HashMap<String, Object>() {
+                {
+                    put("start_index", startIndex);
+                    put("page_size", pageSize);
+                    put("user_ids",ids);
+                }
+            });
         }
+        Long total = healthDetailMapper.selectCount(new QueryWrapper<HealthDetail>().lt("score/total_size  ", 60));
+        Long totalPage = Math.round(Math.ceil((double) total /pageSize));
 
 
 
@@ -396,9 +401,9 @@ public class IAnswerSheetServiceImpl extends ServiceImpl<AnswerSheetMapper, Answ
 
         //  封装分页结果
         PageDTO<HealthDetail> pageDTO = new PageDTO<>();
-        pageDTO.setRows(healthDetailPage.getRecords());
-        pageDTO.setTotal(healthDetailPage.getTotal());
-        pageDTO.setTotalPage(healthDetailPage.getPages());
+        pageDTO.setRows(notedStudents);
+        pageDTO.setTotal(total);
+        pageDTO.setTotalPage(totalPage);
 
         return Result.ok(pageDTO);
 

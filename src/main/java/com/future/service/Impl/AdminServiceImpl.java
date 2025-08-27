@@ -343,7 +343,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 UserBackEndDTO userBackEndDTO = new UserBackEndDTO();
                 BeanUtil.copyProperties(user, userBackEndDTO);
 
-                userBackEndDTO.setIdStr(String.valueOf(user.getId()));
+                userBackEndDTO.setAuthorIdStr(String.valueOf(user.getId()));
                 userBackEndDTOList.add(userBackEndDTO);
             }
 

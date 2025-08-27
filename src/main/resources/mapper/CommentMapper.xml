@@ -6,6 +6,7 @@
         select
             c.id,
             c.parent_id as parentId,
+            u.id as userId,
             u.username,
             u.avatar,
             c.target_id as targetId,
@@ -23,6 +24,7 @@
         select
             c.id,
             c.parent_id as parentId,
+            u.id as userId,
             u.username,
             u.avatar,
             c.target_id as targetId,
@@ -41,6 +43,7 @@
         select
             c.id,
             c.parent_id as parentId,
+            u.id as userId,
             u.username,
             u.avatar,
             c.target_id as targetId,
