@@ -22,6 +22,7 @@ import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatRoomService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ import java.util.List;
 import static com.future.allUtils.utils.RegexPatterns.*;
 
 @Service
+@Slf4j
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements AdminService {
     @Autowired
     private RoleMapper roleMapper;
@@ -65,6 +67,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private AdminMapper adminMapper;
     @Autowired
     private UserController user;
+
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -713,9 +716,11 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 if(chatRoom!=null)
                 {
                     Long chatRoomId = chatRoom.getId();
-                    List<String> userIds=new ArrayList<>();
-                    userIds.add(apply.getStudentId().toString());
-                    chatMemberService.addRoomMember(chatRoomId.toString(),userIds);
+                    Long userId=apply.getStudentId();
+                    boolean b = chatMemberService.insertMember(chatRoomId, userId);
+                    if("true".equals(b)) {
+                        log.info("成功添加用户到班级聊天室");
+                    }
                 }
             }
             return Result.ok("审核成功");
@@ -793,8 +798,12 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 if(chatRoom!=null)
                 {
                     Long chatRoomId = chatRoom.getId();
-                    String userId = apply.getStudentId().toString();
-                    chatMemberService.removeRoomMember(userId,chatRoomId.toString());
+                    Long userId = apply.getStudentId();
+                    boolean b = chatMemberService.removeRoomMember(userId, chatRoomId);
+                    if("true".equals(b))
+                    {
+                        log.info("成功从聊天室中移除用户");
+                    }
                 }
             }
             return Result.ok("审核成功");

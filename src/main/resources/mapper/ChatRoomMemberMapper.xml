@@ -50,6 +50,21 @@
             )
         </foreach>
     </insert>
+    <insert id="InsertMember">
+        INSERT INTO chat_room_member (
+        chat_room_id,
+        user_id,
+        is_online,
+        joined_at
+        ) VALUES
+        (
+            #{roomId},
+            #{userId},
+            0,
+            NOW()
+        )
+
+    </insert>
     <!-- 6. 根据房间ID查询聊天室成员记录 -->
     <select id="selectMembersByRoomId" resultType="com.future.domain.ChatRoomMember">
         SELECT *
