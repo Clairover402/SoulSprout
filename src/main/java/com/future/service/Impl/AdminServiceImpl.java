@@ -28,8 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 import static com.future.allUtils.utils.RegexPatterns.*;
 
@@ -618,6 +617,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 构建查询条件：状态为"待审核"，按申请时间降序排序
             LambdaQueryWrapper<StudentClassAuthentication> queryWrapper = new LambdaQueryWrapper<>();
             queryWrapper.eq(StudentClassAuthentication::getStatus, "待审核")
+                    .eq(StudentClassAuthentication::getReviewerId, SecurityUtils.getCurrentUserId())
                     .orderByDesc(StudentClassAuthentication::getAppliedAt);  // 假设存在 appliedAt 字段记录申请时间
 
             // 执行分页查询
@@ -669,8 +669,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 6. 教师只能审核自己班级的申请
         if (isTeacher) {
-            Long teacherClassId = getClassIdByUserId(reviewerId);
-            if (!teacherClassId.equals(apply.getClassId())) {
+            List<Long> teacherClassId = adminMapper.getClassIdByTeacherId(reviewerId);
+            Set<Long> teacherClassIdSet = new HashSet<>(teacherClassId);
+
+            if (!teacherClassIdSet.contains(apply.getClassId())) {
                 return Result.fail("无权审核其他班级的申请");
             }
         }
@@ -763,8 +765,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 6. 教师只能审核自己班级的申请
         if (isTeacher) {
-            Long teacherClassId = getClassIdByUserId(reviewerId);
-            if (!teacherClassId.equals(apply.getClassId())) {
+            List<Long> teacherClassId = adminMapper.getClassIdByTeacherId(reviewerId);
+            Set<Long> teacherClassIdSet = new HashSet<>(teacherClassId);
+
+            if (!teacherClassIdSet.contains(apply.getClassId())) {
                 return Result.fail("无权审核其他班级的申请");
             }
         }
@@ -834,6 +838,16 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         studentClass1.setCreatedAt(LocalDateTime.now());
         studentClass1.setUpdatedAt(LocalDateTime.now());
         studentClassMapper.insert(studentClass1);
+
+        //班主任加入班级
+        UserClass userClass = new UserClass();
+        userClass.setUserId(SecurityUtils.getCurrentUserId());
+        userClass.setClassId(studentClass1.getId());
+        userClass.setJoinedAt(LocalDateTime.now());
+        int insert = userClassMapper.insert(userClass);
+        if(insert==0){
+            throw new RuntimeException("班主任添加班级失败");
+        }
 
         //创建班级群聊
         Long classId = studentClass1.getId();
