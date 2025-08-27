@@ -33,5 +33,8 @@ public class PsyKnowledgeVO {
         private String authorName;
         private Long  authorId;
         private String avatar;
+        public String getAuthorId(){
+            return authorId+"";
+        }
     }
 }
