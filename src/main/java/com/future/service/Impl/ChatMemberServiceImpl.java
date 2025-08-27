@@ -62,7 +62,9 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                 Set<String> memberDTOs = userIds.stream()
                         .map(user -> {
                             try {
-                                return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(user, roomId));
+                                MembersDTO membersDTO = roomMemberMapper.selectMemberDTO(user, roomId);
+                                membersDTO.setRole(roomMemberMapper.selectRoleNamesByUserId(user));
+                                return objectMapper.writeValueAsString(membersDTO);
                             } catch (JsonProcessingException e) {
                                 log.error("消息序列化失败" + e);
                                 return null;
@@ -112,7 +114,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                         .filter(Objects::nonNull)
                         .collect(Collectors.toList());
                 List<Long> userIds = memeberDTO.stream()
-                        .map(MembersDTO::getUserId)
+                        .map(dto -> Long.parseLong(dto.getUserId()))
                         .collect(Collectors.toList());
                 List<String> onlineKeys = userIds.stream()
                         .map(id -> RedisCacheConstants.USER_ONLINE_PREFIX + id)
@@ -128,7 +130,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                     userIdToOnlineStatus.put(id, isOnline);
                 }
                 for (MembersDTO member : memeberDTO) {
-                    Long currentId = member.getUserId();
+                    Long currentId = Long.valueOf(member.getUserId());
                     Integer isOnline = userIdToOnlineStatus.getOrDefault(currentId, 0);
                     member.setIsOnline(isOnline);
                 }
@@ -139,6 +141,10 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             List<MembersDTO> memberDTOs = roomMemberMapper.selectRoomMemberDTOs(roomId);
             if (memberDTOs.isEmpty()) {
                 return Result.ok(Collections.emptyList());
+            }
+            for(MembersDTO membersDTO:memberDTOs)
+            {
+               membersDTO.setRole(roomMemberMapper.selectRoleNamesByUserId(Long.valueOf(membersDTO.getUserId())));
             }
             //保存到redis中
             String chatMembersKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;

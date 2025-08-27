@@ -6,13 +6,16 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Date;
+import java.util.List;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class MembersDTO {
     private String avatar;
-    private Long userId;
+    private String userId;
     private int isOnline;
     private String username;
+    private List<String> role;
 }
 

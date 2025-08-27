@@ -151,4 +151,11 @@
             values(#{id},#{classId},NOW())
         </foreach>
     </insert>
+    <!-- 查询某个用户的所有角色名称 -->
+    <select id="selectRoleNamesByUserId" resultType="string">
+        SELECT r.role_name
+        FROM user_role ur
+        INNER JOIN role r ON ur.role_id = r.id
+        WHERE ur.user_id = #{userId}
+    </select>
 </mapper>

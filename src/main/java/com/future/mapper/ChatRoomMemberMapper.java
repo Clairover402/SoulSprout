@@ -38,4 +38,5 @@ ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
    List<User> selectUsersNeverJoined();
    void savaClassMember(@Param("userIds")List<Long> userIds,
                         @Param("classId")Long classId);
+   List<String> selectRoleNamesByUserId(Long userId);
 }
