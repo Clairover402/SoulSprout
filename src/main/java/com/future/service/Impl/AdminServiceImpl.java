@@ -13,10 +13,7 @@ import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.controller.UserController;
 import com.future.domain.*;
-import com.future.domain.DTO.RegisterUserDTO;
-import com.future.domain.DTO.StudentClassDTO;
-import com.future.domain.DTO.UserBackEndDTO;
-import com.future.domain.DTO.UserDTO;
+import com.future.domain.DTO.*;
 import com.future.domain.vo.StudentBackEndVO;
 import com.future.mapper.*;
 import com.future.service.AdminService;
@@ -29,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.future.allUtils.utils.RegexPatterns.*;
 
@@ -611,21 +609,59 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Override
     public Result getPendingStudentClassApplications(Integer pageNum, Integer pageSize) {
         try {
-            // 创建分页对象
+            // 1. 分页查询待审核申请记录
             Page<StudentClassAuthentication> page = new Page<>(pageNum, pageSize);
-
-            // 构建查询条件：状态为"待审核"，按申请时间降序排序
             LambdaQueryWrapper<StudentClassAuthentication> queryWrapper = new LambdaQueryWrapper<>();
             queryWrapper.eq(StudentClassAuthentication::getStatus, "待审核")
-                    .eq(StudentClassAuthentication::getReviewerId, SecurityUtils.getCurrentUserId())
-                    .orderByDesc(StudentClassAuthentication::getAppliedAt);  // 假设存在 appliedAt 字段记录申请时间
-
-            // 执行分页查询
+                    .orderByDesc(StudentClassAuthentication::getAppliedAt);
             Page<StudentClassAuthentication> applicationPage = studentClassAuthenticationMapper.selectPage(page, queryWrapper);
 
-            return Result.ok(applicationPage);
+            // 2. 提取所有studentId，批量查询用户信息（避免N+1查询）
+            List<StudentClassAuthentication> authList = applicationPage.getRecords();
+            if (authList.isEmpty()) {
+                return Result.ok(applicationPage); // 无数据直接返回
+            }
+
+            List<Long> studentIds = authList.stream()
+                    .map(StudentClassAuthentication::getStudentId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            // 批量查询用户信息（使用userMapper）
+            List<User> userList = userMapper.selectBatchIds(studentIds);
+            Map<Long, User> userMap = userList.stream()
+                    .collect(Collectors.toMap(User::getId, user -> user));
+
+            // 3. 转换为包含用户信息的DTO
+            List<StudentClassAuthDTO> dtoList = authList.stream()
+                    .map(auth -> {
+                        StudentClassAuthDTO dto = new StudentClassAuthDTO();
+                        BeanUtil.copyProperties(auth, dto); // 拷贝申请记录基本信息
+
+                        // 补充用户信息
+                        User user = userMap.get(auth.getStudentId());
+                        if (user != null) {
+                            dto.setUsername(user.getUsername());
+                            dto.setAccount(user.getAccount());
+                            dto.setRealName(user.getRealName());
+                            dto.setPhone(user.getPhone());
+                        }
+                        return dto;
+                    })
+                    .collect(Collectors.toList());
+
+            // 4. 构建包含DTO的分页结果
+            Page<StudentClassAuthDTO> resultPage = new Page<>(pageNum, pageSize);
+            resultPage.setRecords(dtoList);
+            resultPage.setTotal(applicationPage.getTotal());
+            resultPage.setPages(applicationPage.getPages());
+            resultPage.setCurrent(applicationPage.getCurrent());
+            resultPage.setSize(applicationPage.getSize());
+
+            return Result.ok(resultPage);
+
         } catch (Exception e) {
-            log.error("查询班级申请失败", e);  // 建议添加日志记录异常
+            log.error("查询班级申请失败", e);
             return Result.fail("查询班级申请失败");
         }
     }
