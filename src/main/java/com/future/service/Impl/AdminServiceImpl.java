@@ -13,27 +13,26 @@ import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.controller.UserController;
 import com.future.domain.*;
-import com.future.domain.DTO.RegisterUserDTO;
-import com.future.domain.DTO.StudentClassDTO;
-import com.future.domain.DTO.UserBackEndDTO;
-import com.future.domain.DTO.UserDTO;
+import com.future.domain.DTO.*;
 import com.future.domain.vo.StudentBackEndVO;
 import com.future.mapper.*;
 import com.future.service.AdminService;
 import com.future.service.ChatMemberService;
 import com.future.service.ChatRoomService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.future.allUtils.utils.RegexPatterns.*;
 
 @Service
+@Slf4j
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements AdminService {
     @Autowired
     private RoleMapper roleMapper;
@@ -65,6 +64,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     private AdminMapper adminMapper;
     @Autowired
     private UserController user;
+
 
     /**
      * 教师获取班级学生列表（仅能查看自己任教的班级）
@@ -343,7 +343,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 UserBackEndDTO userBackEndDTO = new UserBackEndDTO();
                 BeanUtil.copyProperties(user, userBackEndDTO);
 
-                userBackEndDTO.setIdStr(String.valueOf(user.getId()));
+                userBackEndDTO.setAuthorIdStr(String.valueOf(user.getId()));
                 userBackEndDTOList.add(userBackEndDTO);
             }
 
@@ -612,20 +612,59 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
     @Override
     public Result getPendingStudentClassApplications(Integer pageNum, Integer pageSize) {
         try {
-            // 创建分页对象
+            // 1. 分页查询待审核申请记录
             Page<StudentClassAuthentication> page = new Page<>(pageNum, pageSize);
-
-            // 构建查询条件：状态为"待审核"，按申请时间降序排序
             LambdaQueryWrapper<StudentClassAuthentication> queryWrapper = new LambdaQueryWrapper<>();
             queryWrapper.eq(StudentClassAuthentication::getStatus, "待审核")
-                    .orderByDesc(StudentClassAuthentication::getAppliedAt);  // 假设存在 appliedAt 字段记录申请时间
-
-            // 执行分页查询
+                    .orderByDesc(StudentClassAuthentication::getAppliedAt);
             Page<StudentClassAuthentication> applicationPage = studentClassAuthenticationMapper.selectPage(page, queryWrapper);
 
-            return Result.ok(applicationPage);
+            // 2. 提取所有studentId，批量查询用户信息（避免N+1查询）
+            List<StudentClassAuthentication> authList = applicationPage.getRecords();
+            if (authList.isEmpty()) {
+                return Result.ok(applicationPage); // 无数据直接返回
+            }
+
+            List<Long> studentIds = authList.stream()
+                    .map(StudentClassAuthentication::getStudentId)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            // 批量查询用户信息（使用userMapper）
+            List<User> userList = userMapper.selectBatchIds(studentIds);
+            Map<Long, User> userMap = userList.stream()
+                    .collect(Collectors.toMap(User::getId, user -> user));
+
+            // 3. 转换为包含用户信息的DTO
+            List<StudentClassAuthDTO> dtoList = authList.stream()
+                    .map(auth -> {
+                        StudentClassAuthDTO dto = new StudentClassAuthDTO();
+                        BeanUtil.copyProperties(auth, dto); // 拷贝申请记录基本信息
+
+                        // 补充用户信息
+                        User user = userMap.get(auth.getStudentId());
+                        if (user != null) {
+                            dto.setUsername(user.getUsername());
+                            dto.setAccount(user.getAccount());
+                            dto.setRealName(user.getRealName());
+                            dto.setPhone(user.getPhone());
+                        }
+                        return dto;
+                    })
+                    .collect(Collectors.toList());
+
+            // 4. 构建包含DTO的分页结果
+            Page<StudentClassAuthDTO> resultPage = new Page<>(pageNum, pageSize);
+            resultPage.setRecords(dtoList);
+            resultPage.setTotal(applicationPage.getTotal());
+            resultPage.setPages(applicationPage.getPages());
+            resultPage.setCurrent(applicationPage.getCurrent());
+            resultPage.setSize(applicationPage.getSize());
+
+            return Result.ok(resultPage);
+
         } catch (Exception e) {
-            log.error("查询班级申请失败", e);  // 建议添加日志记录异常
+            log.error("查询班级申请失败", e);
             return Result.fail("查询班级申请失败");
         }
     }
@@ -669,8 +708,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 6. 教师只能审核自己班级的申请
         if (isTeacher) {
-            Long teacherClassId = getClassIdByUserId(reviewerId);
-            if (!teacherClassId.equals(apply.getClassId())) {
+            List<Long> teacherClassId = adminMapper.getClassIdByTeacherId(reviewerId);
+            Set<Long> teacherClassIdSet = new HashSet<>(teacherClassId);
+
+            if (!teacherClassIdSet.contains(apply.getClassId())) {
                 return Result.fail("无权审核其他班级的申请");
             }
         }
@@ -713,11 +754,14 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 if(chatRoom!=null)
                 {
                     Long chatRoomId = chatRoom.getId();
-                    List<String> userIds=new ArrayList<>();
-                    userIds.add(apply.getStudentId().toString());
-                    chatMemberService.addRoomMember(chatRoomId.toString(),userIds);
+                    Long userId=apply.getStudentId();
+                    boolean b = chatMemberService.insertMember(chatRoomId, userId);
+                    if("true".equals(b)) {
+                        log.info("成功添加用户到班级聊天室");
+                    }
                 }
             }
+            cacheClient.deleteByPattern("user:info:vo:"+apply.getStudentId());
             return Result.ok("审核成功");
         } else {
             return Result.fail("审核失败，请重试");
@@ -763,8 +807,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 6. 教师只能审核自己班级的申请
         if (isTeacher) {
-            Long teacherClassId = getClassIdByUserId(reviewerId);
-            if (!teacherClassId.equals(apply.getClassId())) {
+            List<Long> teacherClassId = adminMapper.getClassIdByTeacherId(reviewerId);
+            Set<Long> teacherClassIdSet = new HashSet<>(teacherClassId);
+
+            if (!teacherClassIdSet.contains(apply.getClassId())) {
                 return Result.fail("无权审核其他班级的申请");
             }
         }
@@ -793,10 +839,15 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                 if(chatRoom!=null)
                 {
                     Long chatRoomId = chatRoom.getId();
-                    String userId = apply.getStudentId().toString();
-                    chatMemberService.removeRoomMember(userId,chatRoomId.toString());
+                    Long userId = apply.getStudentId();
+                    boolean b = chatMemberService.removeRoomMember(userId, chatRoomId);
+                    if("true".equals(b))
+                    {
+                        log.info("成功从聊天室中移除用户");
+                    }
                 }
             }
+            cacheClient.deleteByPattern("user:info:vo:"+apply.getStudentId());
             return Result.ok("审核成功");
         } else {
             return Result.fail("审核失败，请重试");
@@ -834,6 +885,17 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
         studentClass1.setCreatedAt(LocalDateTime.now());
         studentClass1.setUpdatedAt(LocalDateTime.now());
         studentClassMapper.insert(studentClass1);
+
+        //班主任加入班级
+        UserClass userClass = new UserClass();
+        userClass.setUserId(SecurityUtils.getCurrentUserId());
+        userClass.setClassId(studentClass1.getId());
+        userClass.setJoinedAt(LocalDateTime.now());
+        int insert = userClassMapper.insert(userClass);
+        if(insert==0){
+            throw new RuntimeException("班主任添加班级失败");
+        }
+        cacheClient.deleteByPattern("user:info:vo:"+SecurityUtils.getCurrentUserId());
 
         //创建班级群聊
         Long classId = studentClass1.getId();

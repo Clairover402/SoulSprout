@@ -703,6 +703,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 return Result.fail("文章不存在");
             }
             article.setViews(article.getViews() + 1);  // 浏览量+1
+            article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
             articleMapper.updateById(article);         // 更新到数据库
             cacheClient.delete(cacheKey);              // 清除缓存，确保下次查询获取最新数据
 

@@ -17,10 +17,11 @@ public interface ChatMemberService {
      * 向聊天室添加成员
      */
     Result addRoomMember(String roomId,List<String>userIds);
+    boolean insertMember(Long roomId,Long userId);
     /**
      * 从聊天室移除成员(群聊管理员功能）
      */
-    Result removeRoomMember(String userId1, String roomId1);
+    boolean removeRoomMember(Long userId, Long roomId);
     /**
      * 删除私信/心理咨询
      */

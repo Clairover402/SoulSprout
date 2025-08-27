@@ -29,6 +29,9 @@ public interface AdminMapper extends BaseMapper<User>{
     
     @Select("SELECT class_id FROM user_class WHERE user_id = #{userId}")
     Long getClassIdByUserId(Long userId);
+
+    @Select("SELECT id FROM class WHERE teacher_id = #{userId}")
+    List<Long> getClassIdByTeacherId(Long userId);
 }
 
 

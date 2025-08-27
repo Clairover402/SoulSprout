@@ -25,6 +25,7 @@ ChatRoomMemberMapper extends BaseMapper<ChatRoomMember> {
      * 2. 批量插入聊天室成员
      */
     void batchInsert(@Param("roomId") Long roomId, @Param("list") List<Long> userIdList);
+    void InsertMember(@Param("roomId") Long roomId, @Param("userId") Long userId);
     List<ChatRoomMember> selectMembersByRoomId(Long chatRoomId);
     List<MembersDTO> selectRoomMemberDTOs(Long roomId);
     int batchUpdateIsOnline(@Param("list") List<ChatRoomMember> members);

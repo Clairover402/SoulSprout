@@ -75,7 +75,7 @@ public class SearchServiceImpl implements SearchService {
                                 .map(user -> {
                                     UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    userDTO.setIdStr(user.getId().toString());
+                                    userDTO.setAuthorIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -119,7 +119,7 @@ public class SearchServiceImpl implements SearchService {
                     .map(user -> {
                         UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        dto.setIdStr(user.getId().toString());
+                        dto.setAuthorIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -195,7 +195,7 @@ public class SearchServiceImpl implements SearchService {
                                 .map(user -> {
                                     UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    userDTO.setIdStr(user.getId().toString());
+                                    userDTO.setAuthorIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -213,7 +213,7 @@ public class SearchServiceImpl implements SearchService {
                     .map(user -> {
                         UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        dto.setIdStr(user.getId().toString());
+                        dto.setAuthorIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -314,7 +314,7 @@ public class SearchServiceImpl implements SearchService {
                                 .map(user -> {
                                     UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    userDTO.setIdStr(user.getId().toString());
+                                    userDTO.setAuthorIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -373,7 +373,7 @@ public class SearchServiceImpl implements SearchService {
                     .map(user -> {
                         UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        dto.setIdStr(user.getId().toString());
+                        dto.setAuthorIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -463,7 +463,7 @@ public class SearchServiceImpl implements SearchService {
                                 .map(user -> {
                                     UserBackEndDTO userDTO = new UserBackEndDTO();
                                     BeanUtils.copyProperties(user, userDTO);
-                                    userDTO.setIdStr(user.getId().toString());
+                                    userDTO.setAuthorIdStr(user.getId().toString());
                                     return userDTO;
                                 }).collect(Collectors.toList());
                         dto.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
@@ -481,7 +481,7 @@ public class SearchServiceImpl implements SearchService {
                     .map(user -> {
                         UserBackEndDTO dto = new UserBackEndDTO();
                         BeanUtils.copyProperties(user, dto);
-                        dto.setIdStr(user.getId().toString());
+                        dto.setAuthorIdStr(user.getId().toString());
                         return dto;
                     }).collect(Collectors.toList());
             resultDTO.setUserDTOs(new PageDTO<>(userDTOList, users.getTotal(), users.getPages()));
