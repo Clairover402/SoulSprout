@@ -48,6 +48,8 @@ public class PageQuestionnaireVOForS {
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime expiredAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime createdAt;
     /**
      * 问卷是否作答 1: 已做答 0：未作答
      */
