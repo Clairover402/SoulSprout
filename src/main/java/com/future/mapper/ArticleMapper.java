@@ -36,6 +36,8 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int updateCollectionCount(@Param("articleId") Long articleId,
                               @Param("oldCount") Long oldCount,
                               @Param("newCount") long newCount);
+    @Update("UPDATE article SET views = views + 1 WHERE id = #{articleId}")
+    int incrementViews(@Param("articleId") Long articleId);
 
     /**
      * 搜索文章

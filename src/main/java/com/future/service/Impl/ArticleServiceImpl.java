@@ -697,19 +697,26 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         final String cacheKey = keyPrefix + articleId;
 
         try {
-            // 查询文章是否存在并更新浏览量（无论缓存是否命中）
-            Article article = articleMapper.selectById(articleId);
-            if (article == null) {
-                return Result.fail("文章不存在");
+            // 2. 独立更新浏览量（每次访问必执行，与缓存逻辑解耦）
+            int updateRows = articleMapper.incrementViews(articleId);
+            if (updateRows <= 0) {
+                // 更新失败时检查文章是否存在（避免缓存穿透）
+                Article article = articleMapper.selectById(articleId);
+                if (article == null) {
+                    return Result.fail("文章不存在");
+                }
             }
-            article.setViews(article.getViews() + 1);  // 浏览量+1
-            article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
-            articleMapper.updateById(article);         // 更新到数据库
-            cacheClient.delete(cacheKey);              // 清除缓存，确保下次查询获取最新数据
 
-            // 2. 定义统一的数据库查询逻辑（复用已查询的article对象）
+
+            // 3. 定义缓存未命中时的数据库查询逻辑（仅缓存失效时执行）
             Function<Long, Result> dbQuery = id -> {
-                // 设置标签ID（复用已查询的article对象，无需再次查库）
+                // 查询文章基本信息
+                Article article = articleMapper.selectById(id);
+                if (article == null) {
+                    return Result.fail("文章不存在");
+                }
+
+                // 设置标签ID列表
                 List<Long> tagIds = articleTagMapper.selectArticleTagIdsByArticleIds(Collections.singletonList(id))
                         .stream()
                         .map(ArticleTagVO::getTagId)
@@ -717,52 +724,52 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                         .collect(Collectors.toList());
                 article.setTagIds(tagIds);
 
-                // 关键点：设置authorIdStr
+                // 设置作者信息
+                User author = userMapper.selectById(article.getAuthorId());
+                article.setAuthorName(author != null ? author.getUsername() : "未知作者");
+                article.setAuthorIdStr(String.valueOf(article.getAuthorId()));
+
+                // 设置点赞/收藏状态（未登录用户默认false）
                 Long currentUserId = null;
                 try {
                     currentUserId = SecurityUtils.getCurrentUserId();
                 } catch (RuntimeException e) {
-                    // 用户未登录，不设置点赞和收藏状态
                     article.setIsLiked(false);
                     article.setIsCollected(false);
                 }
-
                 if (currentUserId != null) {
-                    int isLike = likeMapper.selectLikeOrNotByArticleId(article.getId(), currentUserId);
-                    article.setIsLiked(isLike > 0);
-                    int isCollected = likeMapper.selectCollectOrNotByArticleId(article.getId(), currentUserId);
-                    article.setIsCollected(isCollected > 0);
+                    article.setIsLiked(likeMapper.selectLikeOrNotByArticleId(id, currentUserId) > 0);
+                    article.setIsCollected(likeMapper.selectCollectOrNotByArticleId(id, currentUserId) > 0);
                 }
+
                 return Result.ok(article);
             };
 
-            // 3. 先尝试从缓存获取（包含逻辑过期处理）
-            Result cachedResult = cacheClient.queryWithLogicalExpire(
+            // 4. 缓存优先查询（先查缓存，未命中才执行dbQuery）
+            Result result = cacheClient.queryWithLogicalExpire(
                     keyPrefix,
                     articleId,
                     Result.class,
-                    dbQuery,  // 传入统一的查询逻辑
-                    30L,
+                    dbQuery,  // 缓存未命中时执行的数据库查询逻辑
+                    30L,      // 逻辑过期时间（30分钟）
                     TimeUnit.MINUTES
             );
-            if (cachedResult != null) return cachedResult;
 
-            // 4. 缓存未命中：手动执行数据库查询
-            Result dbResult = dbQuery.apply(articleId);  // 复用相同逻辑
-            if (dbResult == null) {
-                return Result.fail("文章不存在");
+            if (result == null) {
+                // 缓存未命中时，手动查询数据库并更新缓存
+                result = dbQuery.apply(articleId);
+                if (result != null && result.getData() != null) {
+                    // 将数据库查询结果存入缓存（设置逻辑过期）
+                    cacheClient.setWithLogicalExpire(cacheKey, result, 30L, TimeUnit.MINUTES);
+                }
             }
 
-            // 5. 将新结果写入缓存
-            cacheClient.setWithLogicalExpire(cacheKey, dbResult, 30L, TimeUnit.MINUTES);
-            return dbResult;
-
+            return result != null ? result : Result.fail("文章不存在");
         } catch (Exception e) {
             log.error("查询文章详情失败", e);
             return Result.fail("系统错误");
         }
     }
-
     @Override
     public Result getArticlesByAuthorIdAndTitle(IPage<Article> page, Long authorId, String title) {
         // 1. 校验标题参数
