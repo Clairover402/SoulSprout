@@ -909,6 +909,7 @@ public class IQuestionnaireServiceImpl extends ServiceImpl<QuestionnaireMapper, 
     public Result deleteById(Long id) {
         boolean b = removeById(id);
         stringRedisTemplate.delete(QUESTIONNAIRE_INFO_PREFIX + id);
+
         if(!b){
             return Result.fail("删除失败");
         }

@@ -62,7 +62,9 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                 Set<String> memberDTOs = userIds.stream()
                         .map(user -> {
                             try {
-                                return objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(user, roomId));
+                                MembersDTO membersDTO = roomMemberMapper.selectMemberDTO(user, roomId);
+                                membersDTO.setRole(roomMemberMapper.selectRoleNamesByUserId(user));
+                                return objectMapper.writeValueAsString(membersDTO);
                             } catch (JsonProcessingException e) {
                                 log.error("消息序列化失败" + e);
                                 return null;
@@ -112,7 +114,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                         .filter(Objects::nonNull)
                         .collect(Collectors.toList());
                 List<Long> userIds = memeberDTO.stream()
-                        .map(MembersDTO::getUserId)
+                        .map(dto -> Long.parseLong(dto.getUserId()))
                         .collect(Collectors.toList());
                 List<String> onlineKeys = userIds.stream()
                         .map(id -> RedisCacheConstants.USER_ONLINE_PREFIX + id)
@@ -127,8 +129,8 @@ public class ChatMemberServiceImpl implements ChatMemberService {
                     int isOnline = (statusStr != null && "1".equals(statusStr)) ? 1 : 0;
                     userIdToOnlineStatus.put(id, isOnline);
                 }
-                for (MembersDTO member: memeberDTO) {
-                    Long currentId= member.getUserId();
+                for (MembersDTO member : memeberDTO) {
+                    Long currentId = Long.valueOf(member.getUserId());
                     Integer isOnline = userIdToOnlineStatus.getOrDefault(currentId, 0);
                     member.setIsOnline(isOnline);
                 }
@@ -139,6 +141,10 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             List<MembersDTO> memberDTOs = roomMemberMapper.selectRoomMemberDTOs(roomId);
             if (memberDTOs.isEmpty()) {
                 return Result.ok(Collections.emptyList());
+            }
+            for(MembersDTO membersDTO:memberDTOs)
+            {
+               membersDTO.setRole(roomMemberMapper.selectRoleNamesByUserId(Long.valueOf(membersDTO.getUserId())));
             }
             //保存到redis中
             String chatMembersKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;
@@ -174,15 +180,12 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             }
             Long roomId = Long.valueOf(roomId1);
             ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
-            if(chatRoom1==null)
-            {
+            if (chatRoom1 == null) {
                 return Result.fail("聊天室不存在");
             }
             Long currentUserId = SecurityUtils.getCurrentUserId();
-            if(currentUserId!=null)
-            {
-                if(!currentUserId.equals(chatRoom1.getCreatedBy()))
-                {
+            if (currentUserId != null) {
+                if (!currentUserId.equals(chatRoom1.getCreatedBy())) {
                     return Result.fail("非群主没有权限邀请别人");
                 }
             }
@@ -248,7 +251,7 @@ public class ChatMemberServiceImpl implements ChatMemberService {
             stringRedisTemplate.expire(memberDTOKey, 1, TimeUnit.DAYS);
             //添加到班级
             Long classId = chatRoom1.getClassId();
-            roomMemberMapper.savaClassMember(userIds,classId);
+            roomMemberMapper.savaClassMember(userIds, classId);
             return Result.ok("成功添加" + newUserIds.size() + "名成员");
         } catch (Exception e) {
             log.error("添加聊天室成员失败", e);
@@ -258,60 +261,115 @@ public class ChatMemberServiceImpl implements ChatMemberService {
     }
 
     @Override
-    public Result removeRoomMember(String userId1, String roomId1) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean insertMember(Long roomId, Long userId) {
         try {
-            if (userId1 == null || userId1.trim().isEmpty()) {
-                return Result.fail("删除用户Id为空");
+            if (roomId == null) {
+                return false;
             }
-            if (roomId1 == null || roomId1.trim().isEmpty()) {
-                return Result.fail("房间号为空");
+            if (userId == null) {
+                return false;
             }
-            Long roomId = Long.valueOf(roomId1);
-            Long userId = Long.valueOf(userId1);
-            // 1. 校验权限（仅创建者可移除成员）
+            ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
+            if (chatRoom1 == null) {
+                return false;
+            }
+            // 2. 过滤已存在的成员
+            String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
+            Set<String> members = stringRedisTemplate.opsForSet().members(memberKey);
+            if (members == null) {
+                members = Collections.emptySet();
+            }
+            final List<Long> existingUserIds = new ArrayList<>();
+            // 先添加Redis中查询到的成员
+            existingUserIds.addAll(
+                    members.stream()
+                            .filter(Objects::nonNull)
+                            .map(Long::valueOf)
+                            .collect(Collectors.toList())
+            );
+            //如果redis未命中，查询数据库
+            if (existingUserIds.isEmpty()) {
+                List<Long> Ids = roomMemberMapper.selectUserIdByRoomId(roomId);
+                //存入redis
+                if (Ids != null && !Ids.isEmpty()) {
+                    existingUserIds.addAll(Ids);
+                    String[] array = Ids.stream()
+                            .map(String::valueOf)
+                            .toArray(String[]::new);
+                    stringRedisTemplate.opsForSet().add(memberKey, array);
+                    stringRedisTemplate.expire(memberKey, RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
+                }
+            }
+            if (existingUserIds.contains(userId)) {
+                return false;
+            }
+            // 3. 添加成员（默认离线状态）
+            roomMemberMapper.InsertMember(roomId, userId);
+            // 4. 更新缓存
+            stringRedisTemplate.opsForSet().add(memberKey, userId.toString());
+            stringRedisTemplate.expire(memberKey, 1, TimeUnit.DAYS);
+            String memberDTOKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;
+            String memberDTO = objectMapper.writeValueAsString(roomMemberMapper.selectMemberDTO(userId, roomId));
+            stringRedisTemplate.opsForSet().add(memberDTOKey, memberDTO);
+            stringRedisTemplate.expire(memberDTOKey, 1, TimeUnit.DAYS);
+            return true;
+        } catch (Exception e) {
+            log.error("添加聊天室成员失败", e);
+            throw new RuntimeException("添加聊天室成员失败：" + e.getMessage());
+        }
+    }
+
+    @Override
+    public boolean removeRoomMember(Long userId, Long roomId) {
+        try {
+            if (userId == null) {
+                return false;
+            }
+            if (roomId == null) {
+                return false;
+            }
+
             ChatRoom chatRoom = chatRoomMapper.selectById(roomId);
             if (chatRoom == null) {
-                return Result.fail("聊天室不存在");
+                return false;
             }
-            Long currentUserId = SecurityUtils.getCurrentUserId();
-            if (!currentUserId.equals(chatRoom.getCreatedBy()) && !currentUserId.equals(Long.valueOf(userId1))) {
-                return Result.fail("移除成员失败（仅群主移除或自己退出）");
+
+            // 校验成员是否在房间中
+            LambdaQueryWrapper<ChatRoomMember> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(ChatRoomMember::getChatRoomId, roomId)
+                    .eq(ChatRoomMember::getUserId, userId);
+            ChatRoomMember member = roomMemberMapper.selectOne(queryWrapper);
+            if (member == null) {
+                return false;
             }
-            // 2. 校验成员是否在房间中
-            if (currentUserId.equals(chatRoom.getCreatedBy()) || currentUserId.equals(Long.valueOf(userId1))) {
-                LambdaQueryWrapper<ChatRoomMember> queryWrapper = new LambdaQueryWrapper<>();
-                queryWrapper.eq(ChatRoomMember::getChatRoomId, roomId)
-                        .eq(ChatRoomMember::getUserId, userId);
-                ChatRoomMember member = roomMemberMapper.selectOne(queryWrapper);
-                if (member == null) {
-                    return Result.fail("该用户不在聊天室中");
-                }
-                // 4. 更新缓存
-                String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
-                stringRedisTemplate.opsForSet().remove(memberKey, userId.toString());
-                String memeberDTOKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;
-                MembersDTO memberDTO = roomMemberMapper.selectMemberDTO(userId, roomId);
-                if (memberDTO == null) {
-                    log.warn("未查询到用户{}在聊天室{}的DTO信息，无需删除DTO缓存", userId, roomId);
+            // 4. 更新缓存
+            String memberKey = RedisCacheConstants.CHAT_ROOM_MEMBERS_PREFIX + roomId;
+            stringRedisTemplate.opsForSet().remove(memberKey, userId.toString());
+            String memeberDTOKey = RedisCacheConstants.USER_CHAT_ROOMS_PREFIX + roomId;
+            MembersDTO memberDTO = roomMemberMapper.selectMemberDTO(userId, roomId);
+            if (memberDTO == null) {
+                log.warn("未查询到用户{}在聊天室{}的DTO信息，无需删除DTO缓存", userId, roomId);
+            } else {
+                // 序列化并判空
+                String memberstr = objectMapper.writeValueAsString(memberDTO);
+                if (memberstr == null || memberstr.isEmpty()) {
+                    log.warn("用户{}的DTO序列化结果为空，跳过删除", userId);
                 } else {
-                    // 序列化并判空
-                    String memberstr = objectMapper.writeValueAsString(memberDTO);
-                    if (memberstr == null || memberstr.isEmpty()) {
-                        log.warn("用户{}的DTO序列化结果为空，跳过删除", userId);
-                    } else {
-                        Long dtoRemoveCount = stringRedisTemplate.opsForSet().remove(memeberDTOKey, memberstr);
-                        log.info("删除聊天室{}成员DTO缓存，userId:{}，影响数量:{}", roomId, userId, dtoRemoveCount);
-                    }
+                    Long dtoRemoveCount = stringRedisTemplate.opsForSet().remove(memeberDTOKey, memberstr);
+                    log.info("删除聊天室{}成员DTO缓存，userId:{}，影响数量:{}", roomId, userId, dtoRemoveCount);
                 }
-                // 移除成员
-                roomMemberMapper.delete(queryWrapper);
-                return Result.ok("用户移除成功");
             }
-        } catch (Exception e) {
-            log.error("移除聊天室成员失败", e);
+            // 移除成员
+            roomMemberMapper.delete(queryWrapper);
+            return true;
+        }catch (Exception e)
+        {
+            log.error("移除聊天室失败");
+            throw new RuntimeException(e);
         }
-        return Result.fail("成员移除失败");
     }
+
 
     @Override
     public void updateUserOnlineStatus(Long userId, Integer isOnline) {

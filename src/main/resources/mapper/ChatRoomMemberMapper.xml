@@ -50,6 +50,21 @@
             )
         </foreach>
     </insert>
+    <insert id="InsertMember">
+        INSERT INTO chat_room_member (
+        chat_room_id,
+        user_id,
+        is_online,
+        joined_at
+        ) VALUES
+        (
+            #{roomId},
+            #{userId},
+            0,
+            NOW()
+        )
+
+    </insert>
     <!-- 6. 根据房间ID查询聊天室成员记录 -->
     <select id="selectMembersByRoomId" resultType="com.future.domain.ChatRoomMember">
         SELECT *
@@ -136,4 +151,11 @@
             values(#{id},#{classId},NOW())
         </foreach>
     </insert>
+    <!-- 查询某个用户的所有角色名称 -->
+    <select id="selectRoleNamesByUserId" resultType="string">
+        SELECT r.role_name
+        FROM user_role ur
+        INNER JOIN role r ON ur.role_id = r.id
+        WHERE ur.user_id = #{userId}
+    </select>
 </mapper>
