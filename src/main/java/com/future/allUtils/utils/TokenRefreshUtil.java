@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static com.future.allUtils.constants.RedisCacheConstants.*;
@@ -16,7 +18,6 @@ public class TokenRefreshUtil {
 
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
-
 
 
     /**

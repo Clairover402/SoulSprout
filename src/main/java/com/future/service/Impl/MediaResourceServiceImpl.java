@@ -49,7 +49,7 @@ import static com.future.allUtils.constants.RedisCacheConstants.CACHE_NORMAL_TTL
 @Service
 public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, MediaResource> implements MediaResourceService {
     // 缓存键前缀常量
-    private static final String CACHE_MEDIA_INFO_KEY = "media:info:";       // 单个媒体信息缓存键前缀
+    static final String CACHE_MEDIA_INFO_KEY = "media:info:";       // 单个媒体信息缓存键前缀
     private static final String CACHE_MEDIA_TYPE_KEY = "media:type:";     // 按类型分页缓存键前缀
     private static final String CACHE_MEDIA_USER_KEY = "media:user:";     // 按用户分页缓存键前缀
     private static final String CACHE_MEDIA_USER_TYPE_KEY = "media:user:type:"; // 按用户+类型分页缓存键前缀
