@@ -35,11 +35,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
-import static com.future.allUtils.constants.RedisCacheConstants.USER_INFO_PREFIX;
+
+import static com.future.allUtils.constants.RedisCacheConstants.*;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_TTL;
 import static com.future.allUtils.utils.RegexPatterns.*;
+import static com.future.service.Impl.MediaResourceServiceImpl.CACHE_MEDIA_INFO_KEY;
 
 
 @Slf4j
@@ -410,6 +411,7 @@ public class UserServiceImpl implements UserService {
                         article.getLikeCount(),
                         article.getLikeCount() + 1
                 );
+                cacheClient.deleteByPattern("article:detail:"+dto.getTargetId());
                 if (rows == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
@@ -438,7 +440,7 @@ public class UserServiceImpl implements UserService {
                         mediaResource.getLikeCount(),
                         mediaResource.getLikeCount() + 1
                 );
-
+                cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + mediaResource.getId());
 
             }else if ("心理知识".equals(dto.getTargetType())){
                 PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
@@ -448,8 +450,8 @@ public class UserServiceImpl implements UserService {
                 int rowP = psychologicalKnowledgeMapper.updateLikeCount( psychologicalKnowledge.getId(),
                         psychologicalKnowledge.getLikeCount(),
                         psychologicalKnowledge.getLikeCount() + 1);
+                cacheClient.deleteByPattern(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+psychologicalKnowledge.getId());
             }
-
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
             return Result.ok("点赞成功");
@@ -525,6 +527,7 @@ public class UserServiceImpl implements UserService {
                         article.getLikeCount(),
                         article.getLikeCount() - 1
                 );
+                cacheClient.deleteByPattern("article:detail:"+dto.getTargetId());
                 if (rows == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
@@ -559,6 +562,7 @@ public class UserServiceImpl implements UserService {
                         mediaResource.getLikeCount(),
                         mediaResource.getLikeCount() - 1
                 );
+                cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + mediaResource.getId());
             }else if ("心理知识".equals(dto.getTargetType())){
                 PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
                 if (psychologicalKnowledge == null) {
@@ -573,6 +577,7 @@ public class UserServiceImpl implements UserService {
                 if (rowP == 0) {
                     throw new RuntimeException("点赞数更新失败，请重试");
                 }
+                cacheClient.deleteByPattern(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+psychologicalKnowledge.getId());
             }
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:like:list:" + userId + ":*");
@@ -707,6 +712,7 @@ public class UserServiceImpl implements UserService {
                         Long authorId = psychologicalKnowledge.getAuthorId();
                         notificationService.sendMark(authorId, existingCollection.getTargetId(), "收藏了你的心理知识");
                     }
+
                 }else if (existingCollection.getTargetType().equals("媒体资源"))
                 {
                     MediaResource mediaResource = mediaResourceMapper.selectById(existingCollection.getTargetId());
@@ -767,7 +773,7 @@ public class UserServiceImpl implements UserService {
                 if (row == 0){
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
-
+                cacheClient.deleteByPattern("article:detail:"+dto.getTargetId());
             }else if ("媒体资源".equals(value.getTargetTypeName())){
                 MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
                 if (mediaResource == null){
@@ -780,6 +786,7 @@ public class UserServiceImpl implements UserService {
                 if (row == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+                cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + mediaResource.getId());
             }else if ("心理知识".equals(value.getTargetTypeName())){
                 PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
                 if (psychologicalKnowledge == null){
@@ -791,6 +798,7 @@ public class UserServiceImpl implements UserService {
                 if (row == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+                cacheClient.deleteByPattern(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+psychologicalKnowledge.getId());
             }
         } catch (DuplicateKeyException e) {
             // 并发导致的异常，返回友好提示并重新抛出异常
@@ -872,6 +880,7 @@ public class UserServiceImpl implements UserService {
                 if (rows == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+                cacheClient.deleteByPattern("article:detail:"+dto.getTargetId());
             }else if ("媒体资源".equals(dto.getTargetType())){
                 MediaResource mediaResource = mediaResourceMapper.selectById(dto.getTargetId());
                 if (mediaResource == null) {
@@ -887,6 +896,7 @@ public class UserServiceImpl implements UserService {
                 if (rows == 0) {
                     throw new RuntimeException("收藏数更新失败，请重试");
                 }
+                cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + mediaResource.getId());
             }else if ("心理知识".equals(dto.getTargetType())){
                 PsychologicalKnowledge psychologicalKnowledge = psychologicalKnowledgeMapper.selectById(dto.getTargetId());
                 if (psychologicalKnowledge == null) {
@@ -898,6 +908,7 @@ public class UserServiceImpl implements UserService {
                 int rows = psychologicalKnowledgeMapper.updateCollectionCount(dto.getTargetId(),
                         psychologicalKnowledge.getLikeCount(),
                         psychologicalKnowledge.getLikeCount()-1);
+                cacheClient.deleteByPattern(PSYCHOLOGICAL_KNOWLEDGE_PREFIX+psychologicalKnowledge.getId());
             }
             cacheClient.deleteByPattern("user:info:vo" + userId);
             cacheClient.deleteByPattern("user:collection:list:" + userId + ":*");
