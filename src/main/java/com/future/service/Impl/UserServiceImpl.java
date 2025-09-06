@@ -1286,6 +1286,14 @@ public class UserServiceImpl implements UserService {
                     collectionCount = media.getCollectionCount();
                 }
                 break;
+            case 4: // 评论
+                Comment comment = commentMapper.selectById(targetId);
+                if (comment == null) {
+                    isExists = false;
+                } else {
+                    likeCount = comment.getLikeCount();
+                }
+                break;
             default:
                 return Result.fail("无效的目标类型");
         }
