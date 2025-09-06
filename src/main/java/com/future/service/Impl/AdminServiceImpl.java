@@ -247,10 +247,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("个人介绍不能超过500个字符");
         }
 
-        // 9.4 头像URL校验
-        if (student.getAvatar() != null && student.getAvatar().length() > 200) {
-            return Result.fail("头像URL不能超过200个字符");
-        }
 
         // 9.5 邮箱格式校验
         if (student.getEmail() != null && !student.getEmail().trim().isEmpty()) {
@@ -447,10 +443,6 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("个人介绍不能超过500个字符");
         }
 
-        // 3.4 头像URL校验
-        if (user.getAvatar() != null && user.getAvatar().length() > 200) {
-            return Result.fail("头像URL不能超过200个字符");
-        }
 
         // 3.5 邮箱格式校验
         if (user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
