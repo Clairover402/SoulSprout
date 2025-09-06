@@ -35,5 +35,5 @@ public interface UserService {
 
     Result getTotalCountReceived(Long userId);
 
-    Result checkTargetType(Long targetId, Long targetTypeId);
+    Result checkTargetType(Long targetId, Integer targetTypeId);
 }

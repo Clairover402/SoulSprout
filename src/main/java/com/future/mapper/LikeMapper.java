@@ -34,9 +34,9 @@ public interface LikeMapper extends BaseMapper<Like> {
     int selectLikeOrNotByTargetIdAndType(@Param("targetId") Long targetId, @Param("userId") Long userId, @Param("targetType") String targetType);
 
     @Select("SELECT count(*) FROM `like` "+
-            "WHERE target_id = #{articleId} " +
+            "WHERE target_id = #{targetId} " +
             "and user_id=#{userId} " +
-            "and target_type='文章'")
+            "and target_type=#{targetType}")
     int selectLikeOrNotByArticleId(Long articleId, Long userId);
 
     @Select("SELECT count(*) FROM collection " +

@@ -1241,7 +1241,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public Result checkTargetType(Long targetId, Long targetTypeId) {
+    public Result checkTargetType(Long targetId, Integer targetTypeId) {
         // 参数校验
         if (targetId == null) {
             return Result.fail("目标ID不能为空");
@@ -1250,7 +1250,8 @@ public class UserServiceImpl implements UserService {
             return Result.fail("目标类型ID不能为空");
         }
 
-        TargetTypeEnum targetType = TargetTypeEnum.getTargetTypeById(Math.toIntExact(targetTypeId));
+        TargetTypeEnum targetType = TargetTypeEnum.getTargetTypeById(targetTypeId);
+        System.out.println(targetType);
         String targetTypeName = targetType.getTargetTypeName();
         // 检查目标是否存在及获取点赞数和收藏数
         Long likeCount = 0L;
@@ -1292,6 +1293,7 @@ public class UserServiceImpl implements UserService {
                     isExists = false;
                 } else {
                     likeCount = comment.getLikeCount();
+                    collectionCount = 0L;
                 }
                 break;
             default:
@@ -1310,12 +1312,10 @@ public class UserServiceImpl implements UserService {
         int isLike = likeMapper.selectLikeOrNotByTargetIdAndType(targetId, userId, targetTypeName);
         checkIsLikeVO.setLikeCount(likeCount);
         checkIsLikeVO.setLiked(isLike == 1);
-
         // 查询是否收藏
         int isCollected = collectionMapper.selectCollectOrNotByTargetIdAndType(targetId, userId, targetTypeName);
         checkIsLikeVO.setCollectionCount(collectionCount);
         checkIsLikeVO.setCollected(isCollected == 1);
-
         return Result.ok(checkIsLikeVO);
     }
 }

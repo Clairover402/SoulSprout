@@ -155,7 +155,7 @@ public class UserController {
 
     @ApiOperation("按类型检查是否被点赞收藏过")
     @PostMapping("/check/{targetTypeId}/{targetId}")
-    public Result checkTargetType(@PathVariable Long targetId, @PathVariable Long targetTypeId) {
+    public Result checkTargetType(@PathVariable Long targetId, @PathVariable Integer targetTypeId) {
         return userService.checkTargetType(targetId, targetTypeId);
     }
 }
