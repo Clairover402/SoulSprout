@@ -1,5 +1,7 @@
 package com.future.handler;
 
+import com.future.exception.BusinessException;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
@@ -16,7 +18,7 @@ public class CustomAsyncExceptionHandler implements AsyncUncaughtExceptionHandle
     private static final Logger logger = LoggerFactory.getLogger(CustomAsyncExceptionHandler.class);
 
     @Override
-    public void handleUncaughtException(Throwable throwable, Method method, Object... params) {
+    public void handleUncaughtException(@NotNull Throwable throwable, @NotNull Method method, @NotNull Object... params) {
         try {
             // 1. 构建异常详情信息
             String errorMsg = buildErrorMessage(throwable, method, params);
@@ -71,6 +73,15 @@ public class CustomAsyncExceptionHandler implements AsyncUncaughtExceptionHandle
         // 处理数据库异常
         else if (throwable.getMessage().contains("Database error")) {
             logger.warn("异步任务发生数据库异常，可能是连接问题");
+        }
+        // 处理业务异常
+        else if (throwable instanceof BusinessException) {
+            logger.warn("异步任务发生业务异常：" + throwable.getMessage());
+        } else if (throwable instanceof RuntimeException) {
+            logger.warn("异步任务发生运行时异常：" + throwable.getMessage());
+        }
+        if(throwable instanceof IllegalArgumentException){
+            logger.warn("异步任务发生非法参数异常：" + throwable.getMessage());
         }
         // 其他异常类型...
     }

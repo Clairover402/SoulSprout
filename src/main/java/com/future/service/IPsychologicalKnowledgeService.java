@@ -5,9 +5,6 @@ import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
-import org.springframework.stereotype.Service;
-
-import java.util.concurrent.CompletableFuture;
 
 
 
