@@ -5,6 +5,11 @@ import com.future.domain.DTO.PsychologicalKnowledgeDTO;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
 import com.future.domain.query.PsyKnowledgeQuery;
+import org.springframework.stereotype.Service;
+
+import java.util.concurrent.CompletableFuture;
+
+
 
 public interface IPsychologicalKnowledgeService extends IService<PsychologicalKnowledge> {
     Result saveKnowledge(PsychologicalKnowledgeDTO knowledge);
@@ -19,6 +24,6 @@ public interface IPsychologicalKnowledgeService extends IService<PsychologicalKn
     Result getMyKnowledge(Integer pageNum,Integer pageSize,String title);
 
     Result PsyKnowledge(String type);
-
+    void updateViews(Long id,int oldViews);
 
 }

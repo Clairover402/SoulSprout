@@ -2,35 +2,33 @@ package com.future.service.Impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.codec.Base64;
+import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.ObjectUtil;
-
+import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.json.JSONUtil;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 import com.future.allUtils.utils.CacheClient;
-
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PsychologicalKnowledgeDTO;
-import com.future.domain.LoginUserDetails;
 import com.future.domain.PsychologicalKnowledge;
 import com.future.domain.Result;
-import com.future.domain.User;
 import com.future.domain.query.PsyKnowledgeQuery;
-
 import com.future.domain.vo.PsyKnowledgeVO;
 import com.future.mapper.PsychologicalKnowledgeMapper;
-import com.future.mapper.UserMapper;
 import com.future.service.IPsychologicalKnowledgeService;
 
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -51,6 +49,9 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
      private StringRedisTemplate stringRedisTemplate;
      @Resource
      private CacheClient cacheClient;
+
+
+     private final String PSYCHOLOGICAL_KNOWLEDGE_LOCK_PREFIX = "psycho:knowledge:lock:";
 
     @Override
     public Result saveKnowledge(PsychologicalKnowledgeDTO knowledgeDTO) {
@@ -108,8 +109,8 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
         Long currentUserId =0L;
         try {
             currentUserId = SecurityUtils.getCurrentUserId();
-        } catch (Exception e) {
-            log.info("用户未登录");
+        } catch (RuntimeException e) {
+             log.info("用户未登录");
         }
 
 
@@ -135,32 +136,85 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
             }else {
                 //从数据库中查
                 knowledge = baseMapper.selectKnowledge(id);
+                log.info("从数据库中查询浏览量");
                 stringRedisTemplate.opsForZSet().add(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(knowledge.getId()),knowledge.getViews());
             }
         }
 
         //UV逻辑 : 统一用户一天内多次访问只算做一次
         //1.判断用户是否访问过
+       //开启单独的线程去跟新数据库
         if(currentUserId != 0L){
-            String visit = stringRedisTemplate.opsForValue().get(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX +knowledge.getId()+"_"+currentUserId);
-            //24小时内没有访问过 ： 更新数据库
-            if(ObjectUtil.isNull(visit)){
-                //更新数据库
-                UpdateWrapper<PsychologicalKnowledge> updateWrapper = new UpdateWrapper<>();
-                updateWrapper.eq("id",id);
-                updateWrapper.setSql("views= views+1");
-                //记录一天
-                stringRedisTemplate.opsForValue().setIfAbsent(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX+knowledge.getId()+"_"+currentUserId,String.valueOf(true),1L, TimeUnit.DAYS);
+            Boolean visit = stringRedisTemplate.opsForValue().setIfAbsent(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX +knowledge.getId()+":"+currentUserId,"true",1L,TimeUnit.DAYS);
 
-                int update = baseMapper.update(new PsychologicalKnowledge().setViews(knowledge.getViews()).setId(knowledge.getId()), updateWrapper);
-                if(update<0){
-                    return Result.fail("浏览量更新失败");
-                }
-                stringRedisTemplate.opsForZSet().incrementScore(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(knowledge.getId()),1);
+            //24小时内没有访问过 ： 更新数据库
+            if(BooleanUtil.isTrue(visit)) {
+                //更新数据库
+                ApplicationContext applicationContext = SpringUtil.getApplicationContext();
+                IPsychologicalKnowledgeService proxy = applicationContext.getBean(IPsychologicalKnowledgeService.class);
+                proxy.updateViews(id, knowledge.getViews());
+
             }
         }
         log.info("knowledge :{}",knowledge);
+        log.info("主线程结束了");
         return Result.ok(knowledge.setContent(Base64.decodeStr(knowledge.getContent())));
+    }
+    /**
+     *  异步更新浏览量
+     *  @param id 文章id
+     *  @param oldViews 旧的浏览量
+     */
+    @Async
+    public void updateViews(Long id,int oldViews){
+        log.info("异步更新浏览量");
+        //key
+        String key = PSYCHOLOGICAL_KNOWLEDGE_LOCK_PREFIX+id;
+        //1.获取锁
+        int maxRetries = 3 ;
+        int retryCount = 0;
+        while(retryCount < maxRetries) {
+            if (tryLock(key)) {
+                break;
+            }
+            retryCount++;
+            try {
+                Thread.sleep(100); // 等待一段时间后重试
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if(retryCount >= maxRetries) {
+            throw new RuntimeException("更新浏览量失败");
+        }
+
+        //2.更新数据库
+        LambdaUpdateWrapper<PsychologicalKnowledge> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(PsychologicalKnowledge::getId,id).set(PsychologicalKnowledge::getViews,oldViews+1);
+        update(updateWrapper);
+
+        stringRedisTemplate.opsForZSet().incrementScore(PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX, String.valueOf(id),1);
+        //3.释放锁
+        unlock(key);
+
+    }
+
+
+    /**
+     *  尝试获取锁
+     *  @param key 锁的key  , 锁存在时间 ： 10 秒
+     *  @return 是否获取成功
+     */
+    private boolean tryLock(String key){
+        Boolean flag = stringRedisTemplate.opsForValue().setIfAbsent(PSYCHOLOGICAL_KNOWLEDGE_LOCK_PREFIX+key, "1", 10, TimeUnit.SECONDS);
+        return BooleanUtil.isTrue(flag);
+    }
+    /**
+     *  释放锁
+     *  @param key 锁的key
+     */
+    private void unlock(String key){
+        stringRedisTemplate.delete(PSYCHOLOGICAL_KNOWLEDGE_LOCK_PREFIX+key);
     }
 
     @Override
@@ -238,6 +292,7 @@ public class IPsychologicalKnowledgeServiceImpl extends ServiceImpl<Psychologica
      *  @param type 类型
      *  @return 心理知识
      */
+    @Override
     public Result PsyKnowledge(String type){
         if(type == null || type.isEmpty()){
             return Result.fail("类型不能为空");
