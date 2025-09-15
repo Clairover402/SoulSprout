@@ -60,4 +60,9 @@ public class CodeConstants {
      */
     public static final Integer PROJECT_ALREADY_COLLECTED = 60061; // 已经收藏
     public static final Integer PROJECT_NOT_COLLECTED = 60062; // 未收藏
+
+    /**
+     * 浏览量更新失败
+     */
+    public static final Integer PROJECT_VIEWS_UPDATE_ERROR = 60071;
 }
