@@ -148,14 +148,11 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         }
 
         // 2. 缓存未命中，查数据库
-        Page<MediaResource> page = new Page<>(pageNum, pageSize);
-        QueryWrapper<MediaResource> wrapper = new QueryWrapper<>();
-        wrapper.eq("is_approved", 0)
-                .orderByAsc("created_at"); // 按上传时间升序，先上传的先审核
-        Page<MediaResource> resultPage = this.page(page, wrapper);
+        Page<MediaResourceVO> page = new Page<>(pageNum, pageSize);
+        Page<MediaResourceVO> voPage
+                = mediaResourceMapper.selectPendingMediaResources(page);
 
-        // 3. 转换为VO并写入缓存（缓存时间10分钟，随机偏移）
-        IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        // 3. 写入缓存（缓存时间10分钟，随机偏移）
         if (voPage != null && voPage.getRecords() != null) {
             log.info("缓存写入成功，键：{}", cacheKey);
             long randomTime = cacheClient.randomObjectTimes(600L); // 10分钟+随机偏移

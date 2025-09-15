@@ -40,4 +40,6 @@ public interface MediaResourceMapper extends BaseMapper<MediaResource> {
             " ) " +
             "ORDER BY created_at DESC")
     Page<MediaResource> receptionSearchMediaResources(Page<MediaResource> page, @Param("keyword") String keyword);
+
+    Page<MediaResourceVO> selectPendingMediaResources(Page<MediaResourceVO> page);
 }

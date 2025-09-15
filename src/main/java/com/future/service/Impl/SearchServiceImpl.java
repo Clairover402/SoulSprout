@@ -3,6 +3,7 @@ package com.future.service.Impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.utils.CacheClient;
+import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
 import com.future.domain.vo.MediaResourceVO;
@@ -584,6 +585,29 @@ public class SearchServiceImpl implements SearchService {
             cacheClient.setWithLogicalExpire(cacheKey, resultDTO, 30L, TimeUnit.MINUTES);
         }
 
+        return resultDTO;
+    }
+
+    @Override
+    public SearchResultDTO teacherSearch(SearchDTO searchDTO) {
+        // 分页参数校验
+        if (searchDTO.getPageNum() == null || searchDTO.getPageNum() <= 0) {
+            searchDTO.setPageNum(1);
+        }
+        if (searchDTO.getPageSize() == null || searchDTO.getPageSize() <= 0) {
+            searchDTO.setPageSize(10);
+        }
+        
+        SearchResultDTO resultDTO = new SearchResultDTO();
+        Page<UserBackEndDTO> page = new Page<>(searchDTO.getPageNum(), searchDTO.getPageSize());
+        
+        // 查询数据库获取学生列表
+        Long teacherId = SecurityUtils.getCurrentUserId();
+        Page<UserBackEndDTO> students = userMapper.selectMyClassStudent(page, searchDTO.getKeyword(), teacherId);
+        
+        // 封装结果
+        resultDTO.setUserDTOs(new PageDTO<>(students.getRecords(), students.getTotal(), students.getPages()));
+        
         return resultDTO;
     }
 }

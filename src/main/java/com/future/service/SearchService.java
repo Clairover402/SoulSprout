@@ -7,4 +7,7 @@ public interface SearchService {
     SearchResultDTO receptionSearch(SearchDTO searchDTO);
 
     SearchResultDTO backgroundSearch(SearchDTO searchDTO);
+
+    SearchResultDTO teacherSearch(SearchDTO searchDTO);
+
 }

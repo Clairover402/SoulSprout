@@ -23,4 +23,27 @@
         left join user u on mr.uploader_id=u.id
         where mr.id=#{id}
     </select>
+    <select id="selectPendingMediaResources" resultType="com.future.domain.vo.MediaResourceVO">
+        select
+        mr.id,
+        mr.title,
+        mr.content,
+        mr.views,
+        mr.like_count,
+        mr.collection_count,
+        mr.download_count,
+
+        mr.file_name as fileName,
+        mr.file_path as filePath,
+        mr.file_type as fileType,
+
+        mr.created_at as createdAt,
+        mr.uploader_id as uploaderId,
+        u.username,
+        u.avatar
+        from media_resource mr
+        left join user u on mr.uploader_id=u.id
+        where mr.is_approved=0
+        order by mr.created_at desc
+    </select>
 </mapper>

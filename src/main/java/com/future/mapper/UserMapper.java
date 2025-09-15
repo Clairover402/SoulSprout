@@ -3,6 +3,7 @@ package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.future.domain.DTO.UserBackEndDTO;
 import com.future.domain.User;
 import io.swagger.models.auth.In;
 import org.apache.ibatis.annotations.Mapper;
@@ -38,6 +39,9 @@ public interface UserMapper extends BaseMapper<User>{
             "     OR email LIKE CONCAT('%', #{keyword}, '%')) " +
             "ORDER BY created_at DESC")
     Page<User> backgroundSearchUsers(Page<User> page, @Param("keyword") String keyword);
+
+
+    Page<UserBackEndDTO> selectMyClassStudent(Page<UserBackEndDTO> page, String keyword,Long teacherId);
 }
 
 
