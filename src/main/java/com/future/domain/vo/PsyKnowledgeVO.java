@@ -18,6 +18,9 @@ public class PsyKnowledgeVO {
     private String title;
     private String content;
     private Integer views;
+    private Integer likeCount;
+    private Integer commentCount;
+    private Integer collectionCount;
     private String tag;
     private String source;
     private String knowledgeType;
