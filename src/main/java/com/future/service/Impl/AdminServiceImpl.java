@@ -82,11 +82,13 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
 
         // 2. 验证该班级是否属于当前教师任教
         Long classIdByUserId = getClassIdByUserId(currentUserId);
+        if (classIdByUserId ==  null){
+            return Result.fail("无权访问其他班级学生信息");
+        }
         if (!classIdByUserId.equals(classId)) {
             return Result.fail( "无权访问其他班级学生信息");
         }
 
-        // 3. 执行分页查询（仿照getAllUsers实现）
         // 3. 执行分页查询（连表user_role筛选学生角色）
         try {
             Page<User> page = new Page<>(pageNum, pageSize);
@@ -99,7 +101,26 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                                     " AND uc.class_id = " + classId)  // 指定班级ID
                     .orderByAsc(User::getId));
 
-            return Result.ok(studentPage);
+            // 4. 使用 Hutool BeanUtil 批量转换 User -> UserBackEndDTO
+            List<UserBackEndDTO> dtoList = studentPage.getRecords().stream()
+                    .map(user -> {
+                        // 核心：拷贝属性(支持同名属性自动映射)
+                        UserBackEndDTO dto = BeanUtil.copyProperties(user, UserBackEndDTO.class);
+                        // 特殊处理：属性名不一致则需要手动补充
+                        dto.setAuthorIdStr(String.valueOf(user.getId()));
+                        return dto;
+                    })
+                    .collect(Collectors.toList());
+
+            // 5. 构建 DTO 分页对象（保留原分页信息）
+            Page<UserBackEndDTO> dtoPage = new Page<>();
+            dtoPage.setRecords(dtoList);       // 转换后的DTO列表
+            dtoPage.setTotal(studentPage.getTotal()); // 总记录数
+            dtoPage.setCurrent(studentPage.getCurrent()); // 当前页码
+            dtoPage.setSize(studentPage.getSize());     // 每页条数
+            dtoPage.setPages(studentPage.getPages());   // 总页数
+
+            return Result.ok(dtoPage);
         } catch (Exception e) {
             log.error("查询班级学生失败", e);
             return Result.fail("查询学生信息失败");
