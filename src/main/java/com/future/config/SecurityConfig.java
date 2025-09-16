@@ -63,7 +63,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/accountLogin",
                         "/emailLogin",
                         "/register",
-                        "/sendCode"
+                        "/sendCode",
+                        "/forgetPassword"
 
                 ).anonymous()
 

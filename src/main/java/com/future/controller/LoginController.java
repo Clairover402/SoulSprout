@@ -1,5 +1,6 @@
 package com.future.controller;
 
+import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.Result;
 
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import sun.security.util.Password;
 
 @RestController
 public class LoginController {
@@ -34,6 +36,12 @@ public class LoginController {
     @GetMapping("logout")
     public Result logout() {
         return loginService.logout();
+    }
+
+    @ApiOperation("忘记密码")
+    @PostMapping("forgetPassword")
+    public Result forgetPassword(@RequestBody PasswordDTO user) {
+        return loginService.forgetPassword(user);
     }
 }
 

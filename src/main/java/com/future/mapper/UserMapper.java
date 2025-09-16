@@ -5,10 +5,10 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.domain.DTO.UserBackEndDTO;
 import com.future.domain.User;
-import io.swagger.models.auth.In;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -42,6 +42,7 @@ public interface UserMapper extends BaseMapper<User>{
 
 
     Page<UserBackEndDTO> selectMyClassStudent(Page<UserBackEndDTO> page, String keyword,Long teacherId);
+
 }
 
 

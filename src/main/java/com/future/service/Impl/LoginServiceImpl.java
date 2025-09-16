@@ -1,13 +1,17 @@
 package com.future.service.Impl;
 
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.future.allUtils.utils.JwtUtil;
+import com.future.allUtils.utils.RegexPatterns;
+import com.future.domain.DTO.PasswordDTO;
 import com.future.domain.DTO.UserLoginDTO;
 import com.future.domain.LoginUserDetails;
 import com.future.domain.Result;
-import com.future.exception.EmailNotRegisteredException;
+import com.future.domain.User;
+import com.future.mapper.UserMapper;
 import com.future.service.LoginService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -18,14 +22,16 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import static com.future.allUtils.constants.RedisCacheConstants.*;
+import static com.future.allUtils.utils.RegexPatterns.EMAIL_REGEX;
 
 /**
  * 登录服务实现类
@@ -50,6 +56,11 @@ public class LoginServiceImpl implements LoginService {
 
     @Autowired
     private AuthenticationManager authenticationManager;
+
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     @Override
     public Result accountLogin(UserLoginDTO user) {
@@ -137,5 +148,44 @@ public class LoginServiceImpl implements LoginService {
         stringRedisTemplate.delete(LOGIN_TOKEN_PREFIX + id);
         stringRedisTemplate.delete(USER_INFO_PREFIX + id);
         return Result.ok("退出成功");
+    }
+
+    @Override
+    public Result forgetPassword(PasswordDTO dto) {
+        //1.校验邮箱格式
+        if(!StringUtils.hasText(dto.getEmail())){
+            return Result.fail("邮箱不能为空");
+        }
+        if(!StringUtils.hasText(dto.getCaptcha())){
+            return Result.fail("验证码错误");
+        }
+        if (!dto.getEmail().matches(EMAIL_REGEX)){
+            System.out.println(dto.getEmail()+"666");
+            return Result.fail("邮箱格式有误");
+        }
+
+        String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + dto.getEmail());
+        if(!StringUtils.hasText(captcha)){
+            return Result.fail("验证码不存在或已过期");
+        }
+
+        if(!captcha.equals(dto.getCaptcha())){
+            return Result.fail("验证码错误");
+        }
+        //2.校验新密码格式
+        if (!dto.getNewPassword().matches(RegexPatterns.PASSWORD_REGEX)){
+            return Result.fail("密码格式有误,应为8-20位，包含大小写字母、数字和特殊符号（!@#$%^&*）" );
+        }
+
+        LambdaQueryWrapper<User> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(User::getEmail,dto.getEmail());
+        User user = userMapper.selectOne(lqw);
+        user.setPassword(bCryptPasswordEncoder.encode(dto.getNewPassword()));
+        int i = userMapper.updateById(user);
+        if(i == 0){
+            return Result.fail("修改失败,请重试");
+        }
+
+        return Result.ok();
     }
 }
