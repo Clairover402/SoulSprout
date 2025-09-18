@@ -444,6 +444,9 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移避免雪崩）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        for (MediaResourceVO vo : voPage.getRecords()){
+            vo.setUploaderIdStr(String.valueOf(vo.getUploaderId()));
+        }
         if (voPage != null && voPage.getRecords() != null) {
             log.info("缓存写入成功，键：{}", cacheKey);
             long randomTime = cacheClient.randomObjectTimes(1800L); // 30分钟+1-10秒随机
