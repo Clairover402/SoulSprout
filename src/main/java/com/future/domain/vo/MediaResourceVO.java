@@ -24,6 +24,7 @@ public class MediaResourceVO {
 
     //作者信息
     private Long uploaderId;
+    private String uploaderIdStr;
     private String username;
     private String avatar;
 
