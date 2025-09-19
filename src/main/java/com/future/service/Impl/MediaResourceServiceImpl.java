@@ -402,6 +402,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 返回VO
         MediaResourceVO vo = convertToVO(media);
+        vo.setUploaderIdStr(String.valueOf(media.getUploaderId()));
         return Result.ok(vo);
     }
 
