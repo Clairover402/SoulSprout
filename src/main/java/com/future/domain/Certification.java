@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import jdk.nashorn.internal.ir.annotations.Ignore;
+import kotlin.jvm.Transient;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -27,6 +29,10 @@ public class Certification {
      */
     @TableField("user_id")
     private Long userId;
+
+    //非数据库字段
+    @TableField(exist=false)
+    private String userIdStr;
 
     /**
      * 申请的角色（心理医生/教师）
