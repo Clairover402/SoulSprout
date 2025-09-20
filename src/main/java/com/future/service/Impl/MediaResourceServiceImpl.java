@@ -53,6 +53,8 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     private static final String CACHE_MEDIA_TYPE_KEY = "media:type:";     // 按类型分页缓存键前缀
     private static final String CACHE_MEDIA_USER_KEY = "media:user:";     // 按用户分页缓存键前缀
     private static final String CACHE_MEDIA_USER_TYPE_KEY = "media:user:type:"; // 按用户+类型分页缓存键前缀
+    private static final String CACHE_MEDIA_PENDING_KEY = "media:pending:";
+
 
     @Autowired
     private MinioClient minioClient;
@@ -109,6 +111,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         }
 
         // 缓存更新策略：删除相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_PENDING_KEY + "*");
         cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
         cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + media.getFileType() + ":*"); // 类型分页缓存
         cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + media.getUploaderId() + ":*"); // 用户分页缓存
