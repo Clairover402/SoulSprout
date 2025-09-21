@@ -53,6 +53,8 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
     private static final String CACHE_MEDIA_TYPE_KEY = "media:type:";     // 按类型分页缓存键前缀
     private static final String CACHE_MEDIA_USER_KEY = "media:user:";     // 按用户分页缓存键前缀
     private static final String CACHE_MEDIA_USER_TYPE_KEY = "media:user:type:"; // 按用户+类型分页缓存键前缀
+    private static final String CACHE_MEDIA_PENDING_KEY = "media:pending:";
+
 
     @Autowired
     private MinioClient minioClient;
@@ -109,6 +111,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
         }
 
         // 缓存更新策略：删除相关缓存
+        cacheClient.deleteByPattern(CACHE_MEDIA_PENDING_KEY + "*");
         cacheClient.deleteByPattern(CACHE_MEDIA_INFO_KEY + id); // 单个资源缓存
         cacheClient.deleteByPattern(CACHE_MEDIA_TYPE_KEY + media.getFileType() + ":*"); // 类型分页缓存
         cacheClient.deleteByPattern(CACHE_MEDIA_USER_KEY + media.getUploaderId() + ":*"); // 用户分页缓存
@@ -402,6 +405,7 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 返回VO
         MediaResourceVO vo = convertToVO(media);
+        vo.setUploaderIdStr(String.valueOf(media.getUploaderId()));
         return Result.ok(vo);
     }
 
@@ -444,6 +448,9 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移避免雪崩）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        for (MediaResourceVO vo : voPage.getRecords()){
+            vo.setUploaderIdStr(String.valueOf(vo.getUploaderId()));
+        }
         if (voPage != null && voPage.getRecords() != null) {
             log.info("缓存写入成功，键：{}", cacheKey);
             long randomTime = cacheClient.randomObjectTimes(1800L); // 30分钟+1-10秒随机
@@ -498,6 +505,10 @@ public class MediaResourceServiceImpl extends ServiceImpl<MediaResourceMapper, M
 
         // 3. 转换为VO并写入缓存（缓存时间30分钟，随机偏移）
         IPage<MediaResourceVO> voPage = resultPage.convert(this::convertToVO);
+        for (MediaResourceVO vo : voPage.getRecords()) {
+           vo.setUploaderIdStr(String.valueOf(vo.getUploaderId()));
+        }
+
         if (voPage != null && voPage.getRecords() != null) {
             log.info("缓存写入成功，键：{}", cacheKey);
             long randomTime = cacheClient.randomObjectTimes(1800L);
