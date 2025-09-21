@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.future.domain.AnswerSheet;
 import com.future.domain.query.AnswerSheetQuery;
 import com.future.domain.vo.AnswerSheetVO;
+import com.future.domain.vo.AnswerSheetVOForSuggestion;
 import com.future.domain.vo.GetAnswerSheetVO;
 import com.future.domain.vo.SAnswerSheetVo;
 import org.apache.ibatis.annotations.Mapper;
@@ -34,6 +35,9 @@ public interface AnswerSheetMapper extends BaseMapper<AnswerSheet> {
      * @return
      */
     GetAnswerSheetVO getAnswerSheet(@Param("questionnaire_id") Long qId,@Param("userId") Long userId);
+
+
+    List<AnswerSheetVOForSuggestion> getallAnswerSheetById(@Param("user_id") Long userId);
 
 
 

@@ -72,7 +72,7 @@
             q.description,
             qr.total_num,
             qr.answered_num,
-            qr.score as totalScore,
+            q.total_score as totalScore,
             q.start_at,
             q.expired_at
         from questionnaire_response qr
