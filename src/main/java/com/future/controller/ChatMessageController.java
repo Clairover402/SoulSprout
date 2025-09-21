@@ -57,5 +57,13 @@ public class ChatMessageController {
     public Result clearUnReadCount( @RequestParam String roomId) {
         return messageService.clearUnReadCount(roomId);
     }
+    /**
+     * 删除单条聊天记录
+     */
+    @DeleteMapping("/delect-message")
+    public Result deleteChatMessage(@RequestParam("chatmessageId")String chatmessageId)
+    {
+        return messageService.deleteChatMessage(chatmessageId);
+    }
 
 }

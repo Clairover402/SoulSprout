@@ -8,6 +8,7 @@ import com.future.domain.*;
 import com.future.domain.Class;
 import com.future.domain.DTO.ChatListDTO;
 import com.future.domain.DTO.ChatRoomPrivateDTO;
+import com.future.domain.DTO.PageDTO;
 import com.future.domain.DTO.PeopleDTO;
 import com.future.mapper.*;
 import com.future.service.ChatMemberService;
@@ -280,9 +281,13 @@ public class ChatRoomImpl implements ChatRoomService {
     }
 
     @Override
-    public Result DoctorsList() {
-
-        List<User> psychologistUsers = chatRoomMapper.selectpsychologistUsers();
+    public Result DoctorsList(Integer pageNum,Integer pageSize) {
+        if(pageNum<1) pageNum=1;
+        if(pageSize<1) pageNum=10;
+        Integer start = (pageNum - 1) * pageSize;
+        List<User> psychologistUsers = chatRoomMapper.selectpsychologistUsers(start,pageSize);
+        Long total=chatRoomMapper.countUserNum();
+        Long totalPage=(total+pageSize-1)/pageSize;
         List<PeopleDTO> peoples= psychologistUsers.stream()
                 .map(user -> new PeopleDTO(
                         user.getAvatar(),   // 映射 avatar
@@ -292,7 +297,11 @@ public class ChatRoomImpl implements ChatRoomService {
                         user.getCreatedAt()
                 ))
                 .collect(Collectors.toList());
-        return Result.ok(peoples);
+        PageDTO<PeopleDTO> pageDTO=new PageDTO<>();
+        pageDTO.setRows(peoples)    // 当前页数据
+                .setTotal(total)              // 总条数
+                .setTotalPage(totalPage);
+        return Result.ok(pageDTO);
     }
 
 }

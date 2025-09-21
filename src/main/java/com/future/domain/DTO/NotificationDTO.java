@@ -1,5 +1,7 @@
 package com.future.domain.DTO;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,6 +14,7 @@ import java.util.Map;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class NotificationDTO{
     private String notificationId;
     private String userId;//点赞/评论/收藏的用户id
@@ -26,6 +29,6 @@ public class NotificationDTO{
     private String parentContent;
     private String sonContent;
     private String type;
-    private Integer UnreadCount;
+    private Integer unreadCount;
 }
 

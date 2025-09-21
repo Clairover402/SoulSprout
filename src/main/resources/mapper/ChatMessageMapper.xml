@@ -76,7 +76,11 @@
                         (#{messageId}, #{chatRoomId}, #{userId}, 0)
                 </foreach>
         </insert>
-
+        <select id="selectRoomIdBymessageId" resultType="java.lang.Long">
+                select chat_room_id
+                from chat_message
+                where id=#{messageId}
+        </select>
         <update id="updateUnread">
                 update chat_message_read set
                 is_read=1
@@ -84,7 +88,10 @@
                 user_id=#{userId}
                 and chat_room_id=#{roomId}
         </update>
-
+        <delete id="deleteMessage">
+                delete from chat_message
+                where id=#{messageId}
+        </delete>
         <select id="countUnreadBatch" resultType="java.util.HashMap">
                 SELECT
                 chat_room_id AS "key",  -- 映射为Map的key（聊天室ID）

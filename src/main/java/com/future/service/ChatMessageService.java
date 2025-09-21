@@ -31,4 +31,8 @@ public interface ChatMessageService {
      * 清零用户在指定聊天室的未读消息数(进入聊天室时调用)
      */
     Result clearUnReadCount(String roomId);
+    /**
+     * 删除单条聊天记录
+     */
+    Result deleteChatMessage(String chatmessageId);
 }

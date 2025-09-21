@@ -21,5 +21,7 @@ public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
     List<Class> classListByteacherId(@Param("teacherId")Long teacherId);
     String selectClassName(@Param("classId")Long classId);
     List<Integer> selectUserRole(@Param("userId")Long userId);
-    List<User> selectpsychologistUsers();
+    List<User> selectpsychologistUsers(@Param("offset")Integer offset,
+                                       @Param("pageSize")Integer pageSize);
+   Long countUserNum();
 }
