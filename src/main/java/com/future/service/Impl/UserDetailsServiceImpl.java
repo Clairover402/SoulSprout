@@ -80,7 +80,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         //把数据封装成UserDetails类型返回
         // 1. 将角色列表转换为角色名称字符串列表
         List<String> roleNames = roles.stream()
-                .map(Role::getRoleName)  // 假设Role类有getRoleName()方法获取角色名称
+                .map(Role::getRoleName)
                 .collect(Collectors.toList());
 
         // 2. 合并权限和角色名称为统一权限列表
