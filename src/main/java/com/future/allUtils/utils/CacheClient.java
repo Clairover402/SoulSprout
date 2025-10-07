@@ -4,19 +4,18 @@ import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.future.domain.AnswerSheet;
-import com.future.domain.Result;
 import com.future.mapper.AnswerSheetMapper;
-import com.future.service.IAnswerSheetService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
@@ -230,8 +229,8 @@ public class CacheClient {
 
 
     /**
-     * 获取用户做的问卷的id
-     * @Param  Long userId
+     *  获取当前用户做的问卷的id
+     *  @Param  Long userId 用户的id
      */
     public List<Long> getFinishedQID(Long userId){
         String key = USER_QUESTIONNAIRE_KEY + userId;

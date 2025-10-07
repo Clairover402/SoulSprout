@@ -39,5 +39,8 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     NotificationDTO selectMarkNotificationDTOById(Long notificationId);
     NotificationDTO selectQuestionNotificationDTOById(Long notificationId);
     NotificationDTO selectAnnouncementNotificationDTOById(Long notificationId);
+    String notificationType(Long notificationId);
+    Integer targetId(Long notificationId);
+    void deleteNotification(Long notification);
 
 }

@@ -3,6 +3,65 @@
 
 <mapper namespace="com.future.mapper.AnswerSheetMapper">
 
+    <resultMap id="ANSQuestionResultMap" type="com.future.domain.vo.ANSQuestionVO">
+        <result property="questionId" column="qu_id"/>
+        <result property="questionType" column="qu_type"/>
+        <result property="questionSortOrder" column="qu_sort_order"/>
+        <result property="questionContent" column="qu_content"/>
+        <result property="answer" column="ad_answer"/>
+        <collection property="options" ofType="com.future.domain.DTO.OptionDTO">
+            <result property="content" column="op_content"/>
+            <result property="score" column="op_score"/>
+            <result property="sortOrder" column="op_sort_order"/>
+        </collection>
+    </resultMap>
+
+    <resultMap id="ANSHEETVO" type="com.future.domain.vo.AnswerSheetVOForSuggestion">
+        <result property="questionnaireId" column="q_id"/>
+        <result property="title" column="q_title"/>
+        <result property="totalScore" column="q_total_score"/>
+        <result property="correctScore" column="ans_score"/>
+        <result property="description" column="q_description"/>
+        <result property="suggestion" column="ans_suggestion"/>
+        <collection property="answerDetails" ofType="com.future.domain.vo.ANSQuestionVO" resultMap="ANSQuestionResultMap"/>
+    </resultMap>
+
+    <select id="getallAnswerSheetById" resultMap="ANSHEETVO">
+        select
+            q.id as q_id,
+            q.title as q_title,
+            q.description as q_description,
+            q.total_score as q_total_score,
+            ans.total_score as ans_score,
+            ans.suggestion as ans_suggestion,
+
+            qu.content as qu_content,
+            qu.sort_order as qu_sort_order,
+            qu.question_type as qu_type,
+            qu.sort_order as qu_sort_order,
+
+            ad.question_id as ad_question_id,
+            ad.sort_order as ad_answer,
+
+            op.score as op_score,
+            op.content as op_content,
+            op.sort_order as op_sort_order
+        from
+            questionnaire q
+                left join
+            answer_sheet ans ON q.id = ans.questionnaire_id and ans.user_id = #{user_id}
+                left join
+            answer_detail ad ON ans.id = ad.answer_sheet_id
+                left join
+            question qu on ad.question_id = qu.id
+                left join
+            `option` op ON qu.id = op.question_id
+        where
+            ans.user_id =#{user_id}
+        order by
+            qu.sort_order
+    </select>
+
 
     <resultMap id="getAnswerSheetResultMap" type="com.future.domain.vo.GetAnswerSheetVO">
         <result property="completedAt" column="answer_sheet_completed_at"/>
@@ -139,6 +198,7 @@
         where ans.user_id = #{id} and ans.questionnaire_id = #{qId}
 
     </select>
+
     <select id="getAnswerSheet" resultMap="getAnswerSheetResultMap">
         select
             ans.completed_at as answer_sheet_completed_at,

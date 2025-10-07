@@ -328,6 +328,44 @@ public class ChatMessageImpl implements ChatMessageService {
         }
     }
 
+    @Override
+    public Result deleteChatMessage(String chatmessageId) {
+        if(chatmessageId==null)
+        {
+            return Result.fail("消息id不能为空");
+        }
+        Long messageId = Long.valueOf(chatmessageId);
+        ChatMessage chatMessage = chatMessageMapper.selectById(messageId);
+        if(chatMessage==null)
+        {
+            return Result.fail("消息不存在");
+        }
+        Long roomId = chatMessageMapper.selectRoomIdBymessageId(messageId);
+        if(roomId==null)
+        {
+            return Result.fail("聊天室不存在");
+        }
+        MessageDTO messageDTO = chatMessageMapper.MessageDTO(messageId);
+        if(messageDTO==null)
+        {
+
+            return Result.ok("消息已删除");
+        }
+        String strjson=null;
+        try {
+            strjson = objectMapper.writeValueAsString(messageDTO);
+            log.info(strjson);
+        } catch (JsonProcessingException e) {
+            Result.fail("消息序列化失败");
+            throw new RuntimeException(e);
+        }
+        String messagekey = RedisCacheConstants.CHAT_MESSAGE_PREFIX + roomId;
+        stringRedisTemplate.opsForZSet().remove(messagekey,strjson);
+        //从数据库中删除
+        chatMessageMapper.deleteMessage(messageId);
+        return Result.ok("消息删除成功");
+    }
+
     /**
      * 处理离线消息，接收者离线时存储到redis
      */

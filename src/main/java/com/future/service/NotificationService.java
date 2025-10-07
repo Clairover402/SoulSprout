@@ -1,6 +1,7 @@
 package com.future.service;
 
 import com.future.domain.Result;
+import org.apache.ibatis.io.ResolverUtil;
 
 import java.util.List;
 
@@ -40,4 +41,8 @@ public interface NotificationService {
      * 根据类型获取系统未读通知数
      */
     Result getUnreadCountByType(String notificationType);
+    /**
+     * 根据消息id删除消息
+     */
+    Result delectNoticication(String notificationId);
 }

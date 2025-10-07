@@ -5,6 +5,7 @@ import com.future.service.NotificationService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,5 +48,11 @@ public class NotificationController {
     public Result  getLikCount(@RequestParam String notificationType)
     {
         return notificationService.getUnreadCountByType(notificationType);
+    }
+    @DeleteMapping("/delectNotification")
+    @ApiOperation("根据消息id删除消息")
+    public Result delectNotifcation(@RequestParam String notificationId)
+    {
+        return notificationService.delectNoticication(notificationId);
     }
 }

@@ -413,4 +413,21 @@
         and notification_type=#{type}
         and user_id = #{receiverId}
     </select>
+    <select id="notificationType" resultType="java.lang.String">
+        select notification_type
+        from
+        notification
+        where id=#{notification}
+    </select>
+    <select id="targetId" resultType="java.lang.Integer">
+        select c.target_type
+        from notification n
+        left join  comment c on n.related_id=c.id
+        where n.id=#{notificationId}
+    </select>
+    <delete id="deleteNotification" >
+        delete from
+        notification
+        where notification.id=#{notification}
+    </delete>
 </mapper>
