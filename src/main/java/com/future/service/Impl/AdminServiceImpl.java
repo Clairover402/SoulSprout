@@ -632,7 +632,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             // 1. 分页查询待审核申请记录
             Page<StudentClassAuthentication> page = new Page<>(pageNum, pageSize);
             LambdaQueryWrapper<StudentClassAuthentication> queryWrapper = new LambdaQueryWrapper<>();
+            Long classId = getClassIdByUserId(SecurityUtils.getCurrentUserId());
             queryWrapper.eq(StudentClassAuthentication::getStatus, "待审核")
+                    .eq(StudentClassAuthentication::getClassId , classId)
                     .orderByDesc(StudentClassAuthentication::getAppliedAt);
             Page<StudentClassAuthentication> applicationPage = studentClassAuthenticationMapper.selectPage(page, queryWrapper);
 
@@ -713,7 +715,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
             return Result.fail("该申请已审核，无法重复操作");
         }
 
-        // 5. 获取当前审核人ID和角色（复用现有权限逻辑）
+        // 5. 获取当前审核人ID和角色
         Long reviewerId = SecurityUtils.getCurrentUserId();
         List<Role> reviewerRoles = roleMapper.selectUserRolesByUserId(reviewerId);
         boolean isAdmin = reviewerRoles.stream().anyMatch(role -> "超级管理员".equals(role.getRoleName()));
