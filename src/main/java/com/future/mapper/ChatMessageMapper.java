@@ -28,11 +28,13 @@ public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
                                            @Param("pageSize")Integer pageSize);
     void updateUnread(@Param("userId")Long userId,
                       @Param("roomId")Long roomId);
+    Long selectRoomIdBymessageId(Long messageId);
     @MapKey("chat_room_id")
     Map<Long, Integer> countUnreadBatch(
             @Param("userId") Long userId,
             @Param("roomIds") List<Long> roomIds
     );
+    void deleteMessage(Long mesageId);
     Integer countUnreadOne(@Param("userId")Long userId,
                            @Param("chatRoomId")Long chatRoomId);
     List<Long> roomList(@Param("userId")Long userId);

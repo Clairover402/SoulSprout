@@ -117,6 +117,13 @@
         FROM user u
         INNER JOIN user_role ur ON u.id = ur.user_id
         where ur.role_id=3
+        limit #{offset}, #{pageSize}
+    </select>
+    <select id="countUserNum" resultType="java.lang.Long">
+        select count(*)
+        from user u
+        inner join user_role ur on u.id=ur.user_id
+        where ur.role_id=3
     </select>
     <select id="isChatRoomExisting" resultType="java.lang.Long">
         SELECT cr.Id

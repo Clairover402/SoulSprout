@@ -616,6 +616,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, User> implements 
                     .orderByDesc(Certification::getAppliedAt);
 
             Page<Certification> certificationPage = certificationMapper.selectPage(page, queryWrapper);
+            for(Certification certification:certificationPage.getRecords()){
+                certification.setUserIdStr(String.valueOf(certification.getUserId()));
+            }
+
             return Result.ok(certificationPage);
         } catch (Exception e) {
             return Result.fail("查询认证申请失败");

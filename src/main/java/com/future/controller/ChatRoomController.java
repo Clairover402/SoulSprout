@@ -36,9 +36,9 @@ public class ChatRoomController {
      * 获取医生列表，用于选择医生进行心理咨询
      */
     @GetMapping("/DoctorList")
-    public Result getDoctorList()
+    public Result getDoctorList(@RequestParam("pageNum")Integer pageNum,@RequestParam("pageSize")Integer pageSize)
     {
-        return roomService.DoctorsList();
+        return roomService.DoctorsList(pageNum,pageSize);
     }
     /**
      * 创建或获取心理咨询室
