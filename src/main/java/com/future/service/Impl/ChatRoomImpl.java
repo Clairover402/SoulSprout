@@ -1,0 +1,251 @@
+package com.future.service.Impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.future.allUtils.constants.RedisCacheConstants;
+import com.future.allUtils.utils.CacheClient;
+import com.future.allUtils.utils.SecurityUtils;
+import com.future.domain.*;
+import com.future.domain.DTO.MembersDTO;
+import com.future.domain.DTO.PeopleDTO;
+import com.future.mapper.ChatMessageMapper;
+import com.future.mapper.ChatRoomMapper;
+import com.future.mapper.ChatRoomMemberMapper;
+import com.future.mapper.UserMapper;
+import com.future.service.ChatMemberService;
+import com.future.service.ChatMessageService;
+import com.future.service.ChatRoomService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+import static java.util.Arrays.stream;
+
+@Slf4j
+@Service
+public class ChatRoomImpl implements ChatRoomService {
+    @Autowired
+    private CacheClient cacheClient;
+    @Autowired
+    private ChatRoomMapper chatRoomMapper;
+    @Autowired
+    private ChatRoomMemberMapper roomMemberMapper;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private ChatMemberService memberService;
+    @Autowired
+    private ChatMessageService messageService;
+    @Override
+    public void saveChatRoom(ChatRoom chatroom) {
+        try {
+            // 1. 保存到数据库
+            if (chatroom.getId() == null) {
+                chatroom.setCreatedAt(new Date());
+                chatroom.setCreatedBy(SecurityUtils.getCurrentUserId());
+                chatRoomMapper.insert(chatroom);
+            } else {
+                chatRoomMapper.updateById(chatroom);
+            }
+            // 2. 更新缓存
+            String roomKey = RedisCacheConstants.CHAT_ROOM_PREFIX + chatroom.getId();
+            cacheClient.set(roomKey, chatroom, RedisCacheConstants.CACHE_NORMAL_TTL, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.error("保存聊天室失败", e);
+        }
+    }
+
+    @Override
+    public Result getChatRoom(Long roomId) {
+        try {
+            // 1. 校验权限
+            Long userId = SecurityUtils.getCurrentUserId();
+            if (!memberService.checkUserInRoom(userId, roomId)) {
+                return Result.fail("无权访问该聊天室");
+            }
+            // 2. 从缓存/数据库获取
+            String roomKey = RedisCacheConstants.CHAT_ROOM_PREFIX + roomId;
+            ChatRoom chatRoom = cacheClient.queryWithPassThrough(
+                    roomKey,
+                    roomId,
+                    ChatRoom.class,
+                    chatRoomMapper::selectById,
+                    RedisCacheConstants.CACHE_NORMAL_TTL,
+                    TimeUnit.SECONDS
+            );
+            if (chatRoom == null) {
+                return Result.fail("聊天室不存在");
+            }
+            return Result.ok(chatRoom);
+        } catch (Exception e) {
+            log.error("获取聊天室信息失败", e);
+            return Result.fail("获取聊天室信息失败：" + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result getUserChatRoom() {
+        Long userId=SecurityUtils.getCurrentUserId();
+        try {
+            // 1. 查询用户加入的所有聊天室ID
+            List<Long> roomIds = roomMemberMapper.selectList(
+                            new LambdaQueryWrapper<ChatRoomMember>()
+                                    .eq(ChatRoomMember::getUserId, userId)
+                    )
+                    .stream()
+                    .map(ChatRoomMember::getChatRoomId)
+                    .collect(Collectors.toList());
+            if (roomIds.isEmpty()) {
+                return Result.ok(Collections.emptyList());
+            }
+            // 2. 查询聊天室详情
+            List<ChatRoom> chatRooms = chatRoomMapper.selectBatchIds(roomIds);
+            return Result.ok(chatRooms);
+        } catch (Exception e) {
+            log.error("获取用户聊天室列表失败", e);
+            return Result.fail("获取用户聊天室列表失败：" + e.getMessage());
+        }
+    }
+    /**
+     * 判断私聊是聊天室是否存在，不存在就创建
+     */
+    @Override
+    @Transactional
+    public Result getOrCreatePrivateChatRoom(Long userIdB) {
+        try {
+            Long currentUserId = SecurityUtils.getCurrentUserId();
+            User user = userMapper.selectById(userIdB);
+            if (user == null) {
+                return Result.fail("用户不存在");
+            }
+            if (currentUserId.equals(userIdB)) {
+                return Result.fail("不能向自己发送私聊消息");
+            }
+            Long existingRoomId = chatRoomMapper.getPrivateChatRoomBymember(currentUserId, userIdB);
+            if (existingRoomId != null) {
+                Result historyMessages = messageService.getHistoryMessages(existingRoomId, 1, 10);
+                ChatRoom chatRoom = chatRoomMapper.selectById(existingRoomId);
+                Map<String, Object> resultmap = new HashMap<>();
+                List<ChatMessage> chatMessages = (List<ChatMessage>) historyMessages.getData();
+                resultmap.put("chatRoom", chatRoom);
+                resultmap.put("chatMessage", chatMessages);
+                return Result.ok(resultmap);
+            }
+            //不存在创建聊天室
+            ChatRoom chatRoom = new ChatRoom();
+            chatRoom.setRoomType(1) ;
+            chatRoom.setRoomName("对话-" + user.getUsername());
+            chatRoom.setCreatedBy(currentUserId);
+            chatRoom.setCreatedAt(new Date());
+            chatRoomMapper.insert(chatRoom);
+            Long roomId = chatRoom.getId();
+            //更新缓存
+            saveChatRoom(chatRoom);
+            memberService.saveChatRoomMember(roomId, Arrays.asList(currentUserId, userIdB));
+            Map<String, Object> resultmap = new HashMap<>();
+            ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
+            resultmap.put("chatRoom", chatRoom1);
+            resultmap.put("chatMessage", Collections.emptyList());
+            return Result.ok(resultmap);
+        } catch (Exception e) {
+            log.error("创建/获取私聊房间失败", e);
+            return Result.fail("操作失败");
+        }
+    }
+
+    @Override
+    @Transactional
+    public Result creatChatRoom( Long classId) {
+        Long userId=SecurityUtils.getCurrentUserId();
+        User user = userMapper.selectById(userId);
+        if(user==null)
+        {
+            return Result.fail("用户不存在");
+        }
+        List<Long> usersId = roomMemberMapper.selectUserIdByClassId(classId);
+        if(usersId==null||usersId.isEmpty()){
+            return Result.fail("班级无成员，无法创建群聊");
+        }
+        if(!usersId.contains(userId))
+        {
+            usersId.add(userId);
+        }
+        ChatRoom chatRoom=new ChatRoom(null,"班级群聊",0,classId,userId,new Date());
+        chatRoomMapper.insert(chatRoom);
+        Long roomId = chatRoom.getId();
+        //更新缓存
+        saveChatRoom(chatRoom);
+        memberService.saveChatRoomMember(roomId,usersId);
+        Map<String,Long> resultMap=new ConcurrentHashMap<>();
+        resultMap.put("roomId",roomId);
+        return Result.ok(resultMap);
+
+    }
+
+    @Override
+    public Result creatCounselingroom(Long userId) {
+        try {
+            Long currentUserId = SecurityUtils.getCurrentUserId();
+            User user = userMapper.selectById(userId);
+            int role=user.getRole();
+            if (user == null) {
+                return Result.fail("用户不存在");
+            }
+            if (currentUserId.equals(userId)||role!=3) {
+                return Result.fail("请选择心理医生");
+            }
+            Long existingRoomId = chatRoomMapper.getPrivateChatRoomBymember(currentUserId, userId);
+            if (existingRoomId != null) {
+                Result historyMessages = messageService.getHistoryMessages(existingRoomId, 1, 10);
+                ChatRoom chatRoom = chatRoomMapper.selectById(existingRoomId);
+                Map<String, Object> resultmap = new HashMap<>();
+                List<ChatMessage> chatMessages = (List<ChatMessage>) historyMessages.getData();
+                resultmap.put("chatRoom", chatRoom);
+                resultmap.put("chatMessage", chatMessages);
+                return Result.ok(resultmap);
+            }
+            //不存在创建咨询室
+            ChatRoom chatRoom = new ChatRoom();
+            chatRoom.setRoomType(2);
+            chatRoom.setRoomName("心理咨询室-"+user.getUsername());
+            chatRoom.setCreatedBy(currentUserId);
+            chatRoom.setCreatedAt(new Date());
+            chatRoomMapper.insert(chatRoom);
+            Long roomId = chatRoom.getId();
+            //更新缓存
+            saveChatRoom(chatRoom);
+            memberService.saveChatRoomMember(roomId, Arrays.asList(currentUserId, userId));
+            Map<String, Object> resultmap = new HashMap<>();
+            ChatRoom chatRoom1 = chatRoomMapper.selectById(roomId);
+            resultmap.put("chatRoom", chatRoom1);
+            resultmap.put("chatMessage", Collections.emptyList());
+            return Result.ok(resultmap);
+        } catch (Exception e) {
+            log.error("心理咨询失败", e);
+            return Result.fail("操作失败");
+        }
+    }
+
+    @Override
+    public Result DoctorsList() {
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getRole, 3); // 等值查询，筛选心理医生
+
+        List<User> psychologistUsers = userMapper.selectList(queryWrapper);
+
+        List<PeopleDTO> peoples= psychologistUsers.stream()
+                .map(user -> new PeopleDTO(
+                        user.getAvatar(),   // 映射 avatar
+                        user.getId(),       // 映射 id -> userId
+                        user.getUsername()  // 映射 username
+                ))
+                .collect(Collectors.toList());
+        return Result.ok(peoples);
+    }
+
+}

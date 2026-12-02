@@ -10,7 +10,7 @@ public class RedisCacheConstants {
     /**
      * token刷新阈值
      */
-    public static final long REFRESH_THRESHOLD = 600L;// 10分钟
+    public static final long REFRESH_THRESHOLD = 600*2L;// 20分钟
 
 
     // ================================== 缓存时效常量（单位：秒） ==================================
@@ -28,7 +28,7 @@ public class RedisCacheConstants {
     /**
      * 普通缓存过期时间（适用于中等变动数据）：如用户信息、班级信息、文章列表
      */
-    public static final Long CACHE_NORMAL_TTL = 30 * 60L; // 30分钟
+    public static final Long CACHE_NORMAL_TTL = 60 * 60L; // 60分钟
 
     /**
      * 长期缓存过期时间（适用于低频变动数据）：如心理知识、公告、权限配置
@@ -90,9 +90,9 @@ public class RedisCacheConstants {
     public static final String USER_ONLINE_PREFIX = "user:online" + KEY_SEPARATOR;
 
     /**
-     * 用户注册发送验证码缓存Key前缀
+     * 用户发送验证码缓存Key前缀
      */
-    public static final String REGISTER_CAPTCHA_PREFIX = "register:captcha" + KEY_SEPARATOR;
+    public static final String CAPTCHA_PREFIX = "captcha" + KEY_SEPARATOR;
 
     // ------------------------------ 班级与问卷模块 ------------------------------
     /**
@@ -162,7 +162,15 @@ public class RedisCacheConstants {
      * 格式：notification:unread:total:{userId} → 存储用户的未读通知总数
      */
     public static final String NOTIFICATION_UNREAD_TOTAL_PREFIX = "notification:unread:total" + KEY_SEPARATOR;
-
+    /**
+     * 系统未读通知缓存key前缀
+     * 格式:notification:offline:type:{}userId}
+     */
+    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
+    /**
+     * 系统通知缓存key前缀
+     */
+    public static final String NOTIFICATION_List_PREFIX="notification:list"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀
      * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID
@@ -179,12 +187,6 @@ public class RedisCacheConstants {
      * 格式：chat:offline:{receiverId}:{roomId} → 存储指定用户在指定聊天室的离线消息列表（List结构）
      */
     public static final String CHAT_OFFLINE_MESSAGE_LIST_PREFIX = "chat:offline" + KEY_SEPARATOR;
-    /**
-     * 在线未读消息缓存Key前缀
-     * 格式：chat:unread:online:{userId}:{roomId} → 存储用户在线但未读取的消息ID列表（Set结构）
-     */
-    public static final String CHAT_ONLINE_UNREAD_MESSAGE_PREFIX = "chat:unread:online" + KEY_SEPARATOR;
-
     // ------------------------------ 内容与资源模块 ------------------------------
     /**
      * 文章信息缓存Key前缀

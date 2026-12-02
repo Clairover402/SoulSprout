@@ -82,4 +82,12 @@ public class ArticleController {
         IPage<Article> page = new Page<>(pageNum, pageSize);
         return articleService.getArticlesByCategoryId(page, categoryId);
     }
+
+    /**
+     * 文章点赞接口
+     */
+    @PostMapping("/like/{articleId}")
+    public Result likeArticle(@PathVariable Long articleId) {
+        return articleService.getArticleLikeCount(articleId);
+    }
 }

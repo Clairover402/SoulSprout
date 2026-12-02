@@ -9,7 +9,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -17,7 +16,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("article")
-public class Article implements Serializable {
+public class Article {
     @TableId(type = IdType.AUTO)
     @ApiModelProperty("文章ID")
     private Long id;
@@ -43,4 +42,8 @@ public class Article implements Serializable {
     private Long views;
     @TableField(exist = false)
     private List<Long> tagIds;
+    @ApiModelProperty("点赞数")
+    private Long likeCount;
+
+
 }

@@ -1,20 +1,21 @@
 package com.future.service.Impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.Comment;
-import com.future.domain.vo.CommentTreeVo;
 import com.future.domain.Result;
+import com.future.domain.DTO.PageDTO;
+import com.future.domain.vo.CommentVO;
 import com.future.mapper.CommentMapper;
 import com.future.service.CommentService;
-import com.github.pagehelper.PageHelper;
-import com.github.pagehelper.PageInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -25,7 +26,7 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     public Result addComment(Comment comment) {
-        // 检查评论内容是否为空
+        // 检查评论内容内容是否为空
         if (comment.getContent() == null || comment.getContent().trim().isEmpty()) {
             return Result.fail("评论内容不能为空");
         }
@@ -38,16 +39,11 @@ public class CommentServiceImpl implements CommentService {
             }
         }
 
-        // 设置创建时间
+        // 设置创建时间和评论者id
         comment.setCreatedAt(LocalDateTime.now());
-        //设置评论者id
         comment.setUserId(SecurityUtils.getCurrentUserId());
         int result = commentMapper.insert(comment);
-        if (result > 0) {
-            return Result.ok("评论添加成功");
-        } else {
-            return Result.fail("评论添加失败");
-        }
+        return result > 0 ? Result.ok("评论添加成功") : Result.fail("评论添加失败");
     }
 
     @Override
@@ -55,43 +51,32 @@ public class CommentServiceImpl implements CommentService {
         // 参数校验
         if (pageNum < 1) pageNum = 1;
         if (pageSize < 1) pageSize = 10;
-
-        // 1. 查询文章所有评论
-        LambdaQueryWrapper<Comment> lqw=new LambdaQueryWrapper<>();
-        lqw.eq(Comment::getArticleId, articleId)
-                .orderByAsc(Comment::getCreatedAt);
-        List<Comment> allComments = commentMapper.selectList(lqw);
-
-        if (allComments.isEmpty()) {
-            return Result.ok(new PageInfo<>(Collections.emptyList()));
+        if (articleId == null) {
+            return Result.fail("文章ID不能为空");
         }
 
-        // 2. 构建完整评论树
-        List<CommentTreeVo> fullTree = buildCommentTree(allComments);
+        // 1. 创建MyBatis-Plus分页对象
+        Page<CommentVO> page = new Page<>(pageNum, pageSize);
 
-        // 3. 提取一级评论（parentId=0）
-        List<CommentTreeVo> firstLevelComments = fullTree.stream()
+        // 2. 调用Mapper层方法（自动分页）
+        Page<CommentVO> commentPage = commentMapper.getCommentsByArticle(page, articleId);
+
+        // 3. 获取所有评论构建树形结构
+        List<CommentVO> allComments = commentPage.getRecords();
+        List<CommentVO> fullTree = buildCommentTree(allComments);
+
+        // 4. 提取一级评论（parentId=0）
+        List<CommentVO> firstLevelComments = fullTree.stream()
                 .filter(vo -> vo.getParentId() == 0L)
                 .collect(Collectors.toList());
 
-        // 4. 手动分页
-        int total = firstLevelComments.size();
-        int fromIndex = (pageNum - 1) * pageSize;
-        if (fromIndex >= total) {
-            return Result.ok(new PageInfo<>(Collections.emptyList()));
-        }
+        // 5. 转换为自定义PageDTO
+        PageDTO<CommentVO> pageDTO = new PageDTO<CommentVO>()
+                .setRows(firstLevelComments)
+                .setTotal(commentPage.getTotal())
+                .setTotalPage(commentPage.getPages());
 
-        int toIndex = Math.min(fromIndex + pageSize, total);
-        List<CommentTreeVo> pageList = firstLevelComments.subList(fromIndex, toIndex);
-
-        // 5. 构造分页信息
-        PageInfo<CommentTreeVo> pageInfo = new PageInfo<>(pageList);
-        pageInfo.setTotal(total);
-        pageInfo.setPageNum(pageNum);
-        pageInfo.setPageSize(pageSize);
-        pageInfo.setPages((total + pageSize - 1) / pageSize);
-
-        return Result.ok(pageInfo);
+        return Result.ok(pageDTO);
     }
 
     @Override
@@ -99,15 +84,18 @@ public class CommentServiceImpl implements CommentService {
         // 参数校验
         if (pageNum < 1) pageNum = 1;
         if (pageSize < 1) pageSize = 5;
+        if (parentId == null) {
+            return Result.fail("父评论ID不能为空");
+        }
 
-        PageHelper.startPage(pageNum, pageSize);
-        List<Comment> children = commentMapper.selectList(
-                new LambdaQueryWrapper<Comment>()
-                        .eq(Comment::getParentId, parentId)
-                        .orderByAsc(Comment::getCreatedAt)
-        );
+        // 1. 创建分页对象
+        Page<CommentVO> page = new Page<>(pageNum, pageSize);
 
-        return Result.ok(new PageInfo<>(children));
+        // 2. 调用mapper方法自动分页
+        Page<CommentVO> childPage = commentMapper.getChildComments(page, parentId);
+
+        // 3. 转换为PageDTO返回
+        return Result.ok(PageDTO.pageConvert(childPage));
     }
 
     @Override
@@ -117,65 +105,39 @@ public class CommentServiceImpl implements CommentService {
         return Result.ok("评论删除成功");
     }
 
-    // 递归删除评论及其子评论
     private void deleteCommentAndChildren(Long commentId) {
-        // 查询该子评论的所有子评论并删除
-        LambdaQueryWrapper<Comment> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Comment::getParentId, commentId);
-        List<Comment> childComments = commentMapper.selectList(queryWrapper);
-
-        // 递归删除子评论
+        // 查询子评论
+        List<Comment> childComments = commentMapper.selectChildComments(commentId);
         for (Comment child : childComments) {
             deleteCommentAndChildren(child.getId());
         }
-
-        // 删除当前评论
         commentMapper.deleteById(commentId);
     }
 
-    // 评论树构建方法
-    private List<CommentTreeVo> buildCommentTree(List<Comment> allComments) {
+    // 基于CommentVO构建评论树
+    private List<CommentVO> buildCommentTree(List<CommentVO> allComments) {
         // 按父ID分组
-        Map<Long, List<Comment>> commentMap = allComments.stream()
-                .collect(Collectors.groupingBy(Comment::getParentId));
+        Map<Long, List<CommentVO>> commentMap = allComments.stream()
+                .collect(Collectors.groupingBy(CommentVO::getParentId));
 
-        // 创建顶级评论列表（parentId=0）
-        List<CommentTreeVo> commentVo = commentMap.getOrDefault(0L, Collections.emptyList()).stream()
-                .map(topComment -> {
-                    CommentTreeVo vo = convertToVo(topComment);
-                    buildChildren(vo, commentMap); // 递归构建子树
-                    return vo;
+        // 构建顶级评论（parentId=0）并递归添加子评论
+        return commentMap.getOrDefault(0L, Collections.emptyList()).stream()
+                .map(topVo -> {
+                    buildChildren(topVo, commentMap); // 递归填充子评论
+                    return topVo;
                 })
                 .collect(Collectors.toList());
-
-            return commentVo;
     }
 
-    // 递归构建子评论
-    private void buildChildren(CommentTreeVo parentVo, Map<Long, List<Comment>> commentMap) {
+    // 递归为父评论添加子评论
+    private void buildChildren(CommentVO parentVo, Map<Long, List<CommentVO>> commentMap) {
         Long parentId = parentVo.getId();
-        List<Comment> children = commentMap.getOrDefault(parentId, Collections.emptyList());
+        List<CommentVO> children = commentMap.getOrDefault(parentId, Collections.emptyList());
+
         if (!children.isEmpty()) {
-            List<CommentTreeVo> childVos = children.stream()
-                    .map(this::convertToVo)
-                    .collect(Collectors.toList());
-
-            parentVo.setChildren(childVos);
-            // 递归处理子节点
-            childVos.forEach(vo -> buildChildren(vo, commentMap));
+            parentVo.setChildren(children); // 直接设置子评论列表
+            // 递归处理子评论的子评论
+            children.forEach(childVo -> buildChildren(childVo, commentMap));
         }
-    }
-
-    // 实体转视图对象
-    private CommentTreeVo convertToVo(Comment comment) {
-        CommentTreeVo vo = new CommentTreeVo();
-        vo.setId(comment.getId());
-        vo.setArticleId(comment.getArticleId());
-        vo.setUserId(comment.getUserId());
-        vo.setContent(comment.getContent());
-        vo.setParentId(comment.getParentId());
-        vo.setCreatedAt(comment.getCreatedAt());
-        vo.setChildren(new ArrayList<>()); // 初始化子列表
-        return vo;
     }
 }

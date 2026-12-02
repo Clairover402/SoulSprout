@@ -27,11 +27,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
     @Autowired
-     JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
+    JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
     @Autowired
-     AuthenticationEntryPointImpl authenticationEntryPoint;
+    AuthenticationEntryPointImpl authenticationEntryPoint;
     @Autowired
-     AccessDeniedHandlerImpl accessDeniedHandler;
+    AccessDeniedHandlerImpl accessDeniedHandler;
 
     //创建BCryptPasswordEncoder注入容器
     @Bean
@@ -69,11 +69,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 ).anonymous()
 
                 .antMatchers(
-                 "/swagger-resources/**",
-                 "/swagger-ui.html",
-                 "/v2/api-docs",
-                 "/webjars/**",
-                 "/swagger-ui/**"
+                        "/swagger-resources/**",
+                        "/swagger-ui.html",
+                        "/v2/api-docs",
+                        "/webjars/**",
+                        "/swagger-ui/**"
                 ).permitAll()
                 //.anonymous()未登录可以访问
                 //.permitAll(),不管登没登陆都可以访问(适用于静态资源)
@@ -84,7 +84,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         http.addFilterBefore(jwtAuthenticationTokenFilter, UsernamePasswordAuthenticationFilter.class);
         //配置认证授权的异常处理器
         http.exceptionHandling()
-            .authenticationEntryPoint(authenticationEntryPoint)
-            .accessDeniedHandler(accessDeniedHandler);
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler);
     }
 }

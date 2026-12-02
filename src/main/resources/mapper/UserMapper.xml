@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.future.mapper.UserMapper">
+    <select id="getClassName" resultType="java.lang.String">
+        select class_name
+        from user
+        left join user_class uc
+        on  uc.user_id = user.id
+        left join class c
+        on c.id = uc.class_id
+        where  user.id  =  #{user_id}
+    </select>
+</mapper>

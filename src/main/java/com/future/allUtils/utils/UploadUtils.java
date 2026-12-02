@@ -50,7 +50,9 @@ public class UploadUtils {
             }
             // 1 图片 2 视频
             String bucketName = type ==1 ? "picture" : "video";
-
+             if(file.isEmpty()){
+                 return "文件是空的";
+             }
             // 获取文件扩展名
             String originalFilename = file.getOriginalFilename();
             if (originalFilename == null) {

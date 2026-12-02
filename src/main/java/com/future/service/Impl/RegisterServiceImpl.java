@@ -22,7 +22,7 @@ import  com.future.allUtils.utils.CacheClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import static com.future.allUtils.constants.RedisCacheConstants.REGISTER_CAPTCHA_PREFIX;
+import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.utils.RegexPatterns.*;
 
 /**
@@ -57,18 +57,18 @@ public class RegisterServiceImpl implements RegisterService {
 
     @Override
     @Transactional
-    public Result register(UserLoginDTO user, String captchaCode) {
+    public Result register(UserLoginDTO dto) {
         //邮箱格式校验
-        if(!user.getEmail().matches(EMAIL_REGEX)){
+        if(!dto.getEmail().matches(EMAIL_REGEX)){
             return Result.fail("邮箱格式有误");
         }
-        if(!user.getPassword().matches(PASSWORD_REGEX)){
+        if(!dto.getPassword().matches(PASSWORD_REGEX)){
             return Result.fail("密码格式有误,应为8-20位字母、数字、" +
                     "特殊字符，至少包含大小写字母、数字、特殊字符中的两种");
         }
 
         //通过枚举校验角色是否有效
-        String roleName = user.getRole();
+        String roleName = dto.getRole();
         RoleEnum roleEnum = RoleEnum.getByRoleName(roleName);
         if (roleEnum == null) {
             return Result.fail("无效的角色类型，请选择：学生、教师、心理医生");
@@ -76,28 +76,30 @@ public class RegisterServiceImpl implements RegisterService {
 
         // 2. 校验邮箱是否已存在
         LambdaQueryWrapper<User> emailWrapper = new LambdaQueryWrapper<>();
-        emailWrapper.eq(User::getEmail, user.getEmail());
+        emailWrapper.eq(User::getEmail, dto.getEmail());
         if(userMapper.selectCount(emailWrapper)>0){
             return Result.fail("邮箱已被注册，请更换邮箱");
         }
 
         // 3. 校验验证码
-        String captcha = stringRedisTemplate.opsForValue().get(REGISTER_CAPTCHA_PREFIX + user.getEmail());
+        String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + dto.getEmail());
         if(!StringUtils.hasText(captcha)){
-            return Result.fail("验证码错误");
+            return Result.fail("验证码错误66");
         }
-        if(!captcha.equals(captchaCode)){
-            return Result.fail("验证码错误");
+        if(!captcha.equals(dto.getCaptcha())){
+            System.out.println(captcha+"1");
+            System.out.println(dto.getCaptcha()+"2");
+            return Result.fail("验证码错误77");
         }
 
         //设置默认值
         User u=new User();
-        u.setEmail(user.getEmail());
-        u.setAvatar("https://avatars.githubusercontent.com/u/10251080?s=200&v=4");
+        u.setEmail(dto.getEmail());
+        u.setAvatar("http://47.110.147.12:19000/picture/e7c51c44bec34d289d3222c450c4e0c1.png");
 
 
         //3.Bcrypt密码加密
-        u.setPassword(bCryptPasswordEncoder.encode(user.getPassword()));
+        u.setPassword(bCryptPasswordEncoder.encode(dto.getPassword()));
         userMapper.insert(u);
 
         //4.将user的身份插入user_role表
@@ -114,7 +116,7 @@ public class RegisterServiceImpl implements RegisterService {
     @Override
     public Result sendCaptcha(String email) {
         //校验上一次发送的验证码是否未过期
-        String captchaKey = REGISTER_CAPTCHA_PREFIX + email;
+        String captchaKey = CAPTCHA_PREFIX + email;
         String hasCaptcha = stringRedisTemplate.opsForValue().get(captchaKey);
         Long expireSeconds = stringRedisTemplate.getExpire(captchaKey, TimeUnit.SECONDS);
         // 检查 Redis 中是否存在未过期的验证码
@@ -130,7 +132,7 @@ public class RegisterServiceImpl implements RegisterService {
         int codeNum = random.nextInt(9000) + 1000;
 
         //验证码存入redis
-        stringRedisTemplate.opsForValue().set(REGISTER_CAPTCHA_PREFIX+email,codeNum+"",5*60, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set(CAPTCHA_PREFIX+email,codeNum+"",5*60, TimeUnit.SECONDS);
 
         emailService.sendMail(email,"【心芽】官方","【心芽】"+" 验证码："+codeNum+"，5分钟内有效，请勿泄露给他人");
         return Result.ok();

@@ -6,13 +6,19 @@ import com.future.domain.DTO.QuestionDTO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@Accessors(chain = true)
 public class QuestionnaireVO {
+    /**
+     *  创建者姓名
+     */
+    private String creatorName;
     /**
      *  问卷标题
      */
@@ -41,14 +47,10 @@ public class QuestionnaireVO {
      * 问卷截止日期
      */
     private LocalDateTime expiredTime;
+    /**
+     * 下发班级
+     */
+    private String className;
 
-    public String getCreatedAt() {
-        return DateUtil.dateFormat(createdAt);
-    }
-    public String getUpdatedAt() {
-        return DateUtil.dateFormat(updatedAt);
-    }
-    public String getExpiredTime() {
-        return DateUtil.dateFormat(expiredTime);
-    }
+
 }

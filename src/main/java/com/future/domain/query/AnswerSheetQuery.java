@@ -2,19 +2,19 @@ package com.future.domain.query;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
 
+@EqualsAndHashCode(callSuper = true)
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@Accessors(chain = true)
 public class AnswerSheetQuery extends PageQuery {
-    /**
-     * 年级
-     */
-    private String grade;
     /**
      * 班级名称
      */
@@ -23,10 +23,6 @@ public class AnswerSheetQuery extends PageQuery {
      * 学生姓名
      */
     private String studentName;
-    /**
-     *  问卷标题
-     */
-    private String title;
     /**
      *  分数区间
      */
