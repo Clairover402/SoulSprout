@@ -34,7 +34,6 @@ public class PravateChatstrategy implements Chatstrategy{
         //把消息存入数据库
         Long roomId=message.getChatRoomId();
         Long senderId=message.getSenderId();
-        message.setIsRead(0);
         Long receiverId= getReceiverIdFromChatRoom(roomId, senderId);
         if(receiverId==null||senderId==null)
         {
@@ -49,7 +48,6 @@ public class PravateChatstrategy implements Chatstrategy{
         try {
             // 保存到数据库和缓存
             messageService.saveChatMessage(message);
-
             // 尝试实时发送消息给接收者
             WebSocketSession receiverSession = webSocketSessionManager.getSession(receiverId);
             if (receiverSession != null && receiverSession.isOpen()) {

@@ -1,8 +1,6 @@
 package com.future.domain.vo;
 
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -14,7 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @Accessors(chain = true)
-public class PageQuestionnaireVO {
+public class PageQuestionnaireVOForS {
     /**
      *  问卷的id
      */
@@ -42,7 +40,6 @@ public class PageQuestionnaireVO {
     /**
      *  问卷开始时间
      */
-    @JsonFormat(pattern = "YYYY-MM-DD HH:MM:SS")
     private LocalDateTime startAt;
     /**
      *  问卷结束时间

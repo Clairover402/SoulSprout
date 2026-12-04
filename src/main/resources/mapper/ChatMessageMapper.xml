@@ -15,23 +15,71 @@
                 from chat_message
                 where chat_room_id = #{roomId}
         </select>
+        <!-- 按游标查询消息列表 -->
+        <select id="queryMessagesByCursor" resultType="com.future.domain.DTO.MessageDTO">
+                SELECT
+                cm.id as id,
+                cm.content,
+                cm.send_time AS sendTime,
+                cm.sender_id AS senderId,
+                u.username AS senderName,
+                u.avatar AS senderAvatar,
+                cm.chat_room_id AS chatRoomId,<!-- 补充聊天室ID，前端需要 -->
+                cm.message_type as messageType
+                FROM
+                chat_message as cm
+                INNER JOIN user as u  <!-- 补充INNER JOIN关键字，修正连接语法 -->
+                ON u.id = cm.sender_id  <!-- 用ON指定连接条件 -->
+                WHERE
+                cm.chat_room_id = #{roomId}  <!-- 参数名与Controller保持一致（roomId） -->
+                <if test="lastMessageId != null">
+                        AND cm.id &lt; #{lastMessageId}  <!-- 明确指定cm.id，避免歧义 -->
+                </if>
+                ORDER BY
+                cm.id DESC
+                LIMIT #{pageSize}
+        </select>
 
-        <!-- 批量更新消息已读状态 -->
-        <update id="batchUpdateIsRead">
-                update chat_message
-                set is_read = #{isRead}
-                where id in
-                <foreach collection="ids" item="id" open="(" separator="," close=")">
-                        #{id}
-                </foreach>
-        </update>
-
-        <!-- 查询指定用户在房间中的未读消息ID -->
-        <select id="selectUnreadMessageIds" resultType="java.lang.Long">
-                SELECT id
+        <!-- 检查游标后是否还有更多消息 -->
+        <select id="countMessagesAfterCursor" resultType="java.lang.Integer">
+                SELECT COUNT(1)
                 FROM chat_message
                 WHERE chat_room_id = #{roomId}
-                AND receiver_id = #{userId}
-                AND is_read = 0
+                AND id &lt; #{lastMessageId}  <!-- 与分页查询条件一致 -->
+        </select>
+        <insert id="batchInsert" parameterType="java.util.Map">
+                INSERT INTO chat_message_read (
+                message_id,
+                chat_room_id,
+                user_id,
+                is_read
+                )
+                VALUES
+                <foreach collection="userIds" item="userId" separator=",">
+                        (#{messageId}, #{chatRoomId}, #{userId}, 0)
+                </foreach>
+        </insert>
+
+        <update id="updateUnread">
+                update chat_message_read set
+                is_read=1
+                where
+                user_id=#{userId}
+                and chat_room_id=#{roomId}
+        </update>
+
+        <select id="countUnreadOne" resultType="java.lang.Integer">
+                select count(is_read)
+                from
+                chat_message_read
+                where
+                user_id=#{userId}
+                and chat_room_id=#{chatRoomId}
+                and is_read=0
+        </select>
+        <select id="roomList" resultType="java.lang.Long">
+                select chat_room_id
+                from chat_room_member
+                where user_id=#{userId}
         </select>
 </mapper>

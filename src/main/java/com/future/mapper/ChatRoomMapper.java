@@ -1,14 +1,14 @@
 package com.future.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.future.domain.ChatMessage;
 import com.future.domain.ChatRoom;
+import com.future.domain.Class;
+import com.future.domain.DTO.ChatListDTO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.socket.WebSocketMessage;
-import org.springframework.web.socket.WebSocketSession;
+
+import java.util.List;
 
 @Mapper
 public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
@@ -21,4 +21,7 @@ public interface ChatRoomMapper extends BaseMapper<ChatRoom> {
             "HAVING COUNT(DISTINCT crm.user_id) = 2" +
             "</script>")
     Long getPrivateChatRoomBymember(@Param("userIdA")Long userIdA, @Param("userIdB")Long userIdB);
+    List<ChatListDTO> selectAllChatList(@Param("currentUserId") Long currentUserId);
+    List<Class> classListByteacherId(@Param("teacherId")Long teacherId);
+    String selectClassName(@Param("classId")Long classId);
 }

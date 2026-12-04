@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.future.allUtils.enums.QuestionType;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
@@ -36,11 +37,17 @@ public class Questionnaire {
     @ApiModelProperty("下发班级")
     private String className;
     @ApiModelProperty("问卷创建时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime createdAt;
     @ApiModelProperty("问卷更新时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updatedAt;
     @ApiModelProperty("问卷截止时间")
+    @JsonFormat(pattern = "YYYY-MM-DD HH:MM:SS")
     private LocalDateTime expiredAt;
     @ApiModelProperty("问卷开始时间")
+    @JsonFormat(pattern = "YYYY-MM-DD HH:MM:SS")
     private LocalDateTime startAt;
+    @ApiModelProperty("总分")
+    private Integer totalScore;
 }

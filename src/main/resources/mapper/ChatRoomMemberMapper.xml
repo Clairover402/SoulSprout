@@ -64,7 +64,7 @@
         u.avatar AS avatar,
         u.username AS username,
         crm.user_id AS userId,
-        crm.is_online AS isOnline,
+        crm.is_online AS isOnline
         FROM chat_room_member crm
         INNER JOIN user u
         ON u.id = crm.user_id
@@ -92,8 +92,17 @@
     </select>
     <select id="selectUserByuserName" resultType="com.future.domain.DTO.PeopleDTO">
         select  u.avatar,
-        u.user_name as username,
-        u.id as userId;
-        where user_name like concat('%'+#{userName}+'%'}
+        u.username,
+        u.id as userId,
+        u.bio
+        from user as u
+        WHERE username LIKE concat('%', #{userName}, '%')
+    </select>
+    <select id="selectUserIdByclassName" resultType="java.lang.Long">
+        select u.user_id from
+        user_class as u
+        inner join class
+        on u.class_id=class.id
+        where class.class_name=#{class_name}
     </select>
 </mapper>

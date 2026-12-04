@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+/**
+ *  历史问卷得分类
+ */
 public class SAnswerSheetVo {
     /**
      * 创建者的名字
@@ -22,9 +25,13 @@ public class SAnswerSheetVo {
     /**
      * 总分
      */
-    private double score;
+    private Integer score;
     /**
      *  完成时间
      */
     private LocalDateTime completedAt;
+    /**
+     * 总分
+     */
+    private Integer totalScore;
 }

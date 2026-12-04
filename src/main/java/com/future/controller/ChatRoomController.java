@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
 @Api(tags = "聊天室管理")
 @RestController
 public class ChatRoomController {
@@ -24,14 +27,6 @@ public class ChatRoomController {
         return roomService.getOrCreatePrivateChatRoom(userId);
     }
     /**
-     * 老师创建群聊
-     * @return
-     */
-    @PostMapping("/creatChatRoom")
-    Result creatChatRoom( @RequestParam("classId") Long classId) {
-        return roomService.creatChatRoom( classId);
-    }
-    /**
      * 获取用户加入的所有聊天室
      * @return 聊天室列表
      */
@@ -39,16 +34,6 @@ public class ChatRoomController {
     @ApiOperation("获取用户加入的所有聊天室")
     public Result getUserChatRoom() {
         return roomService.getUserChatRoom();
-    }
-    /**
-     * 获取聊天室信息
-     * @param roomId 聊天室ID
-     * @return 聊天室信息
-     */
-    @GetMapping("/room")
-    @ApiOperation("获取聊天室信息")
-    public Result getChatRoom(@RequestParam Long roomId) {
-        return roomService.getChatRoom(roomId);
     }
     /**
      * 获取医生列表，用于选择医生进行心理咨询
@@ -65,5 +50,11 @@ public class ChatRoomController {
     public Result creatCounselingroom(@RequestParam Long userId)
     {
         return roomService.creatCounselingroom(userId);
+    }
+    @GetMapping("/classList")
+    @ApiOperation("获取当前登录老师管理的班级列表")
+    public Result getclassList()
+    {
+        return roomService.classList();
     }
 }

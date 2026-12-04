@@ -21,8 +21,6 @@ public class ChatMessage {
     private String content;
     @ApiModelProperty("消息类型 1文本/2图片")
     private int messageType;
-    @ApiModelProperty("0未读 1已读")
-    private int isRead;
     @ApiModelProperty("发送时间")
     private Date sendTime;
 }

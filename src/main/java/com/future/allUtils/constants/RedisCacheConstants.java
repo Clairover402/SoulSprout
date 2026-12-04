@@ -1,5 +1,7 @@
 package com.future.allUtils.constants;
 
+import org.springframework.beans.factory.annotation.Value;
+
 /**
  * Redis缓存常量及Key前缀定义（中小学生健康监控系统专用）
  */
@@ -166,11 +168,11 @@ public class RedisCacheConstants {
      * 系统未读通知缓存key前缀
      * 格式:notification:offline:type:{}userId}
      */
-    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
     /**
-     * 系统通知缓存key前缀
+     * 按类型获取未读消息数
      */
-    public static final String NOTIFICATION_List_PREFIX="notification:list"+KEY_SEPARATOR;
+    public static final String NOTIFICATION_UNREAD_PREFIX="notification:unread"+KEY_SEPARATOR;
+    public static final String NOTIFICATION_OFFLINE_PREFIX="notification:offline"+KEY_SEPARATOR;
     /**
      * 聊天记录缓存key前缀
      * 完整键格式: CHAT_MESSAGE_PREFIX + 聊天室ID + KEY_SEPARATOR + 消息ID
@@ -205,6 +207,10 @@ public class RedisCacheConstants {
      * 格式：knowledge:info:{knowledgeId} → 存储心理知识表（psychological_knowledge）的JSON数据
      */
     public static final String PSYCHOLOGICAL_KNOWLEDGE_PREFIX = "knowledge:info" + KEY_SEPARATOR;
+    /**
+     *  浏览心里知识的缓存key前置
+     */
+    public static final String PSYCHOLOGICAL_KNOWLEDGE_VIEWS_PREFIX = "knowledge:views" + KEY_SEPARATOR;
 
     /**
      * 公告缓存Key前缀（置顶公告长期缓存）

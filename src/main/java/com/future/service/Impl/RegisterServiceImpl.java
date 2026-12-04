@@ -84,12 +84,10 @@ public class RegisterServiceImpl implements RegisterService {
         // 3. 校验验证码
         String captcha = stringRedisTemplate.opsForValue().get(CAPTCHA_PREFIX + dto.getEmail());
         if(!StringUtils.hasText(captcha)){
-            return Result.fail("验证码错误66");
+            return Result.fail("验证码错误");
         }
         if(!captcha.equals(dto.getCaptcha())){
-            System.out.println(captcha+"1");
-            System.out.println(dto.getCaptcha()+"2");
-            return Result.fail("验证码错误77");
+            return Result.fail("验证码错误");
         }
 
         //设置默认值

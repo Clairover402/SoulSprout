@@ -9,9 +9,14 @@ import com.future.allUtils.utils.RegexPatterns;
 import com.future.allUtils.utils.SecurityUtils;
 import com.future.domain.*;
 import com.future.domain.DTO.*;
+import com.future.domain.StudentClassAuthentication;
+import com.future.domain.vo.CollectionTargetVO;
 import com.future.domain.vo.LikeTargetVO;
+import com.future.domain.vo.StudentClassVO;
 import com.future.mapper.*;
 import com.future.service.UserService;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import static com.future.allUtils.constants.RedisCacheConstants.CAPTCHA_PREFIX;
 import static com.future.allUtils.constants.RedisConstants.LOGIN_USER_KEY;
@@ -49,6 +55,14 @@ public class UserServiceImpl implements UserService {
     private ArticleMapper articleMapper;
     @Autowired
     private CommentMapper commentMapper;
+    @Autowired
+    private CollectionMapper collectionMapper;
+    @Autowired
+    private StudentClassMapper studentClassMapper;
+    @Autowired
+    private StudentClassAuthenticationMapper studentClassAuthenticationMapper;
+    @Autowired
+    private UserClassMapper userClassMapper;
 
     //用户申请成为老师、心理医生
     public Result roleCertification(RoleCertificationDTO dto) {
@@ -207,7 +221,6 @@ public class UserServiceImpl implements UserService {
         if (existingLike != null) {
             // 2.1 已存在有效点赞（未删除）
             if (existingLike.getIsDeleted() == 0) {
-                System.out.println("1");
                 return Result.fail("请勿重复点赞");
             }
             // 2.2 存在已删除的点赞记录，进行恢复
@@ -268,14 +281,15 @@ public class UserServiceImpl implements UserService {
 
             return Result.ok("点赞成功");
         } catch (DuplicateKeyException e) {
-            // 并发导致的异常，返回友好提示
-            System.out.println(2);
-            return Result.fail("请勿重复点赞");
+            // 并发导致的异常，返回友好提示并重新抛出异常
+            log.error("重复点赞", e);
+            throw new RuntimeException("请勿重复点赞"); // 抛出异常触发回滚
         } catch (RuntimeException e) {
-            return Result.fail(e.getMessage());
+            log.error("点赞业务异常", e);
+            throw e; // 重新抛出保留原始异常信息
         } catch (Exception e) {
             log.error("点赞失败", e);
-            return Result.fail("点赞失败，请稍后重试");
+            throw new RuntimeException("点赞失败，请稍后重试");
         }
     }
 
@@ -364,11 +378,11 @@ public class UserServiceImpl implements UserService {
             return Result.ok("取消点赞成功");
         } catch (RuntimeException e) {
             // 业务逻辑异常
-            return Result.fail(e.getMessage());
+            throw new RuntimeException("取消点赞失败");
         } catch (Exception e) {
             // 未知异常
             log.error("取消点赞失败", e);
-            return Result.fail("取消点赞失败，请稍后重试");
+           throw new RuntimeException("取消点赞失败，请稍后重试");
         }
     }
 
@@ -414,6 +428,280 @@ public class UserServiceImpl implements UserService {
 
     }
 
+    /**
+     * 收藏功能实现
+     */
+    @Override
+    @Transactional
+    public Result collection(CollectionDTO dto) {
+        // 获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+        if (userId == null) {
+            return Result.fail("请先登录");
+        }
+
+        // 类型id转名称
+        TargetTypeEnum value = TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
+        if (value != null) {
+            dto.setTargetType(value.getTargetTypeName());
+        } else {
+            return Result.fail("请选择正确的收藏对象");
+        }
+
+        // 1. 查询是否存在收藏记录（包括已删除的）
+        LambdaQueryWrapper<Collection> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(Collection::getUserId, userId)
+                .eq(Collection::getTargetId, dto.getTargetId())
+                .eq(Collection::getTargetType, dto.getTargetType());
+
+        Collection existingCollection = collectionMapper.selectOne(lqw);
+
+        // 2. 处理已存在的记录
+        if (existingCollection != null) {
+            // 2.1 已存在有效收藏（未删除）
+            if (existingCollection.getIsDeleted() == 0) {
+                return Result.fail("请勿重复收藏");
+            }
+            // 2.2 存在已删除的收藏记录，进行恢复
+            else {
+                existingCollection.setIsDeleted(0);
+                existingCollection.setCreatedAt(LocalDateTime.now());
+                int update = collectionMapper.updateById(existingCollection);
+                if (update != 1) {
+                    throw new RuntimeException("恢复收藏记录失败");
+                }
+            }
+        }
+        // 3. 完全不存在记录，新增收藏
+        else {
+            Collection collection = new Collection();
+            collection.setTargetId(dto.getTargetId());
+            collection.setTargetType(dto.getTargetType());
+            collection.setUserId(userId);
+            collection.setCreatedAt(LocalDateTime.now());
+            collection.setIsDeleted(0); // 新增时默认未删除
+            int insert = collectionMapper.insert(collection);
+            if (insert != 1) {
+                throw new RuntimeException("收藏记录插入失败");
+            }
+        }
+
+        try {
+            if("文章".equals(value.getTargetTypeName())){
+                Article article = articleMapper.selectById(dto.getTargetId());
+                if (article == null){
+                    return Result.fail("文章不存在");
+                }
+                int row = articleMapper.updateCollectionCount(dto.getTargetId(),
+                        article.getCollectionCount(),
+                        article.getCollectionCount() + 1);
+
+                if (row == 0){
+                    throw new RuntimeException("收藏数更新失败，请重试");
+                }
+
+                return Result.ok("收藏成功");
+
+            }
+        } catch (DuplicateKeyException e) {
+            // 并发导致的异常，返回友好提示并重新抛出异常
+            log.error("重复点赞", e);
+            throw new RuntimeException("请勿重复点赞"); // 抛出异常触发回滚
+        } catch (RuntimeException e) {
+            log.error("点赞业务异常", e);
+            throw e;
+        } catch (Exception e) {
+            log.error("点赞失败", e);
+            throw new RuntimeException("点赞失败，请稍后重试");
+        }
+        //扩展其他类型乐观锁
+//    else if(){
+//
+//        }
+
+        return Result.ok("收藏成功");
+    }
+
+    /**
+     * 取消收藏功能实现
+     */
+    @Override
+    @Transactional
+    public Result cancelCollection(CollectionDTO dto) {
+        // 获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+        if (userId == null) {
+            return Result.fail("请先登录");
+        }
+
+        // 类型id转名称
+        TargetTypeEnum value = TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
+        if (value != null) {
+            dto.setTargetType(value.getTargetTypeName());
+        } else {
+            return Result.fail("请选择正确的取消收藏对象");
+        }
+
+        // 1. 查询当前用户的有效收藏记录
+        LambdaQueryWrapper<Collection> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(Collection::getUserId, userId)
+                .eq(Collection::getTargetId, dto.getTargetId())
+                .eq(Collection::getTargetType, dto.getTargetType())
+                .eq(Collection::getIsDeleted, 0);
+
+        Collection existingCollection = collectionMapper.selectOne(lqw);
+        if (existingCollection == null) {
+            return Result.fail("尚未收藏，无法取消收藏");
+        }
+
+        // 2. 执行取消收藏操作
+        try {
+            // 2.1 逻辑删除收藏记录
+            Collection collection = new Collection();
+            collection.setId(existingCollection.getId());
+            collection.setIsDeleted(1);
+            collection.setCreatedAt(LocalDateTime.now()); // 更新时间
+
+            int update = collectionMapper.updateById(collection);
+            if (update != 1) {
+                throw new RuntimeException("取消收藏失败，记录更新异常");
+            }
+
+            // 2.2 更新目标对象的点赞数
+            if ("文章".equals(dto.getTargetType())) {
+                Article article = articleMapper.selectById(dto.getTargetId());
+                if (article == null) {
+                    throw new RuntimeException("取消收藏的文章不存在");
+                }
+
+                if (article.getCollectionCount() <= 0) {
+                    throw new RuntimeException("收藏数异常，无法取消收藏");
+                }
+
+                int rows = articleMapper.updateCollectionCount(
+                        dto.getTargetId(),
+                        article.getLikeCount(),
+                        article.getLikeCount() - 1
+                );
+                if (rows == 0) {
+                    throw new RuntimeException("收藏数更新失败，请重试");
+                }
+            }
+
+            return Result.ok("取消收藏成功");
+        } catch (RuntimeException e) {
+            // 业务逻辑异常
+            throw new RuntimeException("取消收藏失败,请重试");
+        } catch (Exception e) {
+            // 未知异常
+            log.error("取消收藏失败，请重试", e);
+            throw new RuntimeException("取消收藏失败，请稍后重试");
+        }
+    }
+
+    /**
+     * 获取用户收藏记录
+     */
+    @Override
+    public Result getUserCollectionList(CollectionDTO dto, Integer pageNum, Integer pageSize) {
+        // 1. 校验用户登录状态
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+        if (userId == null) {
+            return Result.fail("请先登录");
+        }
+
+        // 2. 转换目标类型（id -> 名称）
+        TargetTypeEnum target = TargetTypeEnum.getTargetTypeById(dto.getTargetTypeId());
+        if (target == null) {
+            return Result.fail("不存在该收藏类型");
+        }
+        String targetType = target.getTargetTypeName();
+
+        // 3. 处理分页参数（默认值：第1页，每页10条）
+        pageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        pageSize = pageSize == null || pageSize < 1 ? 10 : pageSize;
+        Page<CollectionTargetVO> page = new Page<>(pageNum, pageSize);
+
+        // 4. 根据类型查询收藏列表
+        if ("文章".equals(targetType)) {
+            // 调用Mapper查询分页数据
+            Page<CollectionTargetVO> resultPage = collectionMapper.selectCollectionArticleList(page, userId);
+
+            PageDTO<CollectionTargetVO> pageDTO = new PageDTO<>();
+            pageDTO.setRows(resultPage.getRecords());
+            pageDTO.setTotal(resultPage.getTotal());
+            pageDTO.setTotalPage(resultPage.getPages());
+            return Result.ok(pageDTO);
+        }  else {
+            //扩展其他类型
+            return Result.fail("暂不支持该类型的收藏查询");
+        }
+    }
 
 
+    @Override
+    public Result joinClass(StudentClassAuthenticationDTO dto) {
+        //校验是否已经有班级
+        Long studentId = SecurityUtils.getCurrentUser().getUser().getId();
+        LambdaQueryWrapper<UserClass> userClassQuery = new LambdaQueryWrapper<>();
+        userClassQuery.eq(UserClass::getUserId, studentId);
+        UserClass userClass = userClassMapper.selectOne(userClassQuery);
+        if (userClass != null) {
+            return Result.fail("只能加入一个班级");
+        }
+        // 1. 判断班级是否存在
+        LambdaQueryWrapper<StudentClass> classQuery = new LambdaQueryWrapper<>();
+        classQuery.eq(StudentClass::getClassName, dto.getClassName());
+        StudentClass studentClass = studentClassMapper.selectOne(classQuery);
+        if (studentClass == null) {
+            return Result.fail("班级不存在");
+        }
+
+        // 2. 校验班级是否已分配教师
+        Long teacherId = studentClass.getTeacherId();
+        if (teacherId == null) {
+            return Result.fail("班级未分配班主任，无法申请加入");
+        }
+
+        // 3. 校验是否已申请过该班级
+
+        LambdaQueryWrapper<StudentClassAuthentication> authQuery = new LambdaQueryWrapper<>();
+        authQuery.eq(StudentClassAuthentication::getStudentId, studentId)
+                .eq(StudentClassAuthentication::getClassId, studentClass.getId());
+        StudentClassAuthentication existingAuth = studentClassAuthenticationMapper.selectOne(authQuery);
+        if (existingAuth != null) {
+            return Result.fail("您已申请加入该班级，请勿重复提交");
+        }
+
+        // 4. 创建新的申请记录
+        StudentClassAuthentication authentication = new StudentClassAuthentication();
+        authentication.setStudentId(studentId);
+        authentication.setClassId(studentClass.getId());
+        authentication.setApplicationReason(dto.getApplicationReason());
+        authentication.setReviewerId(teacherId);
+
+        int insert = studentClassAuthenticationMapper.insert(authentication);
+        return insert == 1 ? Result.ok("申请成功") : Result.fail("申请失败");
+    }
+
+    @Override
+    public Result getStudentClass(Integer pageNum, Integer pageSize) {
+        // 参数校验
+        if (pageNum == null || pageNum < 1) pageNum = 1;
+        if (pageSize == null || pageSize < 1) pageSize = 10;
+
+        // 获取当前登录用户ID
+        Long userId = SecurityUtils.getCurrentUser().getUser().getId();
+
+        // 启动分页查询
+        PageHelper.startPage(pageNum, pageSize);
+
+        // 执行查询
+        List<StudentClassVO> list = studentClassMapper.selectAllStudentClass(userId);
+
+        // 封装分页结果
+        PageInfo<StudentClassVO> pageInfo = new PageInfo<>(list);
+
+        return Result.ok(pageInfo);
+    }
 }

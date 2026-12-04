@@ -8,11 +8,15 @@ import com.future.domain.query.PsyKnowledgeQuery;
 
 public interface IPsychologicalKnowledgeService extends IService<PsychologicalKnowledge> {
     Result saveKnowledge(PsychologicalKnowledgeDTO knowledge);
-
+     //查看
     Result getKnowledge(Long id);
-
+    //删除
     Result removeKnowledge(Long id);
-
+    //更新
+    Result updateKnowledge(PsychologicalKnowledgeDTO knowledge,Long id);
     Result listByPage(PsyKnowledgeQuery query);
+
+    Result PsyKnowledge(String type);
+
 
 }

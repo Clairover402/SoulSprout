@@ -20,6 +20,7 @@ public class DateUtil {
         LocalDateTime now = LocalDateTime.now();
         Duration duration = Duration.between(now, dateTime);
         long seconds = duration.getSeconds();
+        seconds =Math.abs(seconds);
         if (seconds < 3600) {
             // 小于 1 小时，返回具体分钟
             long minutes = seconds / 60;

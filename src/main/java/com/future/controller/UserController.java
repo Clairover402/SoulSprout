@@ -1,15 +1,15 @@
 package com.future.controller;
 
 
-import com.future.domain.DTO.LikeDTO;
-import com.future.domain.DTO.PasswordDTO;
-import com.future.domain.DTO.RoleCertificationDTO;
+import com.future.domain.DTO.*;
 import com.future.domain.Result;
+import com.future.domain.StudentClassAuthentication;
 import com.future.service.UserService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 @Api(tags = "用户模块")
@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
     @Autowired
     private UserService userService;
+    @Autowired
+    private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     @GetMapping("getUserInfo")
     @ApiOperation("前端获取当前用户信息")
@@ -60,10 +62,52 @@ public class UserController {
             value="获取用户点赞列表",
             notes = "只需要传类型targetTypeId"
     )
-    @GetMapping("/getUserLikeList")
-    public Result getUserLikeList(LikeDTO dto
+    @PostMapping("/getUserLikeList")
+    public Result getUserLikeList(@RequestBody LikeDTO dto
                     ,@RequestParam(defaultValue = "1") Integer pageNum
                     ,@RequestParam(defaultValue = "10")Integer pageSize) {
         return userService.getUserLikeList(dto,pageNum,pageSize);
+    }
+
+    @ApiOperation(
+            value="收藏",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/collection")
+    public Result collection(@RequestBody CollectionDTO dto) {
+        return userService.collection(dto);
+    }
+
+    @ApiOperation(
+            value="取消收藏",
+            notes = "只需要传targetId和targetTypeId"
+    )
+    @PostMapping("/cancelCollection")
+    public Result cancelCollection(@RequestBody CollectionDTO dto) {
+        return userService.cancelCollection(dto);
+    }
+
+    @ApiOperation(
+            value="获取用户收藏列表",
+            notes = "只需要传类型targetTypeId"
+    )
+    @PostMapping("/getUserCollectionList")
+    public Result getUserCollectionList(@RequestBody CollectionDTO dto
+            ,@RequestParam(defaultValue = "1") Integer pageNum
+            ,@RequestParam(defaultValue = "10")Integer pageSize) {
+        return userService.getUserCollectionList(dto,pageNum,pageSize);
+    }
+
+    @ApiOperation(value="学生申请加入班级")
+    @PostMapping("/joinClass")
+    public Result joinClass(@RequestBody StudentClassAuthenticationDTO dto) {
+        return userService.joinClass(dto);
+    }
+
+    @ApiOperation("学生查询班级加入列表")
+    @GetMapping("/getStudentClass")
+    public Result getStudentClass(@RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+        return userService.getStudentClass(pageNum,pageSize);
     }
 }
